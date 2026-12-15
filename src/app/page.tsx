@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -87,6 +87,9 @@ export default function HomePage() {
   const [targetJd, setTargetJd] = useState('');
   const [jdAutoNotice, setJdAutoNotice] = useState('');
   const [inferringJd, setInferringJd] = useState(false);
+  const jdTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const targetRoleRef = useRef('');
+  const jdIsManualRef = useRef(false);
   const [githubUrl, setGithubUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -118,16 +121,29 @@ export default function HomePage() {
   const handleLoadTrackSample = (preset: SampleTrackPreset) => {
     setActivePresetId(preset.id);
     setTargetRole(preset.targetRole);
+    targetRoleRef.current = preset.targetRole;
     setRawResume(preset.resume);
     setTargetJd(preset.jd);
+    jdIsManualRef.current = false;
     setGithubUrl(preset.githubUrl);
     setUploadedFileName('');
     setJdAutoNotice('');
     setError('');
   };
 
-  const autoInferFromResumeText = async (resumeText: string) => {
+  const autoInferFromResumeText = async (
+    resumeText: string,
+    options: { forceReplaceJd?: boolean } = {}
+  ) => {
     if (resumeText.trim().length < 20) return;
+    const preserveManualJd = !options.forceReplaceJd && jdIsManualRef.current;
+
+    // 若用户已经手动贴好了真实岗位 JD 且也填好了目标岗位，完全尊重用户输入，不发多余请求覆盖
+    if (preserveManualJd && targetRoleRef.current.trim().length > 0) {
+      setJdAutoNotice('已保留你手动粘贴的真实岗位 JD（如需改用市场通用标准，可点右上角重新生成）');
+      return;
+    }
+
     setInferringJd(true);
     setJdAutoNotice('');
     try {
@@ -138,11 +154,19 @@ export default function HomePage() {
       });
       const data = await res.json();
       if (res.ok) {
-        if (data.inferredRole) setTargetRole(data.inferredRole);
-        if (data.inferredJd) setTargetJd(data.inferredJd);
-        setJdAutoNotice(
-          `已自动识别方向「${data.detectedTrack || data.inferredRole}」，并生成一线市场标准 JD 用于客观对标`
-        );
+        if (data.inferredRole && (options.forceReplaceJd || !targetRoleRef.current.trim())) {
+          setTargetRole(data.inferredRole);
+          targetRoleRef.current = data.inferredRole;
+        }
+        if (preserveManualJd) {
+          setJdAutoNotice('已保留你手动粘贴的真实岗位 JD（如需改用市场通用标准，可点右上角重新生成）');
+        } else if (data.inferredJd) {
+          setTargetJd(data.inferredJd);
+          jdIsManualRef.current = false;
+          setJdAutoNotice(
+            `已自动识别方向「${data.detectedTrack || data.inferredRole}」，并生成一线市场标准 JD（有心仪岗位时可直接清空粘贴招聘网站 JD）`
+          );
+        }
       }
     } catch {
       // 静默忽略，用户仍可手动填写或点击重新生成
@@ -157,7 +181,14 @@ export default function HomePage() {
       return;
     }
     setError('');
-    await autoInferFromResumeText(rawResume);
+    await autoInferFromResumeText(rawResume, { forceReplaceJd: true });
+  };
+
+  const handleClearJdForPaste = () => {
+    setTargetJd('');
+    setJdAutoNotice('');
+    jdIsManualRef.current = false;
+    setTimeout(() => jdTextareaRef.current?.focus(), 0);
   };
 
   const parseResumeFile = async (file: File) => {
@@ -309,8 +340,12 @@ export default function HomePage() {
   const handleRestoreHistory = (item: AnalysisResult) => {
     setAnalysis(item);
     setTargetRole(item.targetRole || '');
+    targetRoleRef.current = item.targetRole || '';
     if (item.rawResume) setRawResume(item.rawResume);
-    if (item.targetJd) setTargetJd(item.targetJd);
+    if (item.targetJd) {
+      setTargetJd(item.targetJd);
+      jdIsManualRef.current = false;
+    }
     setGithubUrl(item.githubUrl || '');
     setJdAutoNotice('');
     setUploadedFileName('');
@@ -446,7 +481,10 @@ export default function HomePage() {
             <input
               type="text"
               value={targetRole}
-              onChange={(e) => setTargetRole(e.target.value)}
+              onChange={(e) => {
+                setTargetRole(e.target.value);
+                targetRoleRef.current = e.target.value;
+              }}
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:bg-white"
               placeholder="例如：Java 后端 / C++ 系统 / Python 算法 / 前端（留空自动识别）"
             />
@@ -487,32 +525,45 @@ export default function HomePage() {
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between gap-2">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
               <label className="text-xs font-semibold text-slate-700">
                 目标岗位描述（JD，选填）
               </label>
-              <button
-                type="button"
-                disabled={inferringJd || rawResume.trim().length < 20}
-                onClick={handleInferJd}
-                className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-45"
-              >
-                {inferringJd ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3 w-3" />
+              <div className="flex items-center gap-1.5">
+                {targetJd.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearJdForPaste}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    清空，贴真实 JD
+                  </button>
                 )}
-                {inferringJd ? '生成市场标准 JD 中...' : '按简历重新生成市场 JD'}
-              </button>
+                <button
+                  type="button"
+                  disabled={inferringJd || rawResume.trim().length < 20}
+                  onClick={handleInferJd}
+                  className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-45"
+                >
+                  {inferringJd ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" />
+                  )}
+                  {inferringJd ? '生成市场标准 JD 中...' : '按简历生成市场 JD'}
+                </button>
+              </div>
             </div>
             <textarea
+              ref={jdTextareaRef}
               rows={4}
               value={targetJd}
               onChange={(e) => {
                 setTargetJd(e.target.value);
+                jdIsManualRef.current = e.target.value.trim().length > 0;
                 setJdAutoNotice('');
               }}
-              placeholder="粘贴 Boss 直聘 / 大厂官网的岗位 JD（留空则自动识别你的计算机赛道，生成一线市场真实招聘标准 JD 用于客观体检）"
+              placeholder="直接从 Boss 直聘 / 牛客 / 大厂官网复制目标岗位职责与任职要求粘贴到这里（留空则自动按你的简历方向生成市场标准 JD）"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed outline-none focus:border-blue-500 focus:bg-white"
             />
             {inferringJd && (
