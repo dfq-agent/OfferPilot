@@ -56,10 +56,14 @@ export function Navbar() {
     setAuthError('');
     setAuthLoading(true);
     try {
+      const payload =
+        authMode === 'register'
+          ? { mode: authMode, email: email.trim(), password, name: name.trim() }
+          : { mode: authMode, email: email.trim(), password };
       const res = await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mode: authMode, email, password, name }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -199,7 +203,10 @@ export function Navbar() {
             <div className="mb-4 flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
               <button
                 type="button"
-                onClick={() => setAuthMode('login')}
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                }}
                 className={`flex-1 rounded-md py-1.5 transition ${
                   authMode === 'login' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
                 }`}
@@ -208,7 +215,10 @@ export function Navbar() {
               </button>
               <button
                 type="button"
-                onClick={() => setAuthMode('register')}
+                onClick={() => {
+                  setAuthMode('register');
+                  setAuthError('');
+                }}
                 className={`flex-1 rounded-md py-1.5 transition ${
                   authMode === 'register' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
                 }`}

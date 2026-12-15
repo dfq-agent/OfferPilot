@@ -6,9 +6,9 @@ import { clearSessionCookie, setSessionCookie } from '@/lib/auth';
 
 const AuthSchema = z.object({
   mode: z.enum(['demo', 'login', 'register']),
-  email: z.string().email().optional(),
-  password: z.string().min(4).optional(),
-  name: z.string().min(1).max(30).optional(),
+  email: z.string().email('请输入正确的邮箱格式').optional(),
+  password: z.string().min(4, '密码至少需要 4 位').optional(),
+  name: z.string().max(30, '昵称不能超过 30 个字').optional(),
 });
 
 export async function POST(req: Request) {
@@ -64,6 +64,10 @@ export async function POST(req: Request) {
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
     });
   } catch (err) {
+    if (err instanceof z.ZodError) {
+      const msg = err.issues.map((i) => i.message).join('；') || '输入信息格式不正确';
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : '认证请求失败' },
       { status: 400 }
