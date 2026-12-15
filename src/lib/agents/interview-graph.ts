@@ -2,6 +2,33 @@ import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { z } from 'zod';
 import { callLlmJson, callLlmText, streamLlmText, type ChatMessage } from '@/lib/llm';
 import type { RepoInspectionResult } from '@/lib/mcp/github-mcp';
+import {
+  CODING_UNLOCK_MIN_ROUND,
+  CODING_UNLOCK_MIN_SCORE,
+  computeRadarAverage,
+  evaluateCodingGate,
+  type AgentHandoffMessage,
+  type AgentTraceStep,
+  type AvatarEmotion,
+  type CodingGateStatus,
+  type DebriefReport,
+  type RadarScore,
+  type RouteBranch,
+} from '@/lib/agents/interview-shared';
+
+export {
+  CODING_UNLOCK_MIN_ROUND,
+  CODING_UNLOCK_MIN_SCORE,
+  computeRadarAverage,
+  evaluateCodingGate,
+  type AgentHandoffMessage,
+  type AgentTraceStep,
+  type AvatarEmotion,
+  type CodingGateStatus,
+  type DebriefReport,
+  type RadarScore,
+  type RouteBranch,
+};
 
 // ==========================================
 // 1. Zod 强类型契约（确保所有智能体输出绝不破坏前端与数据库）
@@ -69,19 +96,24 @@ export const RadarScoreSchema = z.object({
   clarity: z.number().min(0).max(100), // 表达清晰度
 });
 
-export type RadarScore = z.infer<typeof RadarScoreSchema>;
-
 export const CriticEvalSchema = z.object({
   scores: RadarScoreSchema,
   summary: z.string(),
-  weakPoints: z.array(z.string()).default([]),
-  routingAdvice: z.enum(['continue', 'switch_to_coding', 'finish']).default('continue'),
+  weakPoints: z.array(z.string()).default([]).transform((a) => a.slice(0, 4)),
+  nextDirective: z
+    .string()
+    .default('顺着候选人回答中的薄弱点深挖底层实现原理与极端边界兜底'),
+  evidenceReference: z.string().default(''),
+  avatarEmotion: z.enum(['neutral', 'approving', 'probing', 'strict']).default('probing'),
+  routingAdvice: z
+    .enum(['continue', 'switch_to_coding', 'finish', 'deep_dive_probe', 'remedial_probe'])
+    .default('continue'),
 });
 
 export type CriticEval = z.infer<typeof CriticEvalSchema>;
 
 export const DebriefReportSchema = z.object({
-  overallScore: z.number().min(0).max(100),
+  overallScore: ClampedScore,
   verdict: z.string(),
   strengths: z.array(z.string()),
   weaknesses: z.array(z.string()),
@@ -92,19 +124,9 @@ export const DebriefReportSchema = z.object({
       idealAnswer: z.string(),
     })
   ),
+  resumePatchTips: z.array(z.string()).default([]),
   studyPlan7Days: z.array(z.string()),
 });
-
-export type DebriefReport = z.infer<typeof DebriefReportSchema>;
-
-export interface AgentTraceStep {
-  node: string;
-  roleLabel: string;
-  status: 'ok' | 'fallback';
-  durationMs: number;
-  detail: string;
-  timestamp: string;
-}
 
 const PURE_CS_ALGO_SLUGS = new Set([
   'two-sum',
@@ -561,7 +583,7 @@ function buildFallbackDiagnosis(
 }
 
 // ==========================================
-// 3. LangGraph 有向状态图定义：编排「主面试官 ⇄ 异步评分官 Critic → 路由决策」
+// 3. LangGraph 多分支有向状态图：真正实现「Critic 评分官 ⇄ 条件评分门控路由 ⇄ 主面试官 + 数字人情绪联动」
 // ==========================================
 
 const InterviewGraphState = Annotation.Root({
@@ -576,17 +598,34 @@ const InterviewGraphState = Annotation.Root({
   latestUserMessage: Annotation<string>(),
   codeContext: Annotation<string>(),
   criticEval: Annotation<CriticEval | null>(),
+  codingGate: Annotation<CodingGateStatus | null>(),
+  routeBranch: Annotation<RouteBranch>(),
+  avatarEmotion: Annotation<AvatarEmotion>(),
   nextStage: Annotation<'project_deep_dive' | 'coding' | 'completed'>(),
   interviewerPromptSystem: Annotation<string>(),
   tokensUsed: Annotation<number>(),
+  handoffs: Annotation<AgentHandoffMessage[]>({
+    reducer: (prev, next) => [...prev, ...next],
+    default: () => [],
+  }),
   traces: Annotation<AgentTraceStep[]>({
     reducer: (prev, next) => [...prev, ...next],
     default: () => [],
   }),
 });
 
+function inferEmotionFromScore(avg: number): AvatarEmotion {
+  if (avg >= 80) return 'approving';
+  if (avg >= 65) return 'probing';
+  return 'strict';
+}
+
 /**
- * 节点 A：独立后台评分官（Critic Agent）—— 不参与闲聊，客观评估上一轮候选人作答并给出路由建议
+ * 节点 A：独立后台评分官（Critic Agent）
+ * 不仅独立打 4 维分，还直接向 LangGraph 状态总线下发：
+ * 1) 下一轮精准追问指令 nextDirective
+ * 2) 要求核查的源码/简历出处 evidenceReference
+ * 3) 数字人面试官微表情情绪 avatarEmotion
  */
 async function criticNode(
   state: typeof InterviewGraphState.State
@@ -595,41 +634,80 @@ async function criticNode(
   const lastAssistantMsg =
     [...state.history].reverse().find((m) => m.role === 'assistant')?.content || '开场自我介绍与项目概述';
 
-  const system = `你是「OfferPilot 后台独立评分官 Critic Agent」。你不参与与候选人的闲聊，只负责依据「${state.targetRole}」的真实计算机校招技术面标准，客观评估候选人刚才的回答。
-请输出严格 JSON：
+  const system = `你是「OfferPilot 后台独立评分官 Critic Agent」。你不参与与候选人的闲聊，只负责依据「${state.targetRole}」的真实计算机校招技术面标准，评估候选人刚才的回答，并直接向「LangGraph 路由节点」「主面试官 Agent」和「数字人面试官形象」下发内部协作指令。
+请输出严格 JSON（字符串内严禁使用英文双引号 "，一律改用「」）：
 {
   "scores": { "depth": 0-100, "principle": 0-100, "edgeCase": 0-100, "clarity": 0-100 },
   "summary": "一句简洁客观的评语（30字以内）",
-  "weakPoints": ["暴露出的薄弱点1"],
-  "routingAdvice": "continue | switch_to_coding | finish"
+  "weakPoints": ["暴露出的薄弱点1", "薄弱点2"],
+  "nextDirective": "给主面试官下达的下一轮具体追问战术指令（例如：抓住他没讲清锁竞争的漏洞，追问并发下如何保证一致性）",
+  "evidenceReference": "建议主面试官引用的简历经历或 GitHub 文件名（如无则填「简历核心项目」）",
+  "avatarEmotion": "approving | probing | strict",
+  "routingAdvice": "deep_dive_probe | remedial_probe | switch_to_coding | finish"
 }
-打分务必拉开差距：回答空洞/敷衍给 45-62；答出核心流程给 65-78；讲清底层原理与边界兜底给 80-92。`;
+打分务必拉开差距：回答空洞/敷衍给 45-62（avatarEmotion=strict）；答出核心流程给 65-78（avatarEmotion=probing）；讲清底层原理与边界兜底给 80-92（avatarEmotion=approving）。`;
 
   const prompt = `目标岗位：${state.targetRole}
-当前阶段：${state.stage}（第 ${state.roundCount + 1} / ${state.maxRounds} 轮）
+当前阶段：${state.stage}（即将完成第 ${state.roundCount + 1} / ${state.maxRounds} 轮）
+代码手撕准入门槛：需至少完成 ${CODING_UNLOCK_MIN_ROUND} 轮且综合均分 ≥ ${CODING_UNLOCK_MIN_SCORE} 分
 面试官上一题：${lastAssistantMsg.slice(0, 600)}
 候选人本次作答：${state.latestUserMessage.slice(0, 1500)}
+候选人仓库与源码摘要：${state.repoSummary || '无公开仓库'}
 ${state.codeContext ? `代码沙箱实测结果：\n${state.codeContext}` : ''}`;
 
+  const now = new Date().toISOString();
   try {
     const res = await callLlmJson({
       system,
       prompt,
       schema: CriticEvalSchema,
       temperature: 0.15,
-      maxTokens: 500,
+      maxTokens: 650,
     });
+    const avg = computeRadarAverage(res.data.scores);
+    const emotion = res.data.avatarEmotion || inferEmotionFromScore(avg);
+    const gate = evaluateCodingGate({
+      stage: state.stage,
+      roundCount: state.roundCount + 1,
+      radar: res.data.scores,
+    });
+
+    const handoffs: AgentHandoffMessage[] = [
+      {
+        from: '后台评分官 Critic',
+        to: 'LangGraph 条件门控',
+        intent: 'score',
+        message: `第 ${state.roundCount + 1} 轮综合均分 ${avg} 分（深${res.data.scores.depth}/原${res.data.scores.principle}/边${res.data.scores.edgeCase}/表${res.data.scores.clarity}）· ${res.data.summary}`,
+        timestamp: now,
+      },
+      {
+        from: '后台评分官 Critic',
+        to: '数字人面试官',
+        intent: 'avatar_emotion',
+        message:
+          emotion === 'approving'
+            ? '切换「赞许微笑」表情并轻微点头（回答深度达标）'
+            : emotion === 'strict'
+            ? '切换「严肃追问」微皱眉表情（检测到关键薄弱点）'
+            : '切换「专注思索」表情（顺着原理继续深挖）',
+        timestamp: now,
+      },
+    ];
+
     return {
       criticEval: res.data,
+      codingGate: gate,
+      avatarEmotion: emotion,
       tokensUsed: state.tokensUsed + res.tokensUsed,
+      handoffs,
       traces: [
         {
           node: 'critic_agent',
           roleLabel: '后台评分官 Critic',
           status: 'ok',
           durationMs: res.latencyMs,
-          detail: `4维评分: 深度${res.data.scores.depth}/原理${res.data.scores.principle}/边界${res.data.scores.edgeCase}/表达${res.data.scores.clarity} · 建议:${res.data.routingAdvice}`,
-          timestamp: new Date().toISOString(),
+          detail: `均分 ${avg}（深${res.data.scores.depth}/原${res.data.scores.principle}/边${res.data.scores.edgeCase}/表${res.data.scores.clarity}）→ 下发指令「${res.data.nextDirective.slice(0, 26)}...」`,
+          timestamp: now,
         },
       ],
     };
@@ -639,29 +717,52 @@ ${state.codeContext ? `代码沙箱实测结果：\n${state.codeContext}` : ''}`
     const hasEdge = /(边界|超时|异常|限流|复杂度|报错|兜底|越权|并发|锁|索引|内存|事务|缓存)/.test(
       state.latestUserMessage
     );
+    const scores: RadarScore = {
+      depth: base,
+      principle: Math.min(90, base + (hasEdge ? 6 : -3)),
+      edgeCase: hasEdge ? Math.min(92, base + 10) : Math.max(45, base - 8),
+      clarity: Math.min(88, base + 2),
+    };
+    const avg = computeRadarAverage(scores);
+    const emotion = inferEmotionFromScore(avg);
     const fallback: CriticEval = {
-      scores: {
-        depth: base,
-        principle: Math.min(90, base + (hasEdge ? 6 : -3)),
-        edgeCase: hasEdge ? Math.min(92, base + 10) : Math.max(45, base - 8),
-        clarity: Math.min(88, base + 2),
-      },
+      scores,
       summary: hasEdge ? '有工程边界意识，可继续深入追问实现细节' : '回答偏概括，需补充底层原理与异常边界处理',
       weakPoints: hasEdge ? [] : ['缺少对异常边界或时间/空间复杂度的定量分析'],
-      routingAdvice: state.roundCount + 1 >= state.maxRounds ? 'switch_to_coding' : 'continue',
+      nextDirective: hasEdge
+        ? '顺着候选人提到的边界机制追问高并发或上游故障时的具体降级策略'
+        : '要求候选人用具体代码链路讲清异常处理与数据结构选型，不可停留在概念层面',
+      evidenceReference: state.repoSummary ? 'GitHub 仓库关键源码' : '简历核心项目',
+      avatarEmotion: emotion,
+      routingAdvice: avg >= CODING_UNLOCK_MIN_SCORE ? 'switch_to_coding' : 'remedial_probe',
     };
+    const gate = evaluateCodingGate({
+      stage: state.stage,
+      roundCount: state.roundCount + 1,
+      radar: scores,
+    });
+
     return {
       criticEval: fallback,
+      codingGate: gate,
+      avatarEmotion: emotion,
+      handoffs: [
+        {
+          from: '后台评分官 Critic',
+          to: 'LangGraph 条件门控',
+          intent: 'score',
+          message: `第 ${state.roundCount + 1} 轮启发式评估均分 ${avg} 分 · ${fallback.summary}`,
+          timestamp: now,
+        },
+      ],
       traces: [
         {
           node: 'critic_agent',
           roleLabel: '后台评分官 Critic',
           status: 'fallback',
           durationMs: Date.now() - started,
-          detail: `降级评分（${String(err).slice(0, 40)}）：均分 ${Math.round(
-            (fallback.scores.depth + fallback.scores.principle + fallback.scores.edgeCase + fallback.scores.clarity) / 4
-          )}`,
-          timestamp: new Date().toISOString(),
+          detail: `降级评分（${String(err).slice(0, 40)}）：均分 ${avg}`,
+          timestamp: now,
         },
       ],
     };
@@ -669,43 +770,48 @@ ${state.codeContext ? `代码沙箱实测结果：\n${state.codeContext}` : ''}`
 }
 
 /**
- * 节点 B：状态图条件路由节点（严格执行最大轮次保护，防止多智能体死循环）
+ * LangGraph 条件路由判定函数（真正决定图往哪条分支走！）
+ * 核心规则：
+ * 1) 若已在代码阶段 -> coding_review
+ * 2) 若项目深挖轮次 >= 2 且 Critic 均分 >= 70 -> coding_gate_pass（评分达标，正式解锁算法手撕！）
+ * 3) 若项目深挖已达最大轮次(5轮)仍未达到 70 分 -> soft_wrap_up（保护机制：建议先复盘夯实项目）
+ * 4) 若均分 < 70 -> remedial_probe（未达门槛，走降维引导补考分支）
+ * 5) 否则（第 1 轮表现良好）-> deep_dive_probe（常规深挖分支）
  */
-async function stageRouterNode(
-  state: typeof InterviewGraphState.State
-): Promise<Partial<typeof InterviewGraphState.State>> {
-  const started = Date.now();
+function decideRouteBranch(state: typeof InterviewGraphState.State): RouteBranch {
+  if (state.stage === 'coding') return 'coding_review';
   const nextRound = state.roundCount + 1;
-  let nextStage = state.stage;
+  const avg = state.criticEval ? computeRadarAverage(state.criticEval.scores) : 60;
 
-  if (state.stage === 'project_deep_dive') {
-    if (
-      nextRound >= state.maxRounds ||
-      (nextRound >= 3 && state.criticEval?.routingAdvice === 'switch_to_coding')
-    ) {
-      nextStage = 'coding';
-    }
+  if (nextRound >= CODING_UNLOCK_MIN_ROUND && avg >= CODING_UNLOCK_MIN_SCORE) {
+    return 'coding_gate_pass';
   }
+  if (nextRound >= state.maxRounds && avg < CODING_UNLOCK_MIN_SCORE) {
+    return 'soft_wrap_up';
+  }
+  if (avg < CODING_UNLOCK_MIN_SCORE) {
+    return 'remedial_probe';
+  }
+  return 'deep_dive_probe';
+}
 
-  const criticHint = state.criticEval
-    ? `后台评分官刚给出评语：「${state.criticEval.summary}」，薄弱点：${state.criticEval.weakPoints.join('、') || '无明显硬伤'}。`
+function buildSharedInterviewerPrompt(
+  state: typeof InterviewGraphState.State,
+  branchInstruction: string
+): string {
+  const critic = state.criticEval;
+  const directiveBlock = critic
+    ? `【后台评分官 Critic 刚下发的实时协作指令（必须严格执行！）】
+- 评语：${critic.summary}（综合均分 ${computeRadarAverage(critic.scores)} 分）
+- 锁定薄弱点：${critic.weakPoints.join('、') || '暂无明显硬伤'}
+- 必须执行的追问指令：${critic.nextDirective}
+- 要求核查出处：${critic.evidenceReference || '简历核心项目'}`
     : '';
 
-  const stageInstruction =
-    nextStage === 'coding'
-      ? `【当前已切入代码手撕考核阶段】
-- 如果下方提供了代码沙箱的真实测试结果：请精准引用未通过/超时的具体用例与报错信息，追问候选人如何修复边界条件以及如何优化时间/空间复杂度；如果全部通过，追问更优复杂度或该方向工程扩展场景。
-- 如果候选人还没提交代码：请先简短点评他上一轮回答，然后明确引导他在右侧 Monaco 代码编辑器完成当前手撕题并点击「运行全部用例」。`
-      : `【当前处于项目深挖与原理追问阶段（第 ${nextRound}/${state.maxRounds} 轮）】
-- 严格立足「${state.targetRole}」的真实技术栈追问（绝不要向 Java/C++/Python/测开候选人乱问无关的前端框架题）；
-- 每次只提 1 个聚焦、犀利、具体的技术追问题（不要一次抛 4 个问题吓住候选人）；
-- 如果候选人答得浅或背套话，礼貌但直接地顺着源码/原理往深挖一层；如果答卡壳或请求提示，给一个循序渐进的小提示再引导；
-- 全程保持专业、真实一线技术面试官口吻，回复精炼在 140-260 字内。`;
+  return `你是「OfferPilot 数字人主面试官 Agent」，正在作为一线大厂资深技术负责人面试应聘「${state.targetRole}」的计算机应届生。
+${branchInstruction}
 
-  const interviewerPromptSystem = `你是「OfferPilot 主面试官 Agent」，正在作为资深技术负责人面试一位应聘「${state.targetRole}」的计算机应届生。
-${stageInstruction}
-
-${criticHint}
+${directiveBlock}
 
 【候选人最新简历快照（已合入其采纳的改写）】
 ${state.resumeSnapshot.slice(0, 1400)}
@@ -717,34 +823,232 @@ ${state.outlineSummary}
 ${state.repoSummary || '（无仓库信息，聚焦简历项目）'}
 
 ${state.codeContext ? `【最新浏览器代码沙箱真实执行结果】\n${state.codeContext}` : ''}`;
+}
+
+/** 分支 1：评分达标，正式放行并解锁代码手撕考场！ */
+async function codingGatePassNode(
+  state: typeof InterviewGraphState.State
+): Promise<Partial<typeof InterviewGraphState.State>> {
+  const started = Date.now();
+  const nextRound = state.roundCount + 1;
+  const avg = state.criticEval ? computeRadarAverage(state.criticEval.scores) : 75;
+  const now = new Date().toISOString();
+
+  const instruction = `【LangGraph 评分门控已放行：正式解锁②代码手撕考核阶段！】
+- 候选人在第 ${nextRound} 轮项目深挖综合均分达到 ${avg} 分（≥ ${CODING_UNLOCK_MIN_SCORE} 分准入门槛），成功闯过项目深挖关！
+- 请先用 1-2 句真诚肯定他刚才回答中的亮点，明确告知「你的项目深挖评分已达标（${avg} 分），现在为你正式解锁右侧代码手撕考场」；
+- 引导他在右侧 VS Code Monaco 代码编辑器完成当前手撕题，点击「运行全部用例」后再把判题结果回传给你。回复控制在 140-220 字，口语自然，适合数字人语音播报。`;
 
   return {
-    nextStage,
-    interviewerPromptSystem,
+    routeBranch: 'coding_gate_pass',
+    nextStage: 'coding',
+    interviewerPromptSystem: buildSharedInterviewerPrompt(state, instruction),
+    handoffs: [
+      {
+        from: 'LangGraph 条件门控',
+        to: '主面试官 + 代码考场',
+        intent: 'gate_pass',
+        message: `均分 ${avg} ≥ ${CODING_UNLOCK_MIN_SCORE} 且满 ${nextRound} 轮 → 门控放行，自动解锁 Monaco 沙箱考场！`,
+        timestamp: now,
+      },
+    ],
     traces: [
       {
-        node: 'stage_router',
-        roleLabel: 'LangGraph 路由节点',
+        node: 'coding_gate_pass_node',
+        roleLabel: '评分门控 · 达标解锁',
         status: 'ok',
         durationMs: Date.now() - started,
-        detail: `第 ${nextRound}/${state.maxRounds} 轮路由判定：${state.stage} -> ${nextStage}`,
-        timestamp: new Date().toISOString(),
+        detail: `第 ${nextRound} 轮均分 ${avg} ≥ ${CODING_UNLOCK_MIN_SCORE}，分支命中 coding_gate_pass → 解锁代码考场`,
+        timestamp: now,
       },
     ],
   };
 }
 
-// 构建并编译真实的 LangGraph StateGraph
+/** 分支 2：未达 70 分准入门槛，走降维引导补考分支，不盲目切算法题 */
+async function remedialProbeNode(
+  state: typeof InterviewGraphState.State
+): Promise<Partial<typeof InterviewGraphState.State>> {
+  const started = Date.now();
+  const nextRound = state.roundCount + 1;
+  const avg = state.criticEval ? computeRadarAverage(state.criticEval.scores) : 60;
+  const gap = Math.max(1, CODING_UNLOCK_MIN_SCORE - avg);
+  const now = new Date().toISOString();
+
+  const instruction = `【LangGraph 路由分支：降维引导与补考（第 ${nextRound}/${state.maxRounds} 轮）】
+- 当前均分 ${avg} 分，距离解锁代码手撕关（${CODING_UNLOCK_MIN_SCORE} 分）还差 ${gap} 分，暂不切入算法题！
+- 请先客观指出上一轮回答里最欠缺的 1 个点（不要打击信心），给 1 个具体的小思路提示，然后严格围绕 Critic 下发的追问指令，提 1 个更聚焦、可落地的技术追问，帮助候选人把分拉上 ${CODING_UNLOCK_MIN_SCORE} 分。
+- 回复控制在 130-220 字，口语自然，适合数字人语音播报。`;
+
+  return {
+    routeBranch: 'remedial_probe',
+    nextStage: 'project_deep_dive',
+    interviewerPromptSystem: buildSharedInterviewerPrompt(state, instruction),
+    handoffs: [
+      {
+        from: 'LangGraph 条件门控',
+        to: '主面试官 Agent',
+        intent: 'gate_hold',
+        message: `当前均分 ${avg} < ${CODING_UNLOCK_MIN_SCORE}（差 ${gap} 分）→ 暂缓进入算法关，下发降维补考指令：「${(state.criticEval?.nextDirective || '').slice(0, 34)}」`,
+        timestamp: now,
+      },
+    ],
+    traces: [
+      {
+        node: 'remedial_probe_node',
+        roleLabel: '评分门控 · 补考引导',
+        status: 'ok',
+        durationMs: Date.now() - started,
+        detail: `第 ${nextRound} 轮均分 ${avg} < ${CODING_UNLOCK_MIN_SCORE}，分支命中 remedial_probe（暂不解锁算法题）`,
+        timestamp: now,
+      },
+    ],
+  };
+}
+
+/** 分支 3：常规深挖追问（第 1 轮已 ≥70 分，继续验证源码/原理深度） */
+async function deepDiveProbeNode(
+  state: typeof InterviewGraphState.State
+): Promise<Partial<typeof InterviewGraphState.State>> {
+  const started = Date.now();
+  const nextRound = state.roundCount + 1;
+  const avg = state.criticEval ? computeRadarAverage(state.criticEval.scores) : 72;
+  const now = new Date().toISOString();
+
+  const instruction = `【LangGraph 路由分支：常规原理深挖（第 ${nextRound}/${state.maxRounds} 轮）】
+- 候选人目前均分 ${avg} 分表现不错，再通过 1 轮深度追问即可解锁代码手撕关！
+- 严格立足「${state.targetRole}」技术栈，务必执行 Critic 下发的追问指令与核查出处，只提 1 个犀利、具体的底层原理或异常边界追问。
+- 回复控制在 130-220 字，口语自然，适合数字人语音播报。`;
+
+  return {
+    routeBranch: 'deep_dive_probe',
+    nextStage: 'project_deep_dive',
+    interviewerPromptSystem: buildSharedInterviewerPrompt(state, instruction),
+    handoffs: [
+      {
+        from: 'LangGraph 条件门控',
+        to: '主面试官 Agent',
+        intent: 'directive',
+        message: `第 ${nextRound} 轮均分 ${avg} 良好，再完成 ${Math.max(0, CODING_UNLOCK_MIN_ROUND - nextRound)} 轮即可解锁代码关 → 执行 Critic 深挖指令`,
+        timestamp: now,
+      },
+    ],
+    traces: [
+      {
+        node: 'deep_dive_probe_node',
+        roleLabel: '多智能体 · 原理深挖',
+        status: 'ok',
+        durationMs: Date.now() - started,
+        detail: `第 ${nextRound} 轮均分 ${avg}，分支命中 deep_dive_probe（按 Critic 指令深挖）`,
+        timestamp: now,
+      },
+    ],
+  };
+}
+
+/** 分支 4：代码沙箱实时代码审查与复杂度追问 */
+async function codingReviewNode(
+  state: typeof InterviewGraphState.State
+): Promise<Partial<typeof InterviewGraphState.State>> {
+  const started = Date.now();
+  const now = new Date().toISOString();
+
+  const instruction = `【LangGraph 路由分支：代码手撕考场实时审查】
+- 如果下方提供了代码沙箱的真实测试结果：请精准引用未通过/超时的具体用例与报错信息，追问候选人如何修复边界条件与优化时间/空间复杂度；如果全部通过，肯定他并追问更优复杂度或工程扩展场景。
+- 如果候选人还没提交代码：简短点评上一轮回答，提醒他在右侧 Monaco 代码编辑器写完代码后点击「运行全部用例」。
+- 回复控制在 130-220 字，口语自然，适合数字人语音播报。`;
+
+  return {
+    routeBranch: 'coding_review',
+    nextStage: 'coding',
+    interviewerPromptSystem: buildSharedInterviewerPrompt(state, instruction),
+    handoffs: [
+      {
+        from: '代码沙箱 + Critic',
+        to: '主面试官 Agent',
+        intent: 'evidence',
+        message: state.codeContext
+          ? '已将沙箱真实运行与隐藏用例报错注入主面试官上下文，启动精准复杂度与边界追问'
+          : '持续在代码考场引导候选人提交代码并运行隐藏用例',
+        timestamp: now,
+      },
+    ],
+    traces: [
+      {
+        node: 'coding_review_node',
+        roleLabel: '代码考场 · 联动审查',
+        status: 'ok',
+        durationMs: Date.now() - started,
+        detail: state.codeContext ? '已注入沙箱真实判题日志驱动追问' : '等待沙箱代码提交',
+        timestamp: now,
+      },
+    ],
+  };
+}
+
+/** 分支 5：满最大轮次仍未达 70 分的温和收尾保护分支（防死循环） */
+async function softWrapUpNode(
+  state: typeof InterviewGraphState.State
+): Promise<Partial<typeof InterviewGraphState.State>> {
+  const started = Date.now();
+  const avg = state.criticEval ? computeRadarAverage(state.criticEval.scores) : 60;
+  const now = new Date().toISOString();
+
+  const instruction = `【LangGraph 路由分支：满轮次温和收尾保护】
+- 已完成全部 ${state.maxRounds} 轮项目深挖，当前均分 ${avg} 分（未达到 ${CODING_UNLOCK_MIN_SCORE} 分算法关自动晋级线）。
+- 请礼貌、鼓励地总结候选人目前最需要补齐的 2 个项目基础短板，建议他点击上方「结束面试并生成复盘报告」拿到 7 天补强计划，或也可以点击右侧「练习模式：手动解锁代码关」自由刷题。回复控制在 140-220 字。`;
+
+  return {
+    routeBranch: 'soft_wrap_up',
+    nextStage: 'project_deep_dive',
+    interviewerPromptSystem: buildSharedInterviewerPrompt(state, instruction),
+    handoffs: [
+      {
+        from: 'LangGraph 条件门控',
+        to: '复盘教练 Coach',
+        intent: 'gate_hold',
+        message: `满 ${state.maxRounds} 轮均分 ${avg} < ${CODING_UNLOCK_MIN_SCORE} → 触发防死循环收尾保护，建议先由复盘教练输出补强方案`,
+        timestamp: now,
+      },
+    ],
+    traces: [
+      {
+        node: 'soft_wrap_up_node',
+        roleLabel: '评分门控 · 收尾保护',
+        status: 'ok',
+        durationMs: Date.now() - started,
+        detail: `满 ${state.maxRounds} 轮未达 ${CODING_UNLOCK_MIN_SCORE} 分门槛，触发 soft_wrap_up 保护`,
+        timestamp: now,
+      },
+    ],
+  };
+}
+
+// 构建并编译真实的多分支 LangGraph 有向状态图（带 addConditionalEdges）
 const turnPreparationGraph = new StateGraph(InterviewGraphState)
   .addNode('critic_agent', criticNode)
-  .addNode('stage_router', stageRouterNode)
+  .addNode('coding_gate_pass', codingGatePassNode)
+  .addNode('remedial_probe', remedialProbeNode)
+  .addNode('deep_dive_probe', deepDiveProbeNode)
+  .addNode('coding_review', codingReviewNode)
+  .addNode('soft_wrap_up', softWrapUpNode)
   .addEdge(START, 'critic_agent')
-  .addEdge('critic_agent', 'stage_router')
-  .addEdge('stage_router', END)
+  .addConditionalEdges('critic_agent', decideRouteBranch, {
+    coding_gate_pass: 'coding_gate_pass',
+    remedial_probe: 'remedial_probe',
+    deep_dive_probe: 'deep_dive_probe',
+    coding_review: 'coding_review',
+    soft_wrap_up: 'soft_wrap_up',
+  })
+  .addEdge('coding_gate_pass', END)
+  .addEdge('remedial_probe', END)
+  .addEdge('deep_dive_probe', END)
+  .addEdge('coding_review', END)
+  .addEdge('soft_wrap_up', END)
   .compile();
 
 /**
- * 执行一轮 LangGraph 前置状态流转（Critic 评分 + 阶段路由），并交由主面试官 SSE 流式输出
+ * 执行一轮 LangGraph 多分支状态流转（Critic 评分 → 条件门控路由 → 下发协作指令）
  */
 export async function prepareInterviewTurnWithLangGraph(input: {
   targetRole: string;
@@ -770,9 +1074,13 @@ export async function prepareInterviewTurnWithLangGraph(input: {
     latestUserMessage: input.latestUserMessage,
     codeContext: input.codeContext || '',
     criticEval: null,
+    codingGate: null,
+    routeBranch: 'deep_dive_probe',
+    avatarEmotion: 'probing',
     nextStage: input.stage,
     interviewerPromptSystem: '',
     tokensUsed: 0,
+    handoffs: [],
     traces: [],
   });
 
@@ -891,6 +1199,10 @@ export async function runCoachAgent(params: {
       "idealAnswer": "面试官真正想听到的高分结构化答法"
     }
   ],
+  "resumePatchTips": [
+    "反向回补简历建议1：针对本场暴露出的最危险短板，建议调整简历哪句表述或补充哪项实测验证，避免下次被问倒",
+    "反向回补简历建议2：结合面试中答得最出彩的点，建议在简历中如何放大突出"
+  ],
   "studyPlan7Days": ["Day1-2 具体补强动作", "Day3-4 具体动作", "Day5-7 具体动作"]
 }
 字符串内请不要出现英文双引号 "，一律用「」。`;
@@ -951,6 +1263,10 @@ ${transcript.slice(0, 5000)}`;
           idealAnswer:
             '按「请求入口与鉴权限流 → 核心业务与并发控制 → 异常超时容错降级 → 数据持久化与监控验证」四段结构化作答，并举出 1 个真实踩坑排查案例。',
         },
+      ],
+      resumePatchTips: [
+        '针对面试中暴露出的异常边界短板，建议在简历项目中补写具体的限流/超时兜底或自动化测试覆盖指标，避免被深挖时无话可讲',
+        '保留面试中表述流畅的核心项目架构亮点，并在投递前确保所有数据指标均可亲口复现推导',
       ],
       studyPlan7Days: [
         `Day 1-2：复盘本场「${params.targetRole}」暴露出的薄弱知识点，关掉 AI 自己手画核心系统数据流与容错链路图`,

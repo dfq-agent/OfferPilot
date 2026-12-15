@@ -121,7 +121,7 @@ export async function POST(
         const latestRadar: RadarScore =
           graphState.criticEval?.scores || JSON.parse(session.latestRadarJson);
 
-        // 立刻把实时雷达分与状态图路由结果推送给前端（无需等主面试官说完）
+        // 立刻把实时雷达分、条件路由分支、数字人情绪、评分门控状态与智能体协作电报推送给前端
         sendEvent('meta', {
           stage: graphState.nextStage,
           roundCount: nextRound,
@@ -129,6 +129,11 @@ export async function POST(
           radar: latestRadar,
           criticSummary: graphState.criticEval?.summary || '',
           weakPoints: graphState.criticEval?.weakPoints || [],
+          nextDirective: graphState.criticEval?.nextDirective || '',
+          routeBranch: graphState.routeBranch,
+          avatarEmotion: graphState.avatarEmotion,
+          codingGate: graphState.codingGate,
+          handoffs: graphState.handoffs,
           traces: graphState.traces,
         });
 
@@ -165,6 +170,10 @@ export async function POST(
             round: nextRound,
             scores: latestRadar,
             summary: graphState.criticEval?.summary || '',
+            routeBranch: graphState.routeBranch,
+            avatarEmotion: graphState.avatarEmotion,
+            nextDirective: graphState.criticEval?.nextDirective || '',
+            handoffs: graphState.handoffs,
           },
         ];
 
