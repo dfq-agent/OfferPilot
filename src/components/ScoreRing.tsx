@@ -12,10 +12,10 @@ interface ScoreRingProps {
 export function ScoreRing({
   score,
   projectedScore,
-  size = 104,
-  label = '初筛评估',
+  size = 92,
+  label = '初筛分',
 }: ScoreRingProps) {
-  const strokeWidth = 7;
+  const strokeWidth = 5;
   const radius = (size - strokeWidth * 2) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, score));
@@ -24,39 +24,22 @@ export function ScoreRing({
   const projectedOffset = circumference - (projected / 100) * circumference;
   const hasGain = projected > clamped;
 
-  const strokeColor =
-    clamped >= 80 ? '#34d399' : clamped >= 68 ? '#38bdf8' : '#fbbf24';
+  const strokeColor = clamped >= 80 ? '#34d399' : '#fafafa';
 
   return (
     <div
       className="relative inline-flex shrink-0 items-center justify-center"
       style={{ width: size, height: size }}
     >
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="-rotate-90"
-      >
-        <defs>
-          <filter id="scoreGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="2.8" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-        {/* Background track */}
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.08)"
+          stroke="#27272a"
           strokeWidth={strokeWidth}
         />
-        {/* Projected gain halo arc */}
         {hasGain && (
           <circle
             cx={size / 2}
@@ -64,15 +47,14 @@ export function ScoreRing({
             r={radius}
             fill="none"
             stroke="#34d399"
-            strokeOpacity={0.35}
+            strokeOpacity={0.4}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={projectedOffset}
             strokeLinecap="round"
-            className="transition-all duration-700 ease-out"
+            className="transition-all duration-500"
           />
         )}
-        {/* Primary score arc */}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -83,26 +65,20 @@ export function ScoreRing({
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          filter="url(#scoreGlow)"
-          className="transition-all duration-700 ease-out"
+          className="transition-all duration-500"
         />
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <div className="flex items-baseline gap-0.5 tabular-nums">
-          <span className="text-2xl font-bold tracking-tight text-white">
-            {hasGain ? projected : clamped}
-          </span>
-          <span className="text-[10px] font-medium text-slate-500">/100</span>
-        </div>
+        <span className="font-mono text-2xl font-bold tracking-tight text-white tabular-nums">
+          {hasGain ? projected : clamped}
+        </span>
         {hasGain ? (
-          <span className="mt-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300 tabular-nums">
-            +{projected - clamped} 预估
+          <span className="text-[10px] font-medium text-emerald-400 tabular-nums">
+            +{projected - clamped}
           </span>
         ) : (
-          <span className="mt-0.5 text-[10px] font-medium tracking-wider text-slate-400">
-            {label}
-          </span>
+          <span className="text-[10px] text-zinc-500">{label}</span>
         )}
       </div>
     </div>

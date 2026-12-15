@@ -48,15 +48,13 @@ export async function POST(req: Request) {
 
     const openingMessage = {
       role: 'assistant' as const,
-      content: `你好，我是本场主面试官。${
-        acceptedCount > 0
-          ? `我已经同步了你刚刚采纳的 ${acceptedCount} 处简历改写亮点，`
-          : ''
+      content: `你好，欢迎参加今天的技术一面，我是本场面试官。${
+        acceptedCount > 0 ? `我已经看过你更新后的简历，` : '我已经看过你的简历，'
       }${
         analysis?.githubUrl
-          ? `并通过 MCP 工具阅读了你的项目仓库（${analysis.githubUrl}）。`
+          ? `也提前浏览了你附上的代码仓库。`
           : ''
-      }\n\n本场面试分为 **项目深挖（最多 5 轮）→ 右侧代码手撕判题 → 复盘报告** 三个阶段，右侧雷达图会由后台评分官实时更新。\n\n我们直接进入第 1 题：\n${firstQuestion}`,
+      }\n\n我们先从项目聊起，聊透之后再看一道现场编码题。不用紧张，想到哪说到哪就行。\n\n第 1 个问题：${firstQuestion}`,
       timestamp: new Date().toISOString(),
     };
 

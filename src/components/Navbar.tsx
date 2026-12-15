@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import {
   BarChart3,
   Code2,
-  Cpu,
   FileSearch,
   LogIn,
   ShieldCheck,
@@ -98,35 +97,26 @@ export function Navbar() {
   };
 
   const navItems = [
-    { href: '/', label: '简历诊断与出题', icon: FileSearch },
-    { href: '/sandbox', label: '代码手撕沙箱', icon: Code2 },
-    { href: '/eval', label: '评测与反馈看板', icon: BarChart3 },
+    { href: '/', label: '简历诊断', icon: FileSearch },
+    { href: '/sandbox', label: '算法练习', icon: Code2 },
+    { href: '/eval', label: '评测看板', icon: BarChart3 },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#06080f]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Brand + Nav */}
-          <div className="flex min-w-0 items-center gap-5 lg:gap-8">
-            <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-              <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-500/20 via-blue-600/20 to-indigo-600/20 text-sky-300 shadow-[0_0_20px_-6px_rgba(56,189,248,0.65)] transition group-hover:border-sky-400/60">
-                <Cpu className="h-4.5 w-4.5" />
+      <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-6">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-xs font-black tracking-tighter text-zinc-950">
+                OP
               </div>
-              <div className="whitespace-nowrap">
-                <div className="flex items-center gap-2 text-sm font-bold tracking-tight text-white">
-                  OfferPilot
-                  <span className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-sky-300 uppercase">
-                    Studio
-                  </span>
-                </div>
-                <p className="hidden text-[11px] text-slate-500 xl:block">
-                  多智能体简历优化与数字人模拟面试系统
-                </p>
-              </div>
+              <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-zinc-100">
+                OfferPilot
+              </span>
             </Link>
 
-            <nav className="flex items-center gap-1 rounded-xl border border-white/[0.07] bg-white/[0.03] p-1">
+            <nav className="flex items-center gap-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -139,11 +129,11 @@ export function Navbar() {
                     href={item.href}
                     className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                       active
-                        ? 'bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
-                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                        ? 'bg-zinc-800/90 text-white'
+                        : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
                     }`}
                   >
-                    <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-sky-400' : ''}`} />
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="hidden sm:inline">{item.label}</span>
                   </Link>
                 );
@@ -151,73 +141,59 @@ export function Navbar() {
             </nav>
           </div>
 
-          {/* Right Engine Telemetry & Account */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-3">
             <div
-              className={`hidden items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-medium lg:flex ${
-                llmReady
-                  ? 'border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-300'
-                  : 'border-amber-400/20 bg-amber-500/[0.08] text-amber-300'
-              }`}
-              title="服务器端大模型接入状态（API Key 仅保存在后端环境变量）"
+              className="hidden items-center gap-1.5 whitespace-nowrap text-[11px] text-zinc-400 md:flex"
+              title="大模型服务连接状态"
             >
-              <span className="relative flex h-2 w-2 shrink-0">
-                {llmReady && (
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                )}
-                <span
-                  className={`relative inline-flex h-2 w-2 rounded-full ${
-                    llmReady ? 'bg-emerald-400' : 'bg-amber-400'
-                  }`}
-                />
-              </span>
-              {llmReady ? 'DeepSeek Engine Online' : '本地演示模式'}
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  llmReady ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+              {llmReady ? '模型已连接' : '本地演示'}
             </div>
 
             <button
               onClick={() => setShowAuthModal(true)}
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-sky-400/40 hover:bg-white/[0.08] hover:text-white"
+              className="minimal-btn-secondary flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium"
             >
-              <User className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-              <span className="max-w-[110px] truncate">{user?.name || '切换账号'}</span>
+              <User className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <span className="max-w-[96px] truncate">{user?.name || '切换账号'}</span>
             </button>
           </div>
         </div>
       </header>
 
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-          <div className="studio-card w-full max-w-md rounded-2xl p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="minimal-card w-full max-w-md rounded-2xl p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-sky-400" />
-                <h3 className="text-base font-semibold text-white">账号隔离与数据归属</h3>
+                <ShieldCheck className="h-4.5 w-4.5 text-zinc-200" />
+                <h3 className="text-sm font-semibold text-white">账号管理与数据隔离</h3>
               </div>
               <button
                 onClick={() => setShowAuthModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="mb-4 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3 text-xs leading-relaxed text-slate-400">
-              默认启用内置体验账号方便 5 秒直达；你也可注册独立账号，所有简历诊断与模拟面试档案均按
-              <code className="mx-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-sky-300">
-                userId
-              </code>
-              严格防越权隔离。
+            <p className="mb-4 rounded-xl bg-zinc-900/90 p-3 text-xs leading-relaxed text-zinc-400">
+              默认启用体验账号免注册使用；注册个人账号后，你的简历诊断与模拟面试记录均按账号严格隔离。
             </p>
 
-            <div className="mb-4 flex rounded-xl border border-white/[0.07] bg-black/40 p-1 text-xs font-medium">
+            <div className="mb-4 flex rounded-lg bg-zinc-900 p-1 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => {
                   setAuthMode('login');
                   setAuthError('');
                 }}
-                className={`flex-1 rounded-lg py-1.5 transition ${
-                  authMode === 'login' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                className={`flex-1 rounded-md py-1.5 transition ${
+                  authMode === 'login' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 邮箱登录
@@ -228,8 +204,8 @@ export function Navbar() {
                   setAuthMode('register');
                   setAuthError('');
                 }}
-                className={`flex-1 rounded-lg py-1.5 transition ${
-                  authMode === 'register' ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                className={`flex-1 rounded-md py-1.5 transition ${
+                  authMode === 'register' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 注册新账号
@@ -243,7 +219,7 @@ export function Navbar() {
                   placeholder="你的称呼（如：裴同学）"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                  className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                   required
                 />
               )}
@@ -252,7 +228,7 @@ export function Navbar() {
                 placeholder="邮箱地址"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 required
               />
               <input
@@ -260,7 +236,7 @@ export function Navbar() {
                 placeholder="密码（至少 4 位）"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 required
               />
               {authError && (
@@ -271,22 +247,22 @@ export function Navbar() {
               <button
                 type="submit"
                 disabled={authLoading}
-                className="studio-btn-primary flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                className="minimal-btn-primary flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50"
               >
                 <LogIn className="h-4 w-4" />
-                {authMode === 'login' ? '登录账号' : '注册并登录'}
+                {authMode === 'login' ? '登录' : '注册并登录'}
               </button>
             </form>
 
-            <div className="mt-4 border-t border-white/[0.07] pt-3">
+            <div className="mt-4 border-t border-zinc-800 pt-3">
               <button
                 type="button"
                 onClick={handleDemoSwitch}
                 disabled={authLoading}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] py-2 text-xs font-medium text-slate-300 transition hover:border-sky-400/30 hover:text-sky-300"
+                className="minimal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium"
               >
-                <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-                一键切回内置体验账号
+                <Sparkles className="h-3.5 w-3.5 text-zinc-400" />
+                切回默认体验账号
               </button>
             </div>
           </div>

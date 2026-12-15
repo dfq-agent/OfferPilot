@@ -1,14 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --background: #06080f;
-  --foreground: #f1f5f9;
-  --surface: rgba(13, 18, 30, 0.78);
-  --surface-elevated: rgba(18, 25, 42, 0.88);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(56, 189, 248, 0.28);
-  --accent-cyan: #38bdf8;
-  --accent-blue: #3b82f6;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --surface: #111114;
+  --surface-elevated: #18181b;
+  --border: #27272a;
 }
 
 html {
@@ -16,171 +13,102 @@ html {
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background-color: #09090b;
+  color: #fafafa;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
 }
 
-/* 极简科技背景：微弱建筑网格 + 顶部漫反射冷光 */
-.studio-canvas {
-  background-color: #06080f;
-  background-image:
-    radial-gradient(ellipse 75% 45% at 50% -12%, rgba(56, 189, 248, 0.13), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 88% 8%, rgba(99, 102, 241, 0.09), transparent 65%),
-    radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 28px 28px;
+/* 极简纯中性暗色画布：极细微顶部漫反射，零霓虹杂色 */
+.minimal-canvas {
+  background-color: #09090b;
+  background-image: radial-gradient(
+    ellipse 60% 35% at 50% -10%,
+    rgba(255, 255, 255, 0.045),
+    transparent 70%
+  );
   background-attachment: fixed;
 }
 
-/* 磨砂黑曜石卡片：1px 极细高光边框 + 柔和内高光 */
-.studio-card {
-  background: linear-gradient(180deg, rgba(16, 22, 37, 0.86) 0%, rgba(10, 14, 24, 0.88) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 12px 40px -16px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(16px);
+/* 纯净哑光卡片：1px 中性细线，无浮夸光晕 */
+.minimal-card {
+  background-color: #111114;
+  border: 1px solid #242429;
 }
 
-.studio-card-hover {
-  transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+.minimal-input {
+  background-color: #0b0b0e;
+  border: 1px solid #27272a;
+  color: #fafafa;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.studio-card-hover:hover {
-  border-color: rgba(56, 189, 248, 0.25);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 16px 44px -16px rgba(56, 189, 248, 0.14);
+.minimal-input::placeholder {
+  color: #71717a;
 }
 
-.studio-input {
-  background: rgba(6, 10, 19, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #f1f5f9;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-}
-
-.studio-input::placeholder {
-  color: #64748b;
-}
-
-.studio-input:focus {
+.minimal-input:focus {
   outline: none;
-  background: rgba(8, 13, 25, 0.92);
-  border-color: rgba(56, 189, 248, 0.55);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+  background-color: #0f0f12;
+  border-color: #52525b;
 }
 
-.studio-btn-primary {
-  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #4f46e5 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 8px 28px -6px rgba(37, 99, 235, 0.55);
-  transition: filter 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+/* 苹果 / Vercel 风格高对比纯净主按钮 */
+.minimal-btn-primary {
+  background-color: #fafafa;
+  color: #09090b;
+  transition: background-color 150ms ease, transform 120ms ease;
 }
 
-.studio-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 10px 32px -4px rgba(56, 189, 248, 0.55);
+.minimal-btn-primary:hover:not(:disabled) {
+  background-color: #e4e4e7;
 }
 
-.studio-btn-primary:active:not(:disabled) {
-  transform: translateY(0.5px);
+.minimal-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
-/* 精致自定义微动画 */
-@keyframes orbit-slow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.minimal-btn-secondary {
+  background-color: #18181b;
+  border: 1px solid #27272a;
+  color: #e4e4e7;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-@keyframes orbit-reverse {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
+.minimal-btn-secondary:hover:not(:disabled) {
+  background-color: #202024;
+  border-color: #3f3f46;
+  color: #ffffff;
 }
 
-@keyframes breathe {
+@keyframes voice-breathe {
   0%, 100% {
-    transform: translateY(0px);
+    transform: scale(1);
+    opacity: 0.45;
   }
   50% {
-    transform: translateY(-3px);
+    transform: scale(1.08);
+    opacity: 0.85;
   }
 }
 
-@keyframes signal-flow {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes eq-pulse {
+@keyframes eq-bar {
   0%, 100% {
-    transform: scaleY(0.28);
+    transform: scaleY(0.25);
   }
   50% {
     transform: scaleY(1);
   }
 }
 
-@keyframes scan-beam {
-  0% {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.45;
-  }
-  80% {
-    opacity: 0.45;
-  }
-  100% {
-    transform: translateY(220%);
-    opacity: 0;
-  }
+.animate-voice-breathe {
+  animation: voice-breathe 3.6s ease-in-out infinite;
 }
 
-.animate-orbit-slow {
-  animation: orbit-slow 34s linear infinite;
-  transform-origin: center;
-}
-
-.animate-orbit-reverse {
-  animation: orbit-reverse 24s linear infinite;
-  transform-origin: center;
-}
-
-.animate-breathe {
-  animation: breathe 4.2s ease-in-out infinite;
-}
-
-.animate-signal-flow {
-  stroke-dasharray: 6 6;
-  animation: signal-flow 1.2s linear infinite;
-}
-
-.animate-scan-beam {
-  animation: scan-beam 5.5s ease-in-out infinite;
-}
-
-/* 精致暗色细滚动条 */
+/* 极简细滚动条 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -189,9 +117,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.24);
+  background: #27272a;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.42);
+  background: #3f3f46;
 }
