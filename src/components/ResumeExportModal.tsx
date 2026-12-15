@@ -6,12 +6,12 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  FileText,
   Printer,
   Sparkles,
   X,
 } from 'lucide-react';
 import type { SuggestionItem } from '@/components/DiffViewer';
+import { ScoreRing } from '@/components/ScoreRing';
 import {
   applyAcceptedSuggestions,
   estimateUpgradedScore,
@@ -79,10 +79,7 @@ function buildPrintableResumeHtml(resumeText: string, targetRole: string): strin
       padding: 0;
       background: #ffffff;
     }
-    .sheet {
-      max-width: 790px;
-      margin: 0 auto;
-    }
+    .sheet { max-width: 790px; margin: 0 auto; }
     .resume-title {
       font-size: 14pt;
       font-weight: 700;
@@ -100,26 +97,10 @@ function buildPrintableResumeHtml(resumeText: string, targetRole: string): strin
       border-bottom: 1px solid #cbd5e1;
       letter-spacing: 0.4px;
     }
-    .project-heading {
-      font-size: 10.3pt;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 8px 0 3px 0;
-    }
-    .body-line {
-      margin: 3px 0;
-      color: #1e293b;
-    }
-    .bullet-item {
-      display: flex;
-      gap: 6px;
-      margin: 3px 0;
-      color: #1e293b;
-    }
-    .bullet-dot {
-      color: #2563eb;
-      font-weight: 700;
-    }
+    .project-heading { font-size: 10.3pt; font-weight: 700; color: #0f172a; margin: 8px 0 3px 0; }
+    .body-line { margin: 3px 0; color: #1e293b; }
+    .bullet-item { display: flex; gap: 6px; margin: 3px 0; color: #1e293b; }
+    .bullet-dot { color: #2563eb; font-weight: 700; }
     @media screen {
       body { padding: 24px; background: #f1f5f9; }
       .sheet { background: #fff; padding: 28px 34px; border-radius: 8px; box-shadow: 0 4px 20px rgba(15,23,42,0.08); }
@@ -127,12 +108,8 @@ function buildPrintableResumeHtml(resumeText: string, targetRole: string): strin
   </style>
 </head>
 <body>
-  <div class="sheet">
-    ${htmlBlocks.join('\n    ')}
-  </div>
-  <script>
-    window.onload = function() { setTimeout(function() { window.print(); }, 250); };
-  </script>
+  <div class="sheet">${htmlBlocks.join('\n    ')}</div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
 </body>
 </html>`;
 }
@@ -170,7 +147,6 @@ export function ResumeExportModal({
   const [hasManualEdit, setHasManualEdit] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // 每次弹窗打开或合并结果变化时重置为最新合并内容
   useEffect(() => {
     if (open) {
       setHasManualEdit(false);
@@ -223,83 +199,67 @@ export function ResumeExportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-      <div className="studio-card animate-fade-up flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/12 text-slate-100 shadow-2xl">
+      <div className="studio-card flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-white/[0.03] px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/15 text-cyan-300">
-              <FileText className="h-5 w-5" />
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
+          <div className="flex items-center gap-4">
+            <ScoreRing score={baseScore} projectedScore={upgradedScore} size={64} label="预估" />
             <div>
-              <h3 className="text-base font-bold text-white">
-                新版简历预览、填空与导出（{targetRole}）
+              <h3 className="text-base font-semibold text-white">
+                新版简历预览、填空与导出
               </h3>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                <span>
-                  初筛预估分：
-                  <strong className="tabular-nums text-white">{baseScore}</strong>
-                  {upgradedScore > baseScore && (
-                    <>
-                      {' → '}
-                      <strong className="tabular-nums text-emerald-300">{upgradedScore} 分</strong>
-                    </>
-                  )}
-                </span>
-                <span>·</span>
-                <span>
-                  已自动融合{' '}
-                  <strong className="tabular-nums text-cyan-300">
-                    {mergeResult.appliedCount}/{acceptedCount}
-                  </strong>{' '}
-                  条已采纳改写
-                </span>
-              </div>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {targetRole} · 已融合{' '}
+                <span className="font-mono font-semibold text-sky-300">
+                  {mergeResult.appliedCount}/{acceptedCount}
+                </span>{' '}
+                条已采纳改写
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-6">
           {acceptedCount === 0 && (
-            <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
-              提示：你还没有勾选「采纳改写」卡片，当前展示的是原始简历文本。回到卡片点击「采纳改写」后，改写版会自动精准融合到下方简历中。
+            <div className="rounded-xl border border-sky-400/20 bg-sky-500/[0.07] px-4 py-2.5 text-xs text-sky-200">
+              提示：尚未勾选「采纳改写」卡片，当前展示原始简历；勾选采纳后将自动融合进下方文本。
             </div>
           )}
 
           {mergeResult.unappliedSections.length > 0 && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+            <div className="flex items-start gap-2 rounded-xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-2.5 text-xs text-amber-200">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <div>
-                有 {mergeResult.unappliedSections.length} 条已采纳改写因原文排版变化未能自动定位（
-                {mergeResult.unappliedSections.join('、')}），你可以在下方编辑器中手动微调粘贴。
+                有 {mergeResult.unappliedSections.length} 条改写因原文换行差异未自动定位（
+                {mergeResult.unappliedSections.join('、')}），可在下方微调粘贴。
               </div>
             </div>
           )}
 
-          {/* Interactive Placeholder Quick-Filler */}
           {placeholders.length > 0 && (
-            <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 p-4">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-200">
-                  <Sparkles className="h-4 w-4 text-indigo-400" />
-                  一键补全真实信息与实测数据（填完立即替换全文，绝不带着占位符投简历）
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                  一键补全占位符（实时替换全文）
                 </div>
-                <span className="rounded-full border border-indigo-400/30 bg-black/40 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-200">
-                  剩余 {remainingPlaceholders.length} 处待填
+                <span className="font-mono text-[11px] text-slate-400">
+                  剩余 {remainingPlaceholders.length} 处
                 </span>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {placeholders.map((ph) => (
                   <div key={ph} className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-slate-300">{ph}</label>
+                    <label className="block font-mono text-[11px] text-slate-400">{ph}</label>
                     <input
                       type="text"
                       value={placeholderValues[ph] || ''}
@@ -311,7 +271,7 @@ export function ResumeExportModal({
                         }));
                       }}
                       placeholder={`输入真实内容替换 ${ph}`}
-                      className="hud-input w-full rounded-lg px-2.5 py-1.5 text-xs"
+                      className="studio-input w-full rounded-lg px-3 py-1.5 text-xs"
                     />
                   </div>
                 ))}
@@ -319,41 +279,40 @@ export function ResumeExportModal({
             </div>
           )}
 
-          {/* Full Editable Preview */}
           <div>
             <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-200">新版完整简历预览（可直接编辑微调）</span>
-              <span className="tabular-nums font-mono text-slate-400">{filledResumeText.length} 字</span>
+              <span className="font-medium text-slate-300">完整新版简历（可直接编辑微调）</span>
+              <span className="font-mono text-slate-500">{filledResumeText.length} chars</span>
             </div>
             <textarea
-              rows={15}
+              rows={14}
               value={filledResumeText}
               onChange={(e) => {
                 setHasManualEdit(true);
                 setManualDraft(e.target.value);
               }}
-              className="hud-input w-full rounded-xl p-3.5 font-mono text-xs leading-relaxed"
+              className="studio-input w-full rounded-xl p-4 font-mono text-xs leading-relaxed"
             />
           </div>
         </div>
 
-        {/* Footer Export Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.03] px-5 py-3.5">
-          <div className="text-[11px] text-slate-400">
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-black/30 px-6 py-4">
+          <div className="text-xs text-slate-400">
             {remainingPlaceholders.length > 0
-              ? `提醒：文中仍有 ${remainingPlaceholders.length} 处待填占位符，建议先补全后再投递。`
-              : '✅ 无残留占位符，可直接投递或打印为白底 A4 PDF！'}
+              ? `仍有 ${remainingPlaceholders.length} 处待填占位符，建议补全后导出`
+              : '已清零占位符，可直接投递或打印为 A4 PDF'}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10"
             >
               {copied ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  已复制全文
+                  已复制
                 </>
               ) : (
                 <>
@@ -366,19 +325,19 @@ export function ResumeExportModal({
             <button
               type="button"
               onClick={handleDownloadMd}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-sky-400/30 hover:text-sky-200"
             >
               <Download className="h-3.5 w-3.5" />
-              导出 Markdown
+              导出 .md
             </button>
 
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-lg hover:brightness-110"
+              className="studio-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white"
             >
               <Printer className="h-3.5 w-3.5" />
-              排版打印 / 另存为 A4 PDF
+              排版打印 / A4 PDF
             </button>
           </div>
         </div>

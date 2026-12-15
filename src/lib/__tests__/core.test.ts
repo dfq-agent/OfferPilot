@@ -8,11 +8,6 @@ import {
   estimateUpgradedScore,
   extractPlaceholders,
 } from '@/lib/resume-merge';
-import {
-  CODING_UNLOCK_MIN_ROUND,
-  CODING_UNLOCK_MIN_SCORE,
-  evaluateCodingGate,
-} from '@/lib/agents/interview-graph';
 
 describe('OfferPilot Core Utilities', () => {
   it('parses public GitHub repository URLs accurately', () => {
@@ -89,39 +84,6 @@ describe('OfferPilot Core Utilities', () => {
     expect(
       estimateUpgradedScore(95, [{ accepted: true, expectedScoreGain: '+10 分' }])
     ).toBe(98);
-  });
-
-  it('enforces dynamic score-gated coding unlock (minRound >= 2 && avgScore >= 70)', () => {
-    const g1 = evaluateCodingGate({
-      stage: 'project_deep_dive',
-      roundCount: 1,
-      radar: { depth: 82, principle: 80, edgeCase: 78, clarity: 84 },
-    });
-    expect(g1.unlocked).toBe(false);
-    expect(g1.roundsRemaining).toBe(CODING_UNLOCK_MIN_ROUND - 1);
-
-    const g2 = evaluateCodingGate({
-      stage: 'project_deep_dive',
-      roundCount: 2,
-      radar: { depth: 60, principle: 62, edgeCase: 58, clarity: 64 },
-    });
-    expect(g2.unlocked).toBe(false);
-    expect(g2.scoreGap).toBe(CODING_UNLOCK_MIN_SCORE - 61);
-
-    const g3 = evaluateCodingGate({
-      stage: 'project_deep_dive',
-      roundCount: 2,
-      radar: { depth: 76, principle: 74, edgeCase: 72, clarity: 78 },
-    });
-    expect(g3.unlocked).toBe(true);
-    expect(g3.scoreGap).toBe(0);
-
-    const gManual = evaluateCodingGate({
-      stage: 'coding',
-      roundCount: 0,
-      radar: { depth: 60, principle: 60, edgeCase: 60, clarity: 60 },
-    });
-    expect(gManual.unlocked).toBe(true);
   });
 });
 

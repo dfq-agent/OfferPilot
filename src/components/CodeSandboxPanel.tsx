@@ -18,7 +18,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { TestCaseSpec } from '@/data/problems';
-import type { CodingGateStatus } from '@/lib/agents/interview-shared';
 import {
   runInBrowserSandbox,
   type SandboxRunReport,
@@ -27,8 +26,8 @@ import {
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-64 items-center justify-center bg-[#090d16] font-mono text-xs text-slate-400">
-      LOADING // VS CODE MONACO SANDBOX...
+    <div className="flex h-60 items-center justify-center bg-[#090d16] text-xs text-slate-500">
+      正在初始化 VS Code Monaco 编辑器...
     </div>
   ),
 });
@@ -56,8 +55,11 @@ interface CodeSandboxPanelProps {
   sessionId?: string;
   onSendResultToInterviewer?: (summaryPrompt: string, codeContext: string) => void;
   compact?: boolean;
-  lockedByGate?: boolean;
-  codingGate?: CodingGateStatus;
+  lockedByScoreGate?: boolean;
+  currentAvgScore?: number;
+  requiredScore?: number;
+  currentRounds?: number;
+  requiredRounds?: number;
   onManualUnlock?: () => void;
 }
 
@@ -68,8 +70,11 @@ export function CodeSandboxPanel({
   sessionId,
   onSendResultToInterviewer,
   compact = false,
-  lockedByGate = false,
-  codingGate,
+  lockedByScoreGate = false,
+  currentAvgScore = 60,
+  requiredScore = 70,
+  currentRounds = 0,
+  requiredRounds = 2,
   onManualUnlock,
 }: CodeSandboxPanelProps) {
   const currentProblem =
@@ -91,8 +96,8 @@ export function CodeSandboxPanel({
 
   if (!currentProblem) {
     return (
-      <div className="studio-card rounded-2xl p-6 text-center text-sm text-slate-400">
-        正在加载 15 道校招高频手撕题库...
+      <div className="studio-card rounded-2xl p-6 text-center text-xs text-slate-500">
+        正在加载 15 道校招高频算法/工程手撕题库...
       </div>
     );
   }
@@ -176,140 +181,90 @@ export function CodeSandboxPanel({
     }
   };
 
-  const diffColor =
+  const diffBadge =
     currentProblem.difficulty === 'easy'
-      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+      ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
       : currentProblem.difficulty === 'medium'
-      ? 'bg-amber-500/15 text-amber-300 border-amber-400/30'
-      : 'bg-rose-500/15 text-rose-300 border-rose-400/30';
+      ? 'border-amber-400/25 bg-amber-500/10 text-amber-300'
+      : 'border-rose-400/25 bg-rose-500/10 text-rose-300';
+
+  const scorePct = Math.min(100, Math.round((currentAvgScore / requiredScore) * 100));
 
   return (
-    <div className="studio-card relative overflow-hidden rounded-2xl text-slate-100">
-      {/* Score-Gate Lock Overlay */}
-      {lockedByGate && codingGate && (
-        <div className="obsidian-grid flex min-h-[340px] flex-col items-center justify-center p-6 text-center text-white">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-500/15 text-amber-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]">
-            <Lock className="h-7 w-7" />
-          </div>
-          <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-amber-200">
-            LANGGRAPH SCORE GATE // LOCKED
-          </span>
-          <h3 className="mt-2.5 text-base font-bold tracking-tight text-white">
-            项目深挖评分达标后自动解锁算法手撕考场
+    <div className="studio-card relative flex flex-col overflow-hidden rounded-2xl">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Code2 className="h-4 w-4 text-sky-400" />
+          <h3 className="text-xs font-semibold tracking-wide text-slate-200">
+            Web Worker 安全代码沙箱
           </h3>
-          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-300">
-            模拟真实大厂技术面逻辑：需先完成至少 <strong className="text-white">{codingGate.minRound} 轮</strong> 项目深挖，且后台 Critic 均分达到 <strong className="text-emerald-300">{codingGate.minScore} 分</strong>，状态图自动放行解锁代码考场。
-          </p>
-
-          <div className="mt-4 grid w-full max-w-sm grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-              <div className="text-[11px] text-slate-400">当前深挖轮次</div>
-              <div className="tabular-nums mt-0.5 font-mono text-lg font-extrabold text-white">
-                {codingGate.currentRound}{' '}
-                <span className="text-xs font-normal text-slate-400">/ {codingGate.minRound}</span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-              <div className="text-[11px] text-slate-400">Critic 综合均分</div>
-              <div className="tabular-nums mt-0.5 font-mono text-lg font-extrabold text-amber-300">
-                {codingGate.avgScore}{' '}
-                <span className="text-xs font-normal text-slate-400">/ {codingGate.minScore}</span>
-              </div>
-            </div>
-          </div>
-
-          <p className="mt-3 text-[11px] text-amber-200/90">{codingGate.reason}</p>
-
-          {onManualUnlock && (
-            <button
-              type="button"
-              onClick={onManualUnlock}
-              className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 hover:text-white"
-            >
-              <Unlock className="h-3.5 w-3.5" />
-              练习 / 演示模式：手动提前解锁代码考场
-            </button>
-          )}
+          <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${diffBadge}`}>
+            {currentProblem.difficulty}
+          </span>
         </div>
-      )}
 
-      {!lockedByGate && (
-        <>
-          {/* Dark IDE Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#070A12] px-4 py-3 text-white">
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
-              </div>
-              <Code2 className="h-4 w-4 text-cyan-400" />
-              <h3 className="text-xs font-bold tracking-tight text-slate-100">
-                Web Worker 安全代码手撕考场
-              </h3>
-              <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${diffColor}`}>
-                {currentProblem.difficulty.toUpperCase()}
-              </span>
-            </div>
+        <select
+          value={currentProblem.slug}
+          onChange={(e) => onSelectSlug(e.target.value)}
+          disabled={lockedByScoreGate}
+          className="studio-input max-w-[220px] rounded-lg px-2.5 py-1 text-xs disabled:opacity-50"
+        >
+          {problems.map((p) => (
+            <option key={p.slug} value={p.slug} className="bg-[#0b1120] text-slate-100">
+              [{p.difficulty}] {p.title}
+            </option>
+          ))}
+        </select>
+      </div>
 
-            <select
-              value={currentProblem.slug}
-              onChange={(e) => onSelectSlug(e.target.value)}
-              className="max-w-[235px] rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-slate-100 outline-none focus:border-cyan-400"
-            >
-              {problems.map((p) => (
-                <option key={p.slug} value={p.slug} className="bg-[#090d16] text-white">
-                  [{p.difficulty}] {p.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Problem Description */}
-          <div className="border-b border-white/[0.08] bg-white/[0.02] px-4 py-3">
-            <p className="text-xs leading-relaxed font-medium text-slate-200">
-              {currentProblem.description}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">
-              安全沙箱说明：浏览器 Web Worker 原生运行 JS/TS 实现零成本 2 秒强杀隔离；通用算法题复杂度与边界思路适用于 Java / C++ / Go / Python 全方向校招。
-            </p>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {currentProblem.tags.map((t) => (
-                  <span
-                    key={t}
-                    className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-semibold text-slate-300"
-                  >
-                    {t}
-                  </span>
-                ))}
-                <span className="font-mono text-[11px] text-cyan-300/80">
-                  目标：{currentProblem.expectedComplexity}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowHint((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:underline"
+      {/* Problem Description */}
+      <div className="border-b border-white/[0.07] bg-white/[0.02] px-4 py-3">
+        <p className="text-xs leading-relaxed text-slate-300">
+          {currentProblem.description}
+        </p>
+        <p className="mt-1.5 text-[11px] text-slate-500">
+          浏览器 Web Worker 独立线程原生执行 JS/TS（2 秒死循环强杀、零服务器成本），通用算法逻辑与边界测试适用全方向校招。
+        </p>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {currentProblem.tags.map((t) => (
+              <span
+                key={t}
+                className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] text-slate-300"
               >
-                <Lightbulb className="h-3.5 w-3.5" />
-                {showHint ? '隐藏提示' : '查看思路提示'}
-              </button>
-            </div>
-
-            {showHint && (
-              <div className="mt-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-                {currentProblem.hints.map((h, i) => (
-                  <div key={i}>• {h}</div>
-                ))}
-              </div>
-            )}
+                {t}
+              </span>
+            ))}
+            <span className="font-mono text-[11px] text-slate-500">
+              目标：{currentProblem.expectedComplexity}
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowHint((v) => !v)}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-400 hover:text-sky-300"
+          >
+            <Lightbulb className="h-3.5 w-3.5" />
+            {showHint ? '隐藏提示' : '思路提示'}
+          </button>
+        </div>
 
-          {/* Seamless Dark Monaco Editor */}
-          <div className="overflow-hidden border-b border-white/[0.08] bg-[#1e1e1e]">
+        {showHint && (
+          <div className="mt-2.5 rounded-xl border border-sky-400/20 bg-sky-500/[0.07] px-3 py-2 text-xs text-sky-200/90">
+            {currentProblem.hints.map((h, i) => (
+              <div key={i}>• {h}</div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Editor + Action Area (with Score-Gate Lock Overlay when locked!) */}
+      <div className="relative">
+        <div className={lockedByScoreGate ? 'pointer-events-none select-none opacity-30 blur-[2px]' : ''}>
+          <div className="overflow-hidden border-b border-white/[0.07]">
             <MonacoEditor
-              height={compact ? '220px' : '360px'}
+              height={compact ? '228px' : '340px'}
               defaultLanguage="javascript"
               theme="vs-dark"
               value={code}
@@ -326,26 +281,26 @@ export function CodeSandboxPanel({
             />
           </div>
 
-          {/* Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#070A12]/90 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-black/30 px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={running}
                 onClick={handleRun}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.35)] transition hover:bg-emerald-400 disabled:opacity-50"
+                className="studio-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
-                {running ? '沙箱判题中...' : `运行全部 ${allTests.length} 组用例（含隐藏）`}
+                {running ? '沙箱判题中...' : `运行全部 ${allTests.length} 组用例`}
               </button>
 
               <button
                 type="button"
                 onClick={handleInjectInfiniteLoopDemo}
-                className="inline-flex items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/20"
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/20"
+                title="演示 while(true) 死循环在 2 秒内被 Web Worker 自动终止"
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                测死循环 2s 强杀
+                测 2s 强杀
               </button>
 
               <button
@@ -354,7 +309,7 @@ export function CodeSandboxPanel({
                   setCode(currentProblem.starterCode);
                   setReport(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-white/10"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10"
               >
                 <RotateCcw className="h-3 w-3" />
                 重置
@@ -366,91 +321,142 @@ export function CodeSandboxPanel({
                 type="button"
                 disabled={submitting}
                 onClick={handleSendToInterviewer}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-md transition hover:brightness-110"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
               >
                 <Send className="h-3.5 w-3.5" />
-                回传沙箱结果给 3D 面试官追问
+                回传结果给数字人面试官
               </button>
             )}
           </div>
+        </div>
 
-          {/* Judge Results */}
-          {report && (
-            <div className="border-t border-white/[0.08] bg-black/30 p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {report.status === 'passed' ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  ) : report.status === 'timeout' ? (
-                    <AlertOctagon className="h-5 w-5 text-amber-400" />
-                  ) : (
-                    <XCircle className="h-5 w-5 text-rose-400" />
-                  )}
-                  <span
-                    className={`tabular-nums text-sm font-bold ${
-                      report.status === 'passed'
-                        ? 'text-emerald-300'
-                        : report.status === 'timeout'
-                        ? 'text-amber-300'
-                        : 'text-rose-300'
-                    }`}
-                  >
-                    {report.status === 'passed'
-                      ? `全部通过！(${report.passedCount}/${report.totalCount})`
-                      : report.status === 'timeout'
-                      ? `超时强杀拦截 (${report.passedCount}/${report.totalCount})`
-                      : `部分未通过 (${report.passedCount}/${report.totalCount})`}
-                  </span>
-                </div>
-                <span className="tabular-nums inline-flex items-center gap-1 font-mono text-xs text-slate-400">
-                  <Clock className="h-3.5 w-3.5" />
-                  {report.durationMs}ms
+        {/* Frosted-Glass Score-Gate Lock Overlay */}
+        {lockedByScoreGate && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#060912]/72 p-6 text-center backdrop-blur-sm">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/30 bg-sky-500/15 text-sky-300 shadow-[0_0_24px_-4px_rgba(56,189,248,0.5)]">
+              <Lock className="h-5 w-5" />
+            </div>
+            <h4 className="text-sm font-semibold text-white">
+              算法手撕考场 · 评分门控待解锁
+            </h4>
+            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
+              LangGraph 条件路由规则：项目深挖至少完成{' '}
+              <span className="font-mono font-semibold text-slate-200">{requiredRounds} 轮</span> 且
+              Critic 综合均分达到{' '}
+              <span className="font-mono font-semibold text-sky-300">{requiredScore} 分</span>{' '}
+              自动晋级解锁代码关。
+            </p>
+
+            <div className="mt-4 w-full max-w-xs space-y-1.5">
+              <div className="flex justify-between font-mono text-[11px]">
+                <span className="text-slate-400">
+                  当前进度：第 {currentRounds}/{requiredRounds} 轮
+                </span>
+                <span className="font-semibold text-sky-300">
+                  {currentAvgScore} / {requiredScore} 分
                 </span>
               </div>
-
-              {report.error && (
-                <div className="mb-3 rounded-xl border border-rose-400/35 bg-rose-500/15 p-2.5 text-xs font-medium text-rose-200">
-                  {report.error}
-                </div>
-              )}
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                {report.results.map((r) => (
-                  <div
-                    key={r.id}
-                    className={`rounded-xl border p-2.5 text-xs ${
-                      r.passed
-                        ? 'border-emerald-400/25 bg-emerald-500/10'
-                        : 'border-rose-400/30 bg-rose-500/10'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1 font-semibold">
-                      <span className="flex items-center gap-1 text-slate-100">
-                        {r.hidden && <EyeOff className="h-3 w-3 text-slate-400" />}
-                        {r.label}
-                      </span>
-                      <span className={`tabular-nums font-mono ${r.passed ? 'text-emerald-300' : 'text-rose-300'}`}>
-                        {r.passed ? 'PASS' : 'FAIL'} · {r.durationMs}ms
-                      </span>
-                    </div>
-                    {!r.passed && (
-                      <div className="mt-1 space-y-0.5 font-mono text-[11px] text-rose-200">
-                        {r.error ? (
-                          <div>错误：{r.error}</div>
-                        ) : (
-                          <>
-                            <div>期望：{JSON.stringify(r.expected)}</div>
-                            <div>实际：{JSON.stringify(r.actual)}</div>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-500"
+                  style={{ width: `${scorePct}%` }}
+                />
               </div>
             </div>
+
+            {onManualUnlock && (
+              <button
+                type="button"
+                onClick={onManualUnlock}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-sky-400/40 hover:bg-white/10 hover:text-white"
+              >
+                <Unlock className="h-3.5 w-3.5 text-sky-400" />
+                答辩 / 练习模式：跳过门控手动解锁
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Judge Results */}
+      {report && !lockedByScoreGate && (
+        <div className="border-t border-white/[0.08] bg-black/25 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {report.status === 'passed' ? (
+                <CheckCircle2 className="h-4.5 w-4.5 text-emerald-400" />
+              ) : report.status === 'timeout' ? (
+                <AlertOctagon className="h-4.5 w-4.5 text-amber-400" />
+              ) : (
+                <XCircle className="h-4.5 w-4.5 text-rose-400" />
+              )}
+              <span
+                className={`text-xs font-semibold ${
+                  report.status === 'passed'
+                    ? 'text-emerald-300'
+                    : report.status === 'timeout'
+                    ? 'text-amber-300'
+                    : 'text-rose-300'
+                }`}
+              >
+                {report.status === 'passed'
+                  ? `全部通过 (${report.passedCount}/${report.totalCount})`
+                  : report.status === 'timeout'
+                  ? `2000ms 超时强杀拦截 (${report.passedCount}/${report.totalCount})`
+                  : `部分用例未通过 (${report.passedCount}/${report.totalCount})`}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+              <Clock className="h-3 w-3" />
+              {report.durationMs}ms
+            </span>
+          </div>
+
+          {report.error && (
+            <div className="mb-3 rounded-xl border border-rose-500/25 bg-rose-500/10 p-2.5 font-mono text-[11px] text-rose-200">
+              {report.error}
+            </div>
           )}
-        </>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {report.results.map((r) => (
+              <div
+                key={r.id}
+                className={`rounded-xl border p-2.5 text-xs ${
+                  r.passed
+                    ? 'border-emerald-500/20 bg-emerald-500/[0.06]'
+                    : 'border-rose-500/25 bg-rose-500/[0.07]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 font-medium">
+                  <span className="flex items-center gap-1 text-slate-200">
+                    {r.hidden && <EyeOff className="h-3 w-3 text-slate-500" />}
+                    {r.label}
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] ${
+                      r.passed ? 'text-emerald-300' : 'text-rose-300'
+                    }`}
+                  >
+                    {r.passed ? 'PASS' : 'FAIL'} · {r.durationMs}ms
+                  </span>
+                </div>
+                {!r.passed && (
+                  <div className="mt-1 space-y-0.5 font-mono text-[10px] text-rose-200/90">
+                    {r.error ? (
+                      <div>ERR: {r.error}</div>
+                    ) : (
+                      <>
+                        <div>EXP: {JSON.stringify(r.expected)}</div>
+                        <div>GOT: {JSON.stringify(r.actual)}</div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getOrCreateDemoUser } from '@/lib/auth';
 import { checkDailyBudget, checkIpRateLimit, extractClientIp } from '@/lib/rate-limit';
 import {
+  CODING_UNLOCK_SCORE,
   prepareInterviewTurnWithLangGraph,
   streamInterviewerReply,
   type AgentTraceStep,
@@ -121,19 +122,22 @@ export async function POST(
         const latestRadar: RadarScore =
           graphState.criticEval?.scores || JSON.parse(session.latestRadarJson);
 
-        // 立刻把实时雷达分、条件路由分支、数字人情绪、评分门控状态与智能体协作电报推送给前端
+        // 立刻把实时雷达分、多智能体协同指令、数字人情绪与动态评分门控状态推送给前端
         sendEvent('meta', {
           stage: graphState.nextStage,
           roundCount: nextRound,
           maxRounds: session.maxRounds,
           radar: latestRadar,
+          avgScore: graphState.avgScore,
+          codingGateScore: CODING_UNLOCK_SCORE,
+          codingUnlocked: graphState.codingUnlocked,
+          routeBranch: graphState.routeBranch,
+          handoffMessage: graphState.handoffMessage,
+          nextDirective: graphState.criticEval?.nextDirective || '',
+          evidenceToCite: graphState.criticEval?.evidenceToCite || '',
+          interviewerEmotion: graphState.criticEval?.interviewerEmotion || 'probing',
           criticSummary: graphState.criticEval?.summary || '',
           weakPoints: graphState.criticEval?.weakPoints || [],
-          nextDirective: graphState.criticEval?.nextDirective || '',
-          routeBranch: graphState.routeBranch,
-          avatarEmotion: graphState.avatarEmotion,
-          codingGate: graphState.codingGate,
-          handoffs: graphState.handoffs,
           traces: graphState.traces,
         });
 
@@ -170,10 +174,6 @@ export async function POST(
             round: nextRound,
             scores: latestRadar,
             summary: graphState.criticEval?.summary || '',
-            routeBranch: graphState.routeBranch,
-            avatarEmotion: graphState.avatarEmotion,
-            nextDirective: graphState.criticEval?.nextDirective || '',
-            handoffs: graphState.handoffs,
           },
         ];
 

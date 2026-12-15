@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -8,51 +8,33 @@ import {
   Award,
   Bot,
   CheckCircle2,
-  Code2,
   Download,
   FileCheck2,
   GitMerge,
   Loader2,
-  Lock,
-  MessageSquare,
-  RotateCcw,
   Send,
-  Sparkles,
   Square,
   Star,
-  Unlock,
   User,
 } from 'lucide-react';
 import { RadarPanel } from '@/components/RadarPanel';
 import { CodeSandboxPanel, type ProblemDTO } from '@/components/CodeSandboxPanel';
-import { DigitalHumanInterviewer } from '@/components/DigitalHumanInterviewer';
-import { AgentCollaborationBus } from '@/components/AgentCollaborationBus';
 import {
-  computeRadarAverage,
-  evaluateCodingGate,
-  type AgentHandoffMessage,
-  type AgentTraceStep,
+  DigitalHumanStage,
   type AvatarEmotion,
-  type CodingGateStatus,
-  type DebriefReport,
-  type RadarScore,
-  type RouteBranch,
-} from '@/lib/agents/interview-shared';
+} from '@/components/DigitalHumanStage';
+import { AgentTopologyBar } from '@/components/AgentTopologyBar';
+import { CODING_UNLOCK_SCORE, MIN_ROUNDS_FOR_CODING } from '@/lib/agents/gate-config';
+import type {
+  AgentTraceStep,
+  DebriefReport,
+  RadarScore,
+} from '@/lib/agents/interview-graph';
 
 interface ChatMsg {
   role: 'user' | 'assistant';
   content: string;
   timestamp?: string;
-}
-
-interface RadarHistoryItem {
-  round: number;
-  scores: RadarScore;
-  summary: string;
-  routeBranch?: RouteBranch;
-  avatarEmotion?: AvatarEmotion;
-  nextDirective?: string;
-  handoffs?: AgentHandoffMessage[];
 }
 
 interface SessionDetail {
@@ -64,7 +46,7 @@ interface SessionDetail {
   maxRounds: number;
   messages: ChatMsg[];
   latestRadar: RadarScore;
-  radarHistory: RadarHistoryItem[];
+  radarHistory: Array<{ round: number; scores: RadarScore; summary: string }>;
   agentTrace: AgentTraceStep[];
   debriefReport: DebriefReport | null;
   activeProblemSlug: string | null;
@@ -86,17 +68,20 @@ export default function InterviewRoomPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Chat streaming & Multi-Agent collaboration states
+  // Multi-Agent Live Collaboration + Digital Human States
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const [activePhase, setActivePhase] = useState<
+    'idle' | 'critic' | 'evidence' | 'router' | 'speaking' | 'completed'
+  >('idle');
   const [statusLabel, setStatusLabel] = useState('');
   const [criticSummary, setCriticSummary] = useState('');
   const [weakPoints, setWeakPoints] = useState<string[]>([]);
+  const [avatarEmotion, setAvatarEmotion] = useState<AvatarEmotion>('probing');
   const [nextDirective, setNextDirective] = useState('');
-  const [avatarEmotion, setAvatarEmotion] = useState<AvatarEmotion>('neutral');
-  const [routeBranch, setRouteBranch] = useState<RouteBranch>('deep_dive_probe');
-  const [handoffs, setHandoffs] = useState<AgentHandoffMessage[]>([]);
-  const [liveCodingGate, setLiveCodingGate] = useState<CodingGateStatus | null>(null);
+  const [evidenceToCite, setEvidenceToCite] = useState('');
+  const [routeBranch, setRouteBranch] = useState('');
+  const [handoffMessage, setHandoffMessage] = useState('');
   const [showTraces, setShowTraces] = useState(false);
   const [finishing, setFinishing] = useState(false);
 
@@ -122,25 +107,20 @@ export default function InterviewRoomPage() {
       if (!sRes.ok) {
         setError(sData.error || '加载面试会话失败');
       } else {
-        const loaded: SessionDetail = sData.session;
-        setSession(loaded);
-        if (loaded.activeProblemSlug) {
-          setActiveSlug(loaded.activeProblemSlug);
+        setSession(sData.session);
+        if (sData.session.activeProblemSlug) {
+          setActiveSlug(sData.session.activeProblemSlug);
         }
-        const hist: RadarHistoryItem[] = loaded.radarHistory || [];
-        const lastHist = hist.at(-1);
+        if (sData.session.stage === 'completed') {
+          setActivePhase('completed');
+        }
+        const lastHist = sData.session.radarHistory?.at(-1);
         if (lastHist?.summary) setCriticSummary(lastHist.summary);
-        if (lastHist?.nextDirective) setNextDirective(lastHist.nextDirective);
-        if (lastHist?.avatarEmotion) setAvatarEmotion(lastHist.avatarEmotion);
-        if (lastHist?.routeBranch) setRouteBranch(lastHist.routeBranch);
-        const restoredHandoffs = hist.flatMap((h) => h.handoffs || []);
-        if (restoredHandoffs.length > 0) setHandoffs(restoredHandoffs);
-
-        if (loaded.feedback) {
-          setRelScore(loaded.feedback.relevanceScore);
-          setFairScore(loaded.feedback.gradingFairness);
-          setUseScore(loaded.feedback.usefulnessScore);
-          setFbComment(loaded.feedback.comment || '');
+        if (sData.session.feedback) {
+          setRelScore(sData.session.feedback.relevanceScore);
+          setFairScore(sData.session.feedback.gradingFairness);
+          setUseScore(sData.session.feedback.usefulnessScore);
+          setFbComment(sData.session.feedback.comment || '');
           setFbSaved(true);
         }
       }
@@ -162,40 +142,12 @@ export default function InterviewRoomPage() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [session?.messages?.length, streaming]);
 
-  const codingGate = useMemo<CodingGateStatus>(() => {
-    if (!session) {
-      return evaluateCodingGate({
-        stage: 'project_deep_dive',
-        roundCount: 0,
-        radar: { depth: 60, principle: 60, edgeCase: 60, clarity: 60 },
-      });
-    }
-    if (liveCodingGate && session.stage !== 'coding' && session.stage !== 'completed') {
-      return liveCodingGate;
-    }
-    return evaluateCodingGate({
-      stage: session.stage,
-      roundCount: session.roundCount,
-      radar: session.latestRadar,
-    });
-  }, [session, liveCodingGate]);
-
-  const latestAssistantText = useMemo(() => {
-    if (!session) return '';
-    const last = [...session.messages].reverse().find((m) => m.role === 'assistant');
-    return last?.content || '';
-  }, [session]);
-
-  const avgScore = useMemo(() => {
-    if (!session) return 60;
-    return computeRadarAverage(session.latestRadar);
-  }, [session]);
-
   const sendMessage = async (text: string, codeContext?: string) => {
     if (!session || !text.trim() || streaming) return;
     setError('');
     setStreaming(true);
-    setStatusLabel('CRITIC_EVAL // 后台评分官与 LangGraph 条件门控判定中...');
+    setActivePhase('critic');
+    setStatusLabel('后台评分官 Critic 量化评分中...');
 
     const userMsg: ChatMsg = {
       role: 'user',
@@ -254,17 +206,17 @@ export default function InterviewRoomPage() {
 
           if (eventName === 'status') {
             setStatusLabel(payload.label || '');
+            setActivePhase('evidence');
           } else if (eventName === 'meta') {
-            setStatusLabel('3D 数字人主面试官正在流式播报...');
+            setActivePhase('speaking');
+            setStatusLabel('数字人主面试官正在回复...');
             setCriticSummary(payload.criticSummary || '');
             setWeakPoints(payload.weakPoints || []);
+            if (payload.interviewerEmotion) setAvatarEmotion(payload.interviewerEmotion);
             if (payload.nextDirective) setNextDirective(payload.nextDirective);
-            if (payload.avatarEmotion) setAvatarEmotion(payload.avatarEmotion);
+            if (payload.evidenceToCite) setEvidenceToCite(payload.evidenceToCite);
             if (payload.routeBranch) setRouteBranch(payload.routeBranch);
-            if (payload.codingGate) setLiveCodingGate(payload.codingGate);
-            if (Array.isArray(payload.handoffs) && payload.handoffs.length > 0) {
-              setHandoffs((prev) => [...prev, ...payload.handoffs].slice(-20));
-            }
+            if (payload.handoffMessage) setHandoffMessage(payload.handoffMessage);
 
             setSession((prev) =>
               prev
@@ -306,12 +258,13 @@ export default function InterviewRoomPage() {
       }
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
-        setStatusLabel('已通过 AbortController 实时中断生成');
+        setStatusLabel('已通过 AbortController 实时中断');
       } else {
         setError(err instanceof Error ? err.message : '发送失败');
       }
     } finally {
       setStreaming(false);
+      setActivePhase((prev) => (prev === 'completed' ? 'completed' : 'idle'));
       abortRef.current = null;
       setTimeout(() => setStatusLabel(''), 1800);
     }
@@ -319,27 +272,20 @@ export default function InterviewRoomPage() {
 
   const handleStopStream = () => {
     abortRef.current?.abort();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
   };
 
-  const handleSwitchToCoding = async () => {
+  const handleManualUnlockCoding = async () => {
     if (!session) return;
     await fetch(`/api/interview/${session.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ stage: 'coding', activeProblemSlug: activeSlug }),
     });
+    setHandoffMessage('答辩 / 练习模式：已手动解除 70 分门控，进入代码手撕考场');
     setSession((prev) => (prev ? { ...prev, stage: 'coding' } : prev));
-    setRouteBranch('coding_review');
-    setHandoffs((prev) => [
-      ...prev,
-      {
-        from: '用户 / 练习模式',
-        to: '代码手撕考场',
-        intent: 'gate_pass',
-        message: '已手动解锁代码沙箱考场（跳过 70 分自动门控，方便自练或现场演示）',
-        timestamp: new Date().toISOString(),
-      },
-    ]);
   };
 
   const handleFinishInterview = async () => {
@@ -352,6 +298,7 @@ export default function InterviewRoomPage() {
       if (!res.ok) {
         setError(data.error || '生成复盘报告失败');
       } else {
+        setActivePhase('completed');
         setSession((prev) =>
           prev
             ? {
@@ -362,16 +309,6 @@ export default function InterviewRoomPage() {
               }
             : prev
         );
-        setHandoffs((prev) => [
-          ...prev,
-          {
-            from: '复盘教练 Coach',
-            to: '简历优化引擎',
-            intent: 'evidence',
-            message: '复盘报告已生成，已基于面中薄弱点反推出简历回补建议，形成双向闭环！',
-            timestamp: new Date().toISOString(),
-          },
-        ]);
       }
     } finally {
       setFinishing(false);
@@ -404,9 +341,6 @@ export default function InterviewRoomPage() {
       `- 雷达评分：技术深度 ${session.latestRadar.depth} / 原理 ${session.latestRadar.principle} / 边界 ${session.latestRadar.edgeCase} / 表达 ${session.latestRadar.clarity}`,
       `\n## 核心亮点\n${r.strengths.map((s) => `- ${s}`).join('\n')}`,
       `\n## 主要薄弱项\n${r.weaknesses.map((w) => `- ${w}`).join('\n')}`,
-      ...(r.resumePatchTips?.length
-        ? [`\n## 复盘教练反向回补简历建议\n${r.resumePatchTips.map((t) => `- ${t}`).join('\n')}`]
-        : []),
       `\n## 逐题复盘与高分参考\n${r.questionReviews
         .map(
           (q, i) =>
@@ -427,75 +361,68 @@ export default function InterviewRoomPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[460px] items-center justify-center gap-2 font-mono text-sm text-cyan-300">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        INITIALIZING // 3D DIGITAL HUMAN & MULTI-AGENT ARENA...
+      <div className="flex min-h-[420px] items-center justify-center gap-2 text-sm text-slate-400">
+        <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+        正在初始化数字人面试考场与 LangGraph 状态图...
       </div>
     );
   }
 
   if (!session) {
     return (
-      <div className="studio-card rounded-3xl p-8 text-center">
+      <div className="studio-card rounded-2xl p-8 text-center">
         <p className="text-sm text-rose-300">{error || '未找到该面试会话'}</p>
-        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-cyan-300 underline">
+        <Link href="/" className="mt-4 inline-block text-xs font-semibold text-sky-400 hover:underline">
           返回首页重新开始
         </Link>
       </div>
     );
   }
 
+  const avgScore = Math.round(
+    (session.latestRadar.depth +
+      session.latestRadar.principle +
+      session.latestRadar.edgeCase +
+      session.latestRadar.clarity) /
+      4
+  );
+  const codingUnlocked = session.stage === 'coding' || session.stage === 'completed';
+  const latestAssistantContent =
+    [...session.messages].reverse().find((m) => m.role === 'assistant')?.content || '';
+
   return (
     <div className="space-y-4">
-      {/* Top Studio Control Header */}
-      <div className="studio-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
+      {/* Top Minimalist Session Header */}
+      <div className="studio-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-300 transition hover:border-cyan-400/40 hover:text-white"
+            className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-400 transition hover:border-sky-400/40 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <h1 className="text-sm font-extrabold tracking-tight text-white">{session.title}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
-                  session.stage === 'project_deep_dive'
-                    ? 'border-cyan-400/40 bg-cyan-500/20 text-cyan-200'
-                    : 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
-                }`}
-              >
-                ① 项目深挖 ({session.roundCount}/{session.maxRounds}轮)
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold ${
-                  codingGate.unlocked
-                    ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
-                    : 'border-amber-400/35 bg-amber-500/15 text-amber-200'
-                }`}
-              >
-                {codingGate.unlocked ? <Unlock className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                GATE {codingGate.avgScore}/{codingGate.minScore}
-              </span>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
-                  session.stage === 'coding'
-                    ? 'border-blue-400/45 bg-blue-500/20 text-blue-200'
-                    : 'border-white/10 bg-white/[0.04] text-slate-400'
-                }`}
-              >
-                ② 代码手撕沙箱
-              </span>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
-                  session.stage === 'completed'
-                    ? 'border-violet-400/45 bg-violet-500/20 text-violet-200'
-                    : 'border-white/10 bg-white/[0.04] text-slate-400'
-                }`}
-              >
-                ③ 复盘回补闭环
-              </span>
+            <h1 className="text-sm font-semibold text-white">{session.title}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+              {[
+                { id: 'project_deep_dive', label: `① 项目深挖 (${session.roundCount}/${session.maxRounds})` },
+                { id: 'coding', label: `② 算法手撕（≥${CODING_UNLOCK_SCORE}分解锁）` },
+                { id: 'completed', label: '③ 复盘报告' },
+              ].map((st) => {
+                const active = session.stage === st.id;
+                return (
+                  <span
+                    key={st.id}
+                    className={`rounded-full px-2.5 py-0.5 font-medium ${
+                      active
+                        ? 'border border-sky-400/40 bg-sky-500/15 text-sky-200'
+                        : 'border border-white/[0.06] bg-white/[0.03] text-slate-500'
+                    }`}
+                  >
+                    {st.label}
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -504,58 +431,59 @@ export default function InterviewRoomPage() {
           <button
             type="button"
             onClick={() => setShowTraces((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/30 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-sky-400/40 hover:text-white"
           >
-            <GitMerge className="h-3.5 w-3.5" />
-            执行日志 ({session.agentTrace.length})
+            <GitMerge className="h-3.5 w-3.5 text-sky-400" />
+            协作日志 ({session.agentTrace.length})
           </button>
-
-          {!codingGate.unlocked && session.stage === 'project_deep_dive' && (
-            <button
-              type="button"
-              onClick={handleSwitchToCoding}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
-            >
-              <Code2 className="h-3.5 w-3.5" />
-              手动解锁代码关
-            </button>
-          )}
 
           {session.stage !== 'completed' && (
             <button
               type="button"
               disabled={finishing}
               onClick={handleFinishInterview}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 shadow-md transition hover:brightness-110 disabled:opacity-50"
+              className="studio-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
             >
               {finishing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <FileCheck2 className="h-3.5 w-3.5" />
               )}
-              结束面试 · 生成复盘
+              结束并生成复盘报告
             </button>
           )}
         </div>
       </div>
 
-      {/* Collapsible Low-Level LangGraph Trace Inspector */}
+      {/* Live Multi-Agent Collaboration Topology & Score-Gate HUD */}
+      <AgentTopologyBar
+        activePhase={activePhase}
+        avgScore={avgScore}
+        roundCount={session.roundCount}
+        maxRounds={session.maxRounds}
+        codingUnlocked={codingUnlocked}
+        routeBranch={routeBranch}
+        handoffMessage={handoffMessage}
+        evidenceToCite={evidenceToCite}
+      />
+
+      {/* Collapsible Raw Trace Log */}
       {showTraces && (
-        <div className="studio-card animate-fade-up rounded-2xl border border-indigo-400/30 p-4">
-          <h3 className="mb-2 font-mono text-xs font-bold text-indigo-200">
-            LANGGRAPH EXECUTION TRACE // 节点耗时轨迹
+        <div className="studio-card rounded-2xl p-4">
+          <h3 className="mb-2.5 text-xs font-semibold text-slate-300">
+            LangGraph 节点执行时序明细
           </h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {session.agentTrace.map((t, i) => (
               <div
                 key={i}
-                className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-[11px]"
+                className="rounded-xl border border-white/[0.07] bg-black/35 px-3 py-2 text-[11px]"
               >
-                <div className="flex items-center justify-between font-bold text-cyan-300">
+                <div className="flex items-center justify-between font-semibold text-sky-300">
                   <span>{t.roleLabel}</span>
-                  <span className="tabular-nums font-mono text-slate-400">{t.durationMs}ms</span>
+                  <span className="font-mono text-slate-500">{t.durationMs}ms</span>
                 </div>
-                <p className="mt-0.5 text-slate-300">{t.detail}</p>
+                <p className="mt-1 text-slate-400">{t.detail}</p>
               </div>
             ))}
           </div>
@@ -563,42 +491,39 @@ export default function InterviewRoomPage() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-500/35 bg-rose-500/15 px-4 py-2.5 text-xs font-medium text-rose-200">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
           {error}
         </div>
       )}
 
-      {/* Main Split-Screen 3D Digital Human & Multi-Agent Arena */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left Column: 3D WebGL Digital Human + Streaming Chat */}
+      {/* Main Split-Screen Interview Studio */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Left: Digital Human + Streaming Transcript */}
         <div className="flex flex-col gap-4 lg:col-span-6">
-          <DigitalHumanInterviewer
+          <DigitalHumanStage
             targetRole={session.targetRole}
-            latestAssistantText={latestAssistantText}
-            streaming={streaming}
             emotion={avatarEmotion}
+            speaking={streaming && activePhase === 'speaking'}
+            thinking={streaming && activePhase !== 'speaking'}
+            latestSpeechText={latestAssistantContent}
             avgScore={avgScore}
-            criticSummary={criticSummary}
-            nextDirective={nextDirective}
+            directive={nextDirective}
           />
 
-          <div className="studio-card flex h-[500px] flex-col overflow-hidden rounded-3xl">
-            <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.03] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-cyan-400" />
-                <h2 className="text-xs font-bold text-white">
-                  主面试官 Agent · SSE 流式对话记录
-                </h2>
-              </div>
+          <div className="studio-card flex h-[480px] flex-col overflow-hidden rounded-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
+              <span className="text-xs font-semibold text-slate-200">
+                全真技术面对话记录 · SSE 流式传输
+              </span>
               {statusLabel && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-200">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-300">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   {statusLabel}
                 </span>
               )}
             </div>
 
-            <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {session.messages.map((m, idx) => (
                 <div
                   key={idx}
@@ -607,23 +532,23 @@ export default function InterviewRoomPage() {
                   }`}
                 >
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
                       m.role === 'user'
-                        ? 'bg-gradient-to-br from-cyan-400 to-blue-500 text-slate-950'
-                        : 'border border-indigo-400/35 bg-indigo-500/20 text-indigo-200'
+                        ? 'border-sky-400/30 bg-sky-500/15 text-sky-300'
+                        : 'border-white/10 bg-white/[0.06] text-slate-200'
                     }`}
                   >
                     {m.role === 'user' ? (
-                      <User className="h-4 w-4" />
+                      <User className="h-3.5 w-3.5" />
                     ) : (
-                      <Bot className="h-4 w-4" />
+                      <Bot className="h-3.5 w-3.5" />
                     )}
                   </div>
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
                       m.role === 'user'
-                        ? 'border border-cyan-400/30 bg-cyan-500/15 text-cyan-50'
-                        : 'border border-white/[0.09] bg-white/[0.05] text-slate-200'
+                        ? 'border border-sky-400/25 bg-sky-500/15 text-slate-100'
+                        : 'border border-white/[0.08] bg-white/[0.03] text-slate-200'
                     }`}
                   >
                     {m.content || (streaming && idx === session.messages.length - 1 ? '思考中...' : '')}
@@ -633,26 +558,26 @@ export default function InterviewRoomPage() {
               <div ref={chatEndRef} />
             </div>
 
-            {/* Input Area */}
+            {/* Quick Chips + Input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 sendMessage(input);
               }}
-              className="border-t border-white/[0.08] bg-[#070A12]/80 p-3"
+              className="border-t border-white/[0.07] bg-black/30 p-3"
             >
               {!streaming && session.stage !== 'completed' && (
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {[
                     '请给我一个小提示，我想顺着底层原理再梳理一下',
-                    '我补充一下异常超时兜底与并发边界方案，看看能否达到 70 分解锁代码关',
-                    '请针对我简历里新改写的亮点继续深挖追问',
+                    '我结合源码与异常边界补充一下刚才的方案',
+                    '请针对我简历里刚改写的亮点继续深挖',
                   ].map((chip) => (
                     <button
                       key={chip}
                       type="button"
                       onClick={() => sendMessage(chip)}
-                      className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10.5px] font-medium text-slate-300 transition hover:border-cyan-400/40 hover:bg-cyan-500/15 hover:text-cyan-100"
+                      className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-400 transition hover:border-sky-400/30 hover:text-sky-200"
                     >
                       {chip}
                     </button>
@@ -671,24 +596,24 @@ export default function InterviewRoomPage() {
                       sendMessage(input);
                     }
                   }}
-                  placeholder="输入你的技术回答（Enter 发送，Shift+Enter 换行；均分 ≥70 且满 2 轮自动解锁右侧代码手撕考场）..."
-                  className="hud-input flex-1 resize-none rounded-xl px-3.5 py-2 text-xs"
+                  placeholder="输入你的回答（Enter 发送，Shift+Enter 换行；均分达 70 分自动解锁右侧算法沙箱）..."
+                  className="studio-input flex-1 resize-none rounded-xl px-3 py-2 text-xs"
                   disabled={streaming}
                 />
                 {streaming ? (
                   <button
                     type="button"
                     onClick={handleStopStream}
-                    className="inline-flex items-center gap-1 rounded-xl bg-rose-500 px-3.5 text-xs font-bold text-white transition hover:bg-rose-400"
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-400/40 bg-rose-500/20 px-3.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/30"
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
-                    停止生成
+                    停止
                   </button>
                 ) : (
                   <button
                     type="submit"
                     disabled={!input.trim()}
-                    className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 text-xs font-extrabold text-slate-950 shadow-md transition hover:brightness-110 disabled:opacity-40"
+                    className="studio-btn-primary inline-flex items-center gap-1 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-45"
                   >
                     <Send className="h-3.5 w-3.5" />
                     发送
@@ -699,22 +624,13 @@ export default function InterviewRoomPage() {
           </div>
         </div>
 
-        {/* Right Column: Live Multi-Agent Collaboration Bus + Neon Radar + Score-Gated Code Sandbox */}
+        {/* Right: Live Critic Radar + Score-Gated Monaco Sandbox */}
         <div className="space-y-4 lg:col-span-6">
-          <AgentCollaborationBus
-            stage={session.stage}
-            streaming={streaming}
-            routeBranch={routeBranch}
-            codingGate={codingGate}
-            handoffs={handoffs}
-          />
-
           <RadarPanel
             radar={session.latestRadar}
             criticSummary={criticSummary}
             weakPoints={weakPoints}
             roundCount={session.roundCount}
-            codingGate={codingGate}
           />
 
           <CodeSandboxPanel
@@ -723,9 +639,12 @@ export default function InterviewRoomPage() {
             onSelectSlug={(slug) => setActiveSlug(slug)}
             sessionId={session.id}
             compact
-            lockedByGate={!codingGate.unlocked}
-            codingGate={codingGate}
-            onManualUnlock={handleSwitchToCoding}
+            lockedByScoreGate={!codingUnlocked}
+            currentAvgScore={avgScore}
+            requiredScore={CODING_UNLOCK_SCORE}
+            currentRounds={session.roundCount}
+            requiredRounds={MIN_ROUNDS_FOR_CODING}
+            onManualUnlock={handleManualUnlockCoding}
             onSendResultToInterviewer={(promptText, codeCtx) =>
               sendMessage(promptText, codeCtx)
             }
@@ -733,44 +652,42 @@ export default function InterviewRoomPage() {
         </div>
       </div>
 
-      {/* Debrief Coach Report & 10-Second Real User Feedback */}
+      {/* Debrief Coach Report & 10-Second Feedback */}
       {session.debriefReport && (
-        <section className="studio-card animate-fade-up grid gap-6 rounded-3xl p-6 lg:grid-cols-12">
+        <section className="studio-card grid gap-6 rounded-3xl p-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/35 bg-cyan-500/15 text-cyan-300">
-                  <Award className="h-6 w-6" />
-                </div>
+                <Award className="h-6 w-6 text-sky-400" />
                 <div>
-                  <h2 className="text-lg font-extrabold tracking-tight text-white">
-                    复盘教练 Agent · 本场综合评估报告（{session.debriefReport.overallScore} 分）
+                  <h2 className="text-base font-bold text-white">
+                    复盘教练 Agent · 本场综合评估（{session.debriefReport.overallScore} 分）
                   </h2>
-                  <p className="text-xs text-slate-300">{session.debriefReport.verdict}</p>
+                  <p className="text-xs text-slate-400">{session.debriefReport.verdict}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={handleExportMarkdown}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/12"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
               >
-                <Download className="h-3.5 w-3.5 text-cyan-300" />
-                导出 Markdown 报告
+                <Download className="h-3.5 w-3.5" />
+                导出 Markdown
               </button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-3.5">
-                <h4 className="mb-1.5 text-xs font-bold text-emerald-300">本场亮点</h4>
-                <ul className="space-y-1 text-xs text-emerald-50">
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] p-4">
+                <h4 className="mb-1.5 text-xs font-semibold text-emerald-300">本场亮点</h4>
+                <ul className="space-y-1 text-xs text-slate-300">
                   {session.debriefReport.strengths.map((s, i) => (
                     <li key={i}>• {s}</li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-2xl border border-rose-400/25 bg-rose-500/10 p-3.5">
-                <h4 className="mb-1.5 text-xs font-bold text-rose-300">暴露出的薄弱项</h4>
-                <ul className="space-y-1 text-xs text-rose-50">
+              <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.05] p-4">
+                <h4 className="mb-1.5 text-xs font-semibold text-rose-300">暴露短板</h4>
+                <ul className="space-y-1 text-xs text-slate-300">
                   {session.debriefReport.weaknesses.map((w, i) => (
                     <li key={i}>• {w}</li>
                   ))}
@@ -778,55 +695,31 @@ export default function InterviewRoomPage() {
               </div>
             </div>
 
-            {session.debriefReport.resumePatchTips &&
-              session.debriefReport.resumePatchTips.length > 0 && (
-                <div className="rounded-2xl border border-violet-400/30 bg-violet-500/12 p-4">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <h4 className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-200">
-                      <Sparkles className="h-4 w-4 text-violet-400" />
-                      多智能体双向闭环 · 复盘教练反推简历回补建议
-                    </h4>
-                    <Link
-                      href="/"
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-300 hover:underline"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      回到简历页修改
-                    </Link>
-                  </div>
-                  <ul className="space-y-1.5 text-xs leading-relaxed text-violet-50/90">
-                    {session.debriefReport.resumePatchTips.map((tip, i) => (
-                      <li key={i}>• {tip}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
             <div className="space-y-2.5">
-              <h4 className="text-xs font-bold text-white">逐题复盘与高分参考答法</h4>
+              <h4 className="text-xs font-semibold text-slate-200">逐题复盘与高分思路</h4>
               {session.debriefReport.questionReviews.map((qr, i) => (
                 <div
                   key={i}
-                  className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5 text-xs"
+                  className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-xs"
                 >
-                  <div className="font-bold text-white">
+                  <div className="font-semibold text-white">
                     {i + 1}. {qr.topic}
                   </div>
-                  <p className="mt-1 text-slate-300">
-                    <span className="font-semibold text-slate-200">你的表现：</span>
+                  <p className="mt-1 text-slate-400">
+                    <span className="text-slate-200">你的表现：</span>
                     {qr.candidatePerformance}
                   </p>
-                  <p className="mt-1 text-cyan-200">
-                    <span className="font-semibold text-cyan-300">高分参考思路：</span>
+                  <p className="mt-1 text-sky-200/90">
+                    <span className="font-semibold text-sky-300">高分参考：</span>
                     {qr.idealAnswer}
                   </p>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-2xl border border-indigo-400/25 bg-indigo-500/10 p-3.5">
-              <h4 className="mb-1.5 text-xs font-bold text-indigo-200">未来 7 天针对性提分计划</h4>
-              <ul className="space-y-1 text-xs text-indigo-50/90">
+            <div className="rounded-2xl border border-sky-400/20 bg-sky-500/[0.06] p-4">
+              <h4 className="mb-1.5 text-xs font-semibold text-sky-300">未来 7 天针对性提分计划</h4>
+              <ul className="space-y-1 text-xs text-slate-300">
                 {session.debriefReport.studyPlan7Days.map((p, i) => (
                   <li key={i}>• {p}</li>
                 ))}
@@ -837,28 +730,26 @@ export default function InterviewRoomPage() {
           {/* 10-Second Feedback */}
           <form
             onSubmit={handleSubmitFeedback}
-            className="flex flex-col justify-between rounded-2xl border border-teal-400/25 bg-teal-500/[0.08] p-5 lg:col-span-4"
+            className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 lg:col-span-4"
           >
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <Star className="h-5 w-5 text-amber-400" />
+                <Star className="h-4.5 w-4.5 text-amber-400" />
                 <div>
-                  <h3 className="text-sm font-bold text-white">10 秒真实同学试用反馈</h3>
-                  <p className="text-[11px] text-slate-400">
-                    评价将实时汇总至「实证评测看板」用于毕设量化分析
-                  </p>
+                  <h3 className="text-sm font-semibold text-white">10 秒真实试用反馈</h3>
+                  <p className="text-[11px] text-slate-400">实时汇总至评测看板用于论文实证</p>
                 </div>
               </div>
 
               {[
                 { label: '题目贴合简历与源码程度', val: relScore, set: setRelScore },
-                { label: '评分门控与雷达打分认可度', val: fairScore, set: setFairScore },
-                { label: '3D 数字人与整体模拟面实用性', val: useScore, set: setUseScore },
+                { label: 'Critic 评分与门控合理度', val: fairScore, set: setFairScore },
+                { label: '对春招备战的整体实用性', val: useScore, set: setUseScore },
               ].map((row) => (
                 <div key={row.label}>
-                  <div className="mb-1 flex justify-between text-xs font-medium text-slate-200">
+                  <div className="mb-1.5 flex justify-between text-xs text-slate-300">
                     <span>{row.label}</span>
-                    <span className="tabular-nums font-mono font-bold text-teal-300">{row.val} / 5</span>
+                    <span className="font-mono font-semibold text-sky-300">{row.val} / 5</span>
                   </div>
                   <div className="flex gap-1.5">
                     {[1, 2, 3, 4, 5].map((n) => (
@@ -866,10 +757,10 @@ export default function InterviewRoomPage() {
                         key={n}
                         type="button"
                         onClick={() => row.set(n)}
-                        className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
+                        className={`flex-1 rounded-lg py-1.5 font-mono text-xs font-semibold transition ${
                           row.val >= n
-                            ? 'bg-teal-400 text-slate-950'
-                            : 'border border-white/10 bg-black/30 text-slate-400 hover:border-teal-400/40'
+                            ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/40'
+                            : 'border border-white/10 bg-black/30 text-slate-500'
                         }`}
                       >
                         {n}
@@ -880,31 +771,31 @@ export default function InterviewRoomPage() {
               ))}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  一句真实吐槽或改进建议（选填）
+                <label className="mb-1 block text-xs text-slate-400">
+                  一句真实反馈或建议（选填）
                 </label>
                 <textarea
                   rows={3}
                   value={fbComment}
                   onChange={(e) => setFbComment(e.target.value)}
-                  placeholder="例如：3D 全息数字人和 70 分门控机制很有新意，代码沙箱报错也很清晰..."
-                  className="hud-input w-full rounded-xl p-2.5 text-xs"
+                  placeholder="例如：数字人追问和 70 分门控体验很真实..."
+                  className="studio-input w-full rounded-xl p-2.5 text-xs"
                 />
               </div>
             </div>
 
             <div className="mt-4">
               {fbSaved && (
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                <div className="mb-2 flex items-center gap-1.5 text-xs text-emerald-300">
                   <CheckCircle2 className="h-4 w-4" />
-                  反馈已入库！可在顶部「实证评测看板」查看统计。
+                  已入库！可在顶部「评测与反馈看板」查看。
                 </div>
               )}
               <button
                 type="submit"
-                className="w-full rounded-xl bg-teal-400 py-2.5 text-xs font-extrabold text-slate-950 transition hover:bg-teal-300"
+                className="studio-btn-primary w-full rounded-xl py-2.5 text-xs font-semibold text-white"
               >
-                {fbSaved ? '更新我的反馈评分' : '提交 10 秒反馈'}
+                {fbSaved ? '更新反馈评分' : '提交 10 秒反馈'}
               </button>
             </div>
           </form>
