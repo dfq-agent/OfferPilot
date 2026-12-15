@@ -102,6 +102,87 @@ export interface AgentTraceStep {
 // 2. 角色一：出题官 Agent（简历逐条诊断改写 + MCP 源码出考纲）
 // ==========================================
 
+export const InferredJdSchema = z.object({
+  inferredRole: z.string().min(2).max(60),
+  inferredJd: z.string().min(40).max(1600),
+});
+
+/**
+ * 当用户留空目标 JD 时，根据简历真实技术栈与项目背景自动推演最贴合的目标岗位与校招 JD
+ */
+export async function inferTargetJdFromResume(params: {
+  rawResume: string;
+  hintRole?: string;
+}): Promise<{
+  inferredRole: string;
+  inferredJd: string;
+  tokensUsed: number;
+  latencyMs: number;
+}> {
+  const started = Date.now();
+  const system = `你是资深互联网技术招聘顾问。请严格根据候选人简历中的真实技术栈、专业背景与项目方向，自动推演一份最贴合其自身方向的一线城市（沪杭深）应届生/实习目标岗位描述（JD）。
+注意：不要强行把 Java/C++/Python 简历硬往前端或 AI 全栈上套，必须完全尊重简历本身的真实方向！
+严格输出纯 JSON：{ "inferredRole": "岗位名称", "inferredJd": "包含岗位职责与任职要求的完整 JD 文本（用 \\n 换行）" }，字符串内部不要使用英文双引号 "。`;
+
+  const prompt = `用户填写的目标岗位参考（如为空或与简历偏差大请以简历为准）：${params.hintRole || '未填写'}
+
+【候选人简历】
+${params.rawResume.slice(0, 2600)}`;
+
+  try {
+    const res = await callLlmJson({
+      system,
+      prompt,
+      schema: InferredJdSchema,
+      temperature: 0.2,
+      maxTokens: 1200,
+    });
+    return {
+      inferredRole: res.data.inferredRole,
+      inferredJd: res.data.inferredJd,
+      tokensUsed: res.tokensUsed,
+      latencyMs: res.latencyMs,
+    };
+  } catch {
+    // 离线关键词兜底：按简历中出现的主流语言/框架自动匹配岗位 JD，绝不硬套单一模板
+    const text = params.rawResume;
+    if (/(Spring\s*Boot|Java|MyBatis|JVM|SpringCloud)/i.test(text)) {
+      return {
+        inferredRole: 'Java 后端开发工程师（校招 / 实习）',
+        inferredJd:
+          '岗位职责：\n1. 参与核心后端业务服务设计与开发（Java / Spring Boot / MySQL / Redis）；\n2. 负责接口性能优化、数据库索引调优与异常容错保障；\n3. 编写单元测试并参与代码评审。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 Java 基础与数据结构算法能力；\n2. 熟悉常见 Web 后端安全、事务一致性与缓存机制，有独立完整项目经验。',
+        tokensUsed: 0,
+        latencyMs: Date.now() - started,
+      };
+    }
+    if (/(C\+\+|Linux|嵌入式|RTOS|单片机|CUDA)/i.test(text)) {
+      return {
+        inferredRole: 'C++ / 系统开发工程师（校招 / 实习）',
+        inferredJd:
+          '岗位职责：\n1. 参与高性能服务或底层模块开发（C/C++ / Linux / 网络编程）；\n2. 定位内存泄漏、并发竞争与性能瓶颈，保障系统稳定性。\n任职要求：\n1. 计算机/软件工程相关专业，扎实的操作系统、计算机网络与 C++ 基础；\n2. 具备多线程编程、内存管理及调试排查经验。',
+        tokensUsed: 0,
+        latencyMs: Date.now() - started,
+      };
+    }
+    if (/(Python|PyTorch|FastAPI|Django|机器学习|深度学习|数据分析)/i.test(text) && !/(React|Next\.js|Vue)/i.test(text)) {
+      return {
+        inferredRole: 'Python / AI 应用后端工程师（校招 / 实习）',
+        inferredJd:
+          '岗位职责：\n1. 基于 Python（FastAPI / Flask）开发数据处理与 AI 模型服务接口；\n2. 参与 RAG 检索、Agent 编排或模型效果定量评测与迭代优化。\n任职要求：\n1. 计算机相关专业，扎实的 Python 与数据结构基础；\n2. 有完整可复现的工程项目或评测实验经历，熟悉数据库与接口稳定性设计。',
+        tokensUsed: 0,
+        latencyMs: Date.now() - started,
+      };
+    }
+    return {
+      inferredRole: params.hintRole?.trim() || '前端 / 全栈开发工程师（校招 / 实习）',
+      inferredJd:
+        '岗位职责：\n1. 负责 Web 核心界面与前后端业务功能开发（TypeScript / React / Next.js 或 Vue）；\n2. 参与服务端接口设计、数据库建模与性能优化，保障交互流畅与数据安全；\n3. 配合自动化测试与真实用户反馈持续迭代产品体验。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 JS/TS 基础与常见算法能力；\n2. 有独立可运行的完整全栈或前端项目，能讲清架构设计、边界兜底与量化指标。',
+      tokensUsed: 0,
+      latencyMs: Date.now() - started,
+    };
+  }
+}
+
 export async function runOutlineAgent(params: {
   targetRole: string;
   targetJd: string;
