@@ -1,26 +1,28 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowRight,
   CheckCircle2,
   Clock,
-  Copy,
+  FileCheck2,
   FileText,
   FolderGit2,
   GitBranch,
   History,
   Loader2,
   PlayCircle,
+  ShieldCheck,
   Sparkles,
   Target,
   Upload,
-  Wand2,
 } from 'lucide-react';
 import { DiffViewer, type SuggestionItem } from '@/components/DiffViewer';
-import { SAMPLE_JD, SAMPLE_RESUME } from '@/data/sample-resume';
+import { ResumeExportModal } from '@/components/ResumeExportModal';
+import { SAMPLE_TRACKS, type SampleTrackPreset } from '@/data/sample-resume';
+import { estimateUpgradedScore } from '@/lib/resume-merge';
 
 interface OutlineItem {
   id: string;
@@ -34,6 +36,7 @@ interface RepoSummary {
   repoFullName: string;
   defaultBranch: string;
   description: string;
+  languages?: string[];
   files: Array<{ path: string; size: number }>;
   mcpTraces: Array<{
     tool: string;
@@ -47,6 +50,9 @@ interface RepoSummary {
 interface AnalysisResult {
   id: string;
   targetRole: string;
+  detectedTrack?: string;
+  rawResume?: string;
+  targetJd?: string;
   githubUrl?: string | null;
   overallScore: number;
   scoreBreakdown?: {
@@ -58,6 +64,7 @@ interface AnalysisResult {
   matchedKeywords?: string[];
   missingKeywords?: string[];
   keepAsIs?: string[];
+  repoFactCheck?: string[];
   trace?: {
     status: 'ok' | 'fallback';
     detail: string;
@@ -78,7 +85,7 @@ export default function HomePage() {
   const [targetRole, setTargetRole] = useState('');
   const [rawResume, setRawResume] = useState('');
   const [targetJd, setTargetJd] = useState('');
-  const [jdAutoNotice, setJdAutoNotice] = useState(false);
+  const [jdAutoNotice, setJdAutoNotice] = useState('');
   const [inferringJd, setInferringJd] = useState(false);
   const [githubUrl, setGithubUrl] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -89,7 +96,8 @@ export default function HomePage() {
   const [error, setError] = useState('');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [historyList, setHistoryList] = useState<AnalysisResult[]>([]);
-  const [copiedNotice, setCopiedNotice] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<string>('');
 
   const loadHistory = async () => {
     try {
@@ -107,19 +115,21 @@ export default function HomePage() {
     loadHistory();
   }, []);
 
-  const handleLoadSample = () => {
-    setTargetRole('AI 全栈 / 前端开发工程师');
-    setRawResume(SAMPLE_RESUME);
-    setTargetJd(SAMPLE_JD);
-    setJdAutoNotice(false);
-    setGithubUrl('https://github.com/dfq-agent/OfferPilot');
+  const handleLoadTrackSample = (preset: SampleTrackPreset) => {
+    setActivePresetId(preset.id);
+    setTargetRole(preset.targetRole);
+    setRawResume(preset.resume);
+    setTargetJd(preset.jd);
+    setGithubUrl(preset.githubUrl);
+    setUploadedFileName('');
+    setJdAutoNotice('');
     setError('');
   };
 
   const autoInferFromResumeText = async (resumeText: string) => {
     if (resumeText.trim().length < 20) return;
     setInferringJd(true);
-    setJdAutoNotice(false);
+    setJdAutoNotice('');
     try {
       const res = await fetch('/api/resume/infer-jd', {
         method: 'POST',
@@ -130,7 +140,9 @@ export default function HomePage() {
       if (res.ok) {
         if (data.inferredRole) setTargetRole(data.inferredRole);
         if (data.inferredJd) setTargetJd(data.inferredJd);
-        setJdAutoNotice(true);
+        setJdAutoNotice(
+          `已自动识别方向「${data.detectedTrack || data.inferredRole}」，并生成一线市场标准 JD 用于客观对标`
+        );
       }
     } catch {
       // 静默忽略，用户仍可手动填写或点击重新生成
@@ -152,6 +164,7 @@ export default function HomePage() {
     setUploading(true);
     setError('');
     setUploadedFileName('');
+    setActivePresetId('');
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -163,12 +176,12 @@ export default function HomePage() {
         const text = String(data.text || '');
         setRawResume(text);
         setUploadedFileName(`${data.fileName || file.name}（${text.length} 字）`);
-        // 若简历中自带公开 GitHub 仓库链接，顺手自动提取填充
+        // 若简历中自带公开 GitHub 仓库链接，自动提取填充
         const ghMatch = text.match(/https?:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/i);
         if (ghMatch) {
           setGithubUrl(ghMatch[0]);
         }
-        // 零点击：上传/拖入简历后自动识别目标求职岗位并生成匹配 JD
+        // 零点击：上传/拖入简历后自动识别真实赛道并生成市场标准 JD
         void autoInferFromResumeText(text);
       }
     } catch {
@@ -238,7 +251,7 @@ export default function HomePage() {
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     if (rawResume.trim().length < 20) {
-      setError('请先上传或粘贴至少 20 字简历内容（也可点击右上角“一键载入示例简历”）');
+      setError('请先上传、拖入或粘贴至少 20 字简历内容（也可点上方任意方向示例快速体验）');
       return;
     }
     setError('');
@@ -264,7 +277,9 @@ export default function HomePage() {
           if (!targetRole.trim() && data.analysis.targetRole) {
             setTargetRole(data.analysis.targetRole);
           }
-          setJdAutoNotice(true);
+          setJdAutoNotice(
+            `已自动识别方向「${data.analysis.detectedTrack || data.analysis.targetRole}」，并生成市场标准 JD 完成诊断`
+          );
         }
         loadHistory();
       }
@@ -291,17 +306,15 @@ export default function HomePage() {
     }
   };
 
-  const handleCopyMergedResume = async () => {
-    if (!analysis) return;
-    let merged = rawResume || SAMPLE_RESUME;
-    for (const s of analysis.suggestions) {
-      if (s.accepted && merged.includes(s.originalText)) {
-        merged = merged.replace(s.originalText, s.improvedText);
-      }
-    }
-    await navigator.clipboard.writeText(merged);
-    setCopiedNotice(true);
-    setTimeout(() => setCopiedNotice(false), 2000);
+  const handleRestoreHistory = (item: AnalysisResult) => {
+    setAnalysis(item);
+    setTargetRole(item.targetRole || '');
+    if (item.rawResume) setRawResume(item.rawResume);
+    if (item.targetJd) setTargetJd(item.targetJd);
+    setGithubUrl(item.githubUrl || '');
+    setJdAutoNotice('');
+    setUploadedFileName('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleStartInterview = async () => {
@@ -314,7 +327,7 @@ export default function HomePage() {
         body: JSON.stringify({
           analysisId: analysis.id,
           targetRole: analysis.targetRole,
-          recommendedProblemSlug: analysis.recommendedProblemSlug || 'flat-to-tree',
+          recommendedProblemSlug: analysis.recommendedProblemSlug || 'lru-cache',
         }),
       });
       const data = await res.json();
@@ -332,6 +345,13 @@ export default function HomePage() {
     ? analysis.suggestions.filter((s) => s.accepted).length
     : 0;
 
+  const estimatedScore = useMemo(() => {
+    if (!analysis) return 0;
+    return estimateUpgradedScore(analysis.overallScore, analysis.suggestions);
+  }, [analysis]);
+
+  const effectiveResumeForExport = analysis?.rawResume || rawResume;
+
   return (
     <div className="space-y-6">
       {/* 全屏文件拖拽高亮蒙层：把 PDF/TXT/MD 拖到网页任意位置松手即可自动解析 */}
@@ -343,7 +363,7 @@ export default function HomePage() {
             </div>
             <p className="text-lg font-bold text-slate-900">松开鼠标，立即解析你的简历</p>
             <p className="mt-1.5 text-xs text-slate-500">
-              支持直接拖入 .pdf / .txt / .md 简历文件，自动提取文字填入表单
+              支持直接拖入 .pdf / .txt / .md 简历文件，自动识别方向、填充目标岗位与市场标准 JD
             </p>
           </div>
         </div>
@@ -355,28 +375,28 @@ export default function HomePage() {
           <div className="max-w-2xl space-y-2.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-200">
               <Sparkles className="h-3.5 w-3.5" />
-              LangGraph 四角色协同 · MCP 源码读取 · Web Worker 代码沙箱判题
+              全计算机方向适配 · MCP 源码核验 · LangGraph 四角色协同模拟面
             </div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              改完简历，立刻进考场验证你真能讲透
+              改出真正能过初筛的简历，立刻进考场验证你能讲透
             </h1>
             <p className="text-sm leading-relaxed text-slate-300">
-              上传你的简历与公开 GitHub 仓库：出题官 Agent 逐条给出红绿对照 STAR 改写并读取真实源码生成专属考纲，一键切入全真模拟技术面、实时 4 维能力雷达评分与浏览器安全代码手撕考核。
+              全面覆盖 <strong className="text-white">Java / C++ / Go / Python 算法 / 前端 / AI 全栈 / 测试开发 / 嵌入式</strong> 等计算机全方向：拖入简历自动对标一线市场真实 JD，拒绝为了改而改；附带面试官初筛心理对照、改完防翻车预警、一键填空导出 A4 PDF 与全真模拟技术面。
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 text-center text-xs sm:w-auto">
             <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3">
-              <div className="text-lg font-bold text-blue-300">4 角色</div>
-              <div className="mt-0.5 text-[11px] text-slate-300">多智能体协同</div>
+              <div className="text-lg font-bold text-blue-300">全方向</div>
+              <div className="mt-0.5 text-[11px] text-slate-300">多赛道大厂标准</div>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3">
-              <div className="text-lg font-bold text-teal-300">15 题</div>
-              <div className="mt-0.5 text-[11px] text-slate-300">隐藏用例沙箱</div>
+              <div className="text-lg font-bold text-teal-300">MCP 核验</div>
+              <div className="mt-0.5 text-[11px] text-slate-300">直读真实源码</div>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-3">
-              <div className="text-lg font-bold text-amber-300">2 秒强杀</div>
-              <div className="mt-0.5 text-[11px] text-slate-300">防死循环隔离</div>
+              <div className="text-lg font-bold text-amber-300">闭环验证</div>
+              <div className="mt-0.5 text-[11px] text-slate-300">改完即面+手撕</div>
             </div>
           </div>
         </div>
@@ -389,19 +409,34 @@ export default function HomePage() {
           onSubmit={handleAnalyze}
           className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs lg:col-span-5"
         >
-          <div className="flex items-center justify-between">
+          <div>
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-blue-600" />
               <h2 className="text-base font-bold text-slate-900">1. 提交简历、JD 与代码仓</h2>
             </div>
-            <button
-              type="button"
-              onClick={handleLoadSample}
-              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
-            >
-              <Wand2 className="h-3.5 w-3.5" />
-              一键载入示例简历
-            </button>
+
+            {/* 5-Track CS Sample Switcher */}
+            <div className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50/90 p-2.5">
+              <div className="mb-1.5 text-[11px] font-semibold text-slate-500">
+                快速体验不同计算机方向示例简历：
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {SAMPLE_TRACKS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleLoadTrackSample(preset)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      activePresetId === preset.id
+                        ? 'bg-blue-600 text-white shadow-2xs'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div>
@@ -413,14 +448,14 @@ export default function HomePage() {
               value={targetRole}
               onChange={(e) => setTargetRole(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:bg-white"
-              placeholder="例如：Java 后端 / 前端 / AI 全栈（留空将根据简历自动识别）"
+              placeholder="例如：Java 后端 / C++ 系统 / Python 算法 / 前端（留空自动识别）"
             />
           </div>
 
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="text-xs font-semibold text-slate-700">
-                候选人简历内容（支持上传 PDF / TXT / MD 或直接粘贴）
+                候选人简历内容（拖入或上传 PDF / TXT / MD，或直接粘贴）
               </label>
               <label className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200">
                 <Upload className="h-3 w-3" />
@@ -436,8 +471,11 @@ export default function HomePage() {
             <textarea
               rows={9}
               value={rawResume}
-              onChange={(e) => setRawResume(e.target.value)}
-              placeholder="直接把本地 PDF / TXT / MD 简历文件拖到网页任意位置即可自动加载，或在此粘贴文字、点右上角“一键载入示例简历”..."
+              onChange={(e) => {
+                setRawResume(e.target.value);
+                setActivePresetId('');
+              }}
+              placeholder="直接把本地 PDF / TXT / MD 简历文件拖到网页任意位置即可自动加载并识别方向，或在此粘贴文字、点上方 5 大方向示例快速体验..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed outline-none focus:border-blue-500 focus:bg-white"
             />
             {uploadedFileName && (
@@ -464,7 +502,7 @@ export default function HomePage() {
                 ) : (
                   <Sparkles className="h-3 w-3" />
                 )}
-                {inferringJd ? '推演中...' : '根据简历自动生成 JD'}
+                {inferringJd ? '生成市场标准 JD 中...' : '按简历重新生成市场 JD'}
               </button>
             </div>
             <textarea
@@ -472,20 +510,20 @@ export default function HomePage() {
               value={targetJd}
               onChange={(e) => {
                 setTargetJd(e.target.value);
-                setJdAutoNotice(false);
+                setJdAutoNotice('');
               }}
-              placeholder="粘贴 Boss 直聘 / 官网的岗位职责与任职要求（留空则自动根据你的简历内容智能生成最匹配的岗位描述）"
+              placeholder="粘贴 Boss 直聘 / 大厂官网的岗位 JD（留空则自动识别你的计算机赛道，生成一线市场真实招聘标准 JD 用于客观体检）"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed outline-none focus:border-blue-500 focus:bg-white"
             />
             {inferringJd && (
               <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-blue-600">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                正在根据刚解析的简历自动识别目标岗位并生成匹配 JD...
+                正在识别你的专业赛道并生成真实市场标准 JD...
               </p>
             )}
             {!inferringJd && jdAutoNotice && (
               <p className="mt-1 text-[11px] font-medium text-indigo-700">
-                ✨ 已根据你的简历内容自动识别并填充目标岗位与 JD，可直接微调或点下方按钮开始诊断。
+                ✨ {jdAutoNotice}
               </p>
             )}
           </div>
@@ -493,13 +531,13 @@ export default function HomePage() {
           <div>
             <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
               <FolderGit2 className="h-3.5 w-3.5 text-indigo-600" />
-              公开 GitHub 仓库链接（MCP 标准协议读取真实源码，选填）
+              公开 GitHub 仓库链接（MCP 读取源码做简历真实性核验，选填）
             </label>
             <input
               type="url"
               value={githubUrl}
               onChange={(e) => setGithubUrl(e.target.value)}
-              placeholder="https://github.com/owner/repo"
+              placeholder="https://github.com/owner/repo（支持 Java / C++ / Go / Python / TS 等仓库）"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs outline-none focus:border-blue-500 focus:bg-white"
             />
           </div>
@@ -518,12 +556,12 @@ export default function HomePage() {
             {analyzing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                出题官 Agent 诊断简历 & MCP 读取源码中...
+                资深面试官 Agent 深度诊断 & MCP 核查源码中...
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" />
-                启动简历诊断改写 + 生成专属面试考纲
+                启动专业简历诊断改写 + 生成专属考纲
               </>
             )}
           </button>
@@ -532,15 +570,15 @@ export default function HomePage() {
         {/* Right: Diagnosis, Diff & Outline Output */}
         <div className="space-y-4 lg:col-span-7">
           {!analysis ? (
-            <div className="flex h-full min-h-[460px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 p-8 text-center">
+            <div className="flex h-full min-h-[480px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/75 p-8 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
                 <Target className="h-6 w-6" />
               </div>
               <h3 className="text-base font-bold text-slate-900">
-                等待启动出题官 Agent
+                等待启动专业简历诊断与出题官 Agent
               </h3>
               <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
-                点击左侧「一键载入示例简历」并提交，系统将展示：红绿对照 STAR 改写卡片、MCP 读取 GitHub 源码工具调用轨迹，以及 5 道贴合项目的深挖面试考纲。
+                把你的 PDF 简历直接拖进页面，或点左侧 5 大计算机方向示例一键体验：系统将自动匹配该方向 10 年资深技术负责人视角，给出 4 维透明评分、JD 词矩阵、拒绝瞎改清单、红绿对照 STAR 改写与 5 道专属深挖考纲。
               </p>
             </div>
           ) : (
@@ -549,16 +587,30 @@ export default function HomePage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-sm">
-                      <span className="text-2xl font-extrabold leading-none">
-                        {analysis.overallScore}
+                    <div className="flex h-16 min-w-[68px] flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 px-2.5 text-white shadow-sm">
+                      <div className="flex items-baseline gap-1 leading-none">
+                        <span className="text-2xl font-extrabold">{analysis.overallScore}</span>
+                        {estimatedScore > analysis.overallScore && (
+                          <span className="text-xs font-bold text-emerald-300">
+                            →{estimatedScore}
+                          </span>
+                        )}
+                      </div>
+                      <span className="mt-1 text-[10px] text-blue-100">
+                        {estimatedScore > analysis.overallScore ? '采纳预估分' : '当前初筛分'}
                       </span>
-                      <span className="mt-0.5 text-[10px] text-blue-100">初筛分</span>
                     </div>
                     <div>
-                      <h2 className="text-base font-bold text-slate-900">
-                        简历诊断完成 · {analysis.targetRole}
-                      </h2>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold text-slate-900">
+                          {analysis.targetRole}
+                        </h2>
+                        {analysis.detectedTrack && (
+                          <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                            赛道：{analysis.detectedTrack}
+                          </span>
+                        )}
+                      </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
@@ -566,7 +618,7 @@ export default function HomePage() {
                         </span>
                         <span>·</span>
                         <span>
-                          已采纳 {acceptedCount}/{analysis.suggestions.length} 条改写
+                          已采纳 <strong className="text-slate-800">{acceptedCount}/{analysis.suggestions.length}</strong> 条改写
                         </span>
                         {analysis.trace && (
                           <span
@@ -588,20 +640,11 @@ export default function HomePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleCopyMergedResume}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      onClick={() => setExportModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/40"
                     >
-                      {copiedNotice ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                          已复制新版简历
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          复制采纳后简历
-                        </>
-                      )}
+                      <FileCheck2 className="h-3.5 w-3.5 text-blue-600" />
+                      预览 / 填空 & 导出新版简历 (PDF/MD)
                     </button>
 
                     <button
@@ -615,7 +658,7 @@ export default function HomePage() {
                       ) : (
                         <PlayCircle className="h-4 w-4" />
                       )}
-                      带着这份新简历开始模拟面试
+                      带着新简历开始模拟面
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -651,7 +694,7 @@ export default function HomePage() {
                   (analysis.missingKeywords && analysis.missingKeywords.length > 0)) && (
                   <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-emerald-700">已命中 JD 词：</span>
+                      <span className="font-bold text-emerald-700">已命中市场 JD 词：</span>
                       {(analysis.matchedKeywords || []).map((kw, i) => (
                         <span
                           key={`m-${i}`}
@@ -663,7 +706,7 @@ export default function HomePage() {
                     </div>
                     {analysis.missingKeywords && analysis.missingKeywords.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-amber-700">待补强/缺失：</span>
+                        <span className="font-bold text-amber-700">市场要求待补强：</span>
                         {analysis.missingKeywords.map((kw, i) => (
                           <span
                             key={`x-${i}`}
@@ -694,7 +737,7 @@ export default function HomePage() {
                 {/* Strengths & Gaps */}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-emerald-50/70 p-3">
-                    <div className="mb-1 text-xs font-bold text-emerald-800">核心亮点</div>
+                    <div className="mb-1 text-xs font-bold text-emerald-800">核心竞争亮点</div>
                     <ul className="space-y-1 text-xs text-emerald-950/85">
                       {analysis.strengths.map((s, i) => (
                         <li key={i}>• {s}</li>
@@ -702,7 +745,7 @@ export default function HomePage() {
                     </ul>
                   </div>
                   <div className="rounded-xl bg-amber-50/70 p-3">
-                    <div className="mb-1 text-xs font-bold text-amber-800">主要失分点</div>
+                    <div className="mb-1 text-xs font-bold text-amber-800">主要初筛失分点</div>
                     <ul className="space-y-1 text-xs text-amber-950/85">
                       {analysis.gaps.map((g, i) => (
                         <li key={i}>• {g}</li>
@@ -712,20 +755,54 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* MCP Trace Card */}
+              {/* MCP Trace & Real Source Fact-Check Card */}
               {analysis.repoSummary && (
                 <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4">
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
                       <GitBranch className="h-4 w-4 text-indigo-600" />
-                      MCP 协议源码探索轨迹：{analysis.repoSummary.repoFullName}
+                      MCP 源码探索与简历核验：{analysis.repoSummary.repoFullName}
+                      {analysis.repoSummary.languages && analysis.repoSummary.languages.length > 0 && (
+                        <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                          {analysis.repoSummary.languages.join(' / ')}
+                        </span>
+                      )}
                     </div>
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200">
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200">
                       {analysis.repoSummary.source === 'github-mcp-live'
-                        ? 'GitHub MCP 实连成功'
+                        ? `GitHub MCP 实连成功 · 已读 ${analysis.repoSummary.files.length} 个关键源码`
                         : 'MCP 离线降级'}
                     </span>
                   </div>
+
+                  {analysis.repoSummary.files.length > 0 && (
+                    <div className="mb-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="font-semibold text-slate-600">已核查文件：</span>
+                      {analysis.repoSummary.files.map((f) => (
+                        <code
+                          key={f.path}
+                          className="rounded bg-white px-2 py-0.5 font-mono text-[11px] text-indigo-700 ring-1 ring-indigo-100"
+                        >
+                          {f.path}
+                        </code>
+                      ))}
+                    </div>
+                  )}
+
+                  {analysis.repoFactCheck && analysis.repoFactCheck.length > 0 && (
+                    <div className="mb-2.5 rounded-xl border border-emerald-200 bg-white/95 p-3 text-xs">
+                      <div className="mb-1 flex items-center gap-1.5 font-bold text-emerald-800">
+                        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                        源码与简历一致性核查 & 遗漏亮点挖掘（真实代码背书）
+                      </div>
+                      <ul className="space-y-1 text-slate-700">
+                        {analysis.repoFactCheck.map((fact, idx) => (
+                          <li key={idx}>• {fact}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="space-y-1.5">
                     {analysis.repoSummary.mcpTraces.map((tr, i) => (
                       <div
@@ -747,9 +824,18 @@ export default function HomePage() {
 
               {/* Red/Green Diff Cards */}
               <div className="space-y-3">
-                <h3 className="text-sm font-bold text-slate-900">
-                  2. 逐条简历红绿对照改写（点击“采纳”实时写入数据库统计采纳率）
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    2. 逐条简历红绿对照改写（点击「采纳」后可一键预览/导出新版简历并同步入面试场）
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setExportModalOpen(true)}
+                    className="text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    打开新版简历导出器 →
+                  </button>
+                </div>
                 {analysis.suggestions.map((sug) => (
                   <DiffViewer
                     key={sug.id}
@@ -762,7 +848,7 @@ export default function HomePage() {
               {/* Tailored 5-Question Outline */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                 <h3 className="mb-3 text-sm font-bold text-slate-900">
-                  3. 出题官生成的本场专属 5 题考纲（已关联简历与源码出处）
+                  3. 出题官生成的本场专属考纲（已关联简历与源码出处）
                 </h3>
                 <div className="space-y-2.5">
                   {analysis.outline.map((q, idx) => (
@@ -805,25 +891,26 @@ export default function HomePage() {
                 className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 transition hover:border-blue-300"
               >
                 <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-bold text-slate-900">
                       {item.targetRole}
                     </span>
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                    <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
                       {item.overallScore} 分
                     </span>
                   </div>
                   <p className="mt-1 truncate text-[11px] text-slate-500">
+                    {item.detectedTrack ? `${item.detectedTrack} · ` : ''}
                     {item.githubUrl || '纯简历诊断模式'}
                   </p>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => setAnalysis(item)}
+                    onClick={() => handleRestoreHistory(item)}
                     className="text-xs font-semibold text-blue-600 hover:underline"
                   >
-                    查看诊断
+                    查看诊断与导出
                   </button>
                   {item.latestSession ? (
                     <Link
@@ -838,6 +925,18 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+      )}
+
+      {/* Resume Preview / Placeholder Filler / PDF & Markdown Export Modal */}
+      {analysis && (
+        <ResumeExportModal
+          open={exportModalOpen}
+          onClose={() => setExportModalOpen(false)}
+          targetRole={analysis.targetRole}
+          baseScore={analysis.overallScore}
+          rawResume={effectiveResumeForExport}
+          suggestions={analysis.suggestions}
+        />
       )}
     </div>
   );

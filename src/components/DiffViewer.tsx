@@ -11,6 +11,8 @@ export interface SuggestionItem {
   severity: string;
   improvementTag?: string;
   expectedScoreGain?: string;
+  beforeImpression?: string;
+  afterImpression?: string;
   originalText: string;
   improvedText: string;
   rationale: string;
@@ -133,22 +135,38 @@ export function DiffViewer({ suggestion, onToggleAccept }: DiffViewerProps) {
       <div className="p-4">
         {viewMode === 'split' ? (
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-lg border border-rose-200/80 bg-rose-50/50 p-3">
-              <div className="mb-1.5 text-[11px] font-semibold text-rose-700">
-                原简历表述（待改进）
+            <div className="flex flex-col justify-between rounded-lg border border-rose-200/80 bg-rose-50/50 p-3">
+              <div>
+                <div className="mb-1.5 text-[11px] font-semibold text-rose-700">
+                  原简历表述（待改进）
+                </div>
+                <p className="text-xs leading-relaxed text-rose-950/90 line-through decoration-rose-400/70">
+                  {suggestion.originalText}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed text-rose-950/90 line-through decoration-rose-400/70">
-                {suggestion.originalText}
-              </p>
+              {suggestion.beforeImpression && (
+                <div className="mt-2.5 rounded-md border border-rose-200/70 bg-white/80 px-2.5 py-1.5 text-[11px] text-rose-800">
+                  <span className="font-semibold">面试官初筛印象：</span>
+                  {suggestion.beforeImpression}
+                </div>
+              )}
             </div>
-            <div className="rounded-lg border border-emerald-200/90 bg-emerald-50/55 p-3">
-              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                <Sparkles className="h-3 w-3" />
-                STAR 法则改写版（面试好讲）
+            <div className="flex flex-col justify-between rounded-lg border border-emerald-200/90 bg-emerald-50/55 p-3">
+              <div>
+                <div className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                  <Sparkles className="h-3 w-3" />
+                  STAR 法则改写版（面试好讲）
+                </div>
+                <p className="text-xs leading-relaxed font-medium text-emerald-950">
+                  {suggestion.improvedText}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed font-medium text-emerald-950">
-                {suggestion.improvedText}
-              </p>
+              {suggestion.afterImpression && (
+                <div className="mt-2.5 rounded-md border border-emerald-200/80 bg-white/85 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                  <span className="font-semibold">改后初筛印象：</span>
+                  {suggestion.afterImpression}
+                </div>
+              )}
             </div>
           </div>
         ) : (

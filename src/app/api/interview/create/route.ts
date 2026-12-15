@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getOrCreateDemoUser } from '@/lib/auth';
+import { applyAcceptedSuggestions } from '@/lib/resume-merge';
 
 const CreateSessionSchema = z.object({
   analysisId: z.string().optional(),
@@ -22,14 +23,11 @@ export async function POST(req: Request) {
       });
     }
 
-    // 把用户已点“采纳”的简历改写同步合入本场面试简历快照（实现“改完简历立刻进考场验证”）
-    let resumeSnapshot = analysis?.rawResume || '应聘前端/全栈/AI应用开发工程师';
+    // 把用户已点“采纳”的简历改写通过容错归一化精准合入本场面试简历快照（实现“改完简历立刻进考场验证”）
+    let resumeSnapshot = analysis?.rawResume || '应聘计算机软件开发工程师';
     if (analysis) {
-      for (const s of analysis.suggestions) {
-        if (s.accepted && resumeSnapshot.includes(s.originalText)) {
-          resumeSnapshot = resumeSnapshot.replace(s.originalText, s.improvedText);
-        }
-      }
+      const merged = applyAcceptedSuggestions(analysis.rawResume, analysis.suggestions);
+      resumeSnapshot = merged.mergedText;
     }
 
     const outline: Array<{
@@ -46,7 +44,7 @@ export async function POST(req: Request) {
 
     const firstQuestion =
       outline[0]?.question ||
-      '你好！欢迎来到 OfferPilot 模拟技术面试。请先结合你最有代表性的一个全栈或前端项目，讲一下它的整体架构和你在其中解决的最棘手的一个工程问题。';
+      '你好！欢迎来到 OfferPilot 模拟技术面试。请先结合你最有代表性的一个技术项目，讲一下它的整体架构和你在其中解决的最棘手的一个工程问题。';
 
     const openingMessage = {
       role: 'assistant' as const,
@@ -63,7 +61,7 @@ export async function POST(req: Request) {
     };
 
     // 校验推荐手撕题是否存在
-    const problemSlugCandidate = body.recommendedProblemSlug || 'flat-to-tree';
+    const problemSlugCandidate = body.recommendedProblemSlug || 'lru-cache';
     const problemRow = await prisma.codeProblem.findUnique({
       where: { slug: problemSlugCandidate },
     });
@@ -73,8 +71,8 @@ export async function POST(req: Request) {
       data: {
         userId: user.id,
         analysisId: analysis?.id || null,
-        title: `${analysis?.targetRole || body.targetRole || 'AI 全栈开发工程师'} · 模拟技术面`,
-        targetRole: analysis?.targetRole || body.targetRole || 'AI 全栈开发工程师',
+        title: `${analysis?.targetRole || body.targetRole || '软件开发工程师'} · 模拟技术面`,
+        targetRole: analysis?.targetRole || body.targetRole || '软件开发工程师',
         stage: 'project_deep_dive',
         roundCount: 0,
         maxRounds: 5,

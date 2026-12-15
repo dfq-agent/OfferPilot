@@ -207,6 +207,9 @@ export function CodeSandboxPanel({
         <p className="text-xs leading-relaxed text-slate-700">
           {currentProblem.description}
         </p>
+        <p className="mt-1.5 text-[11px] text-slate-500">
+          安全沙箱说明：为实现零服务器成本与 2 秒防死循环隔离，浏览器 Web Worker 原生运行 JS/TS 代码；其中通用数据结构与算法题（如 LRU、滑动窗口、二分、哈希等）的复杂度思路与隐藏边界用例完全适用于 Java / C++ / Go / Python 全方向校招。
+        </p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {currentProblem.tags.map((t) => (

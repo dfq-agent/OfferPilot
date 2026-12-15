@@ -181,7 +181,7 @@ export async function callLlmJson<T>(options: {
             },
             {
               role: 'user',
-              content: `请严格只输出合法的纯 JSON 对象，不要附加任何解释或 markdown 标记。上次错误：${String(lastError).slice(0, 180)}`,
+              content: `请严格只输出合法的纯 JSON 对象，不要附加任何解释或 markdown 标记。上次校验错误：${String(lastError).slice(0, 400)}`,
             },
           ];
 

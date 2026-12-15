@@ -13,6 +13,8 @@ export const ResumeSuggestionSchema = z.object({
   severity: z.enum(['high', 'medium', 'low']).default('medium'),
   improvementTag: z.string().default('STAR 工程深化'),
   expectedScoreGain: z.string().default('+3 分'),
+  beforeImpression: z.string().default(''),
+  afterImpression: z.string().default(''),
   originalText: z.string().min(1),
   improvedText: z.string().min(1),
   rationale: z.string().min(1),
@@ -27,38 +29,44 @@ export const OutlineQuestionSchema = z.object({
   followUpFocus: z.string(),
 });
 
+const ClampedScore = z
+  .number()
+  .transform((n) => Math.max(0, Math.min(100, Math.round(n))));
+
 export const ScoreBreakdownSchema = z.object({
-  jdMatch: z.number().min(0).max(100).default(75),
-  engineeringDepth: z.number().min(0).max(100).default(75),
-  quantification: z.number().min(0).max(100).default(65),
-  interviewDefensibility: z.number().min(0).max(100).default(75),
+  jdMatch: ClampedScore.default(75),
+  engineeringDepth: ClampedScore.default(75),
+  quantification: ClampedScore.default(65),
+  interviewDefensibility: ClampedScore.default(75),
 });
 
 export const OutlineDiagnosisSchema = z.object({
-  overallScore: z.number().min(0).max(100),
+  detectedTrack: z.string().default('软件工程通用'),
+  overallScore: ClampedScore,
   scoreBreakdown: ScoreBreakdownSchema.default({
     jdMatch: 75,
     engineeringDepth: 75,
     quantification: 65,
     interviewDefensibility: 75,
   }),
-  matchedKeywords: z.array(z.string()).default([]),
-  missingKeywords: z.array(z.string()).default([]),
-  keepAsIs: z.array(z.string()).default([]),
-  strengths: z.array(z.string()).min(1).max(6),
-  gaps: z.array(z.string()).min(1).max(6),
-  suggestions: z.array(ResumeSuggestionSchema).min(1).max(5),
-  outline: z.array(OutlineQuestionSchema).min(3).max(6),
+  matchedKeywords: z.array(z.string()).default([]).transform((a) => a.slice(0, 12)),
+  missingKeywords: z.array(z.string()).default([]).transform((a) => a.slice(0, 10)),
+  keepAsIs: z.array(z.string()).default([]).transform((a) => a.slice(0, 6)),
+  repoFactCheck: z.array(z.string()).default([]).transform((a) => a.slice(0, 6)),
+  strengths: z.array(z.string()).min(1).transform((a) => a.slice(0, 6)),
+  gaps: z.array(z.string()).min(1).transform((a) => a.slice(0, 6)),
+  suggestions: z.array(ResumeSuggestionSchema).min(1).transform((a) => a.slice(0, 5)),
+  outline: z.array(OutlineQuestionSchema).min(3).transform((a) => a.slice(0, 6)),
   recommendedProblemSlug: z.string().default('two-sum'),
 });
 
 export type OutlineDiagnosis = z.infer<typeof OutlineDiagnosisSchema>;
 
 export const RadarScoreSchema = z.object({
-  depth: z.number().min(0).max(100),     // 技术深度
+  depth: z.number().min(0).max(100), // 技术深度
   principle: z.number().min(0).max(100), // 原理理解
-  edgeCase: z.number().min(0).max(100),  // 边界意识
-  clarity: z.number().min(0).max(100),   // 表达清晰度
+  edgeCase: z.number().min(0).max(100), // 边界意识
+  clarity: z.number().min(0).max(100), // 表达清晰度
 });
 
 export type RadarScore = z.infer<typeof RadarScoreSchema>;
@@ -98,33 +106,135 @@ export interface AgentTraceStep {
   timestamp: string;
 }
 
+const PURE_CS_ALGO_SLUGS = new Set([
+  'two-sum',
+  'valid-parentheses',
+  'merge-sorted-arrays',
+  'max-subarray',
+  'longest-unique-substring',
+  'lru-cache',
+  'binary-search',
+]);
+
+function isJsOrFrontendTrack(roleOrTrack: string): boolean {
+  return /(前端|全栈|JavaScript|TypeScript|React|Vue|Next\.js|Node\.js|Web\s*开发)/i.test(
+    roleOrTrack
+  );
+}
+
+function detectTrackHeuristic(text: string): {
+  track: string;
+  role: string;
+  jd: string;
+  defaultSlug: string;
+} {
+  if (/(测试开发|SDET|Pytest|Playwright|Selenium|JMeter|黑盒|白盒|用例设计)/i.test(text)) {
+    return {
+      track: '测试开发 (SDET)',
+      role: '测试开发工程师（校招 / 实习）',
+      jd:
+        '岗位职责：\n1. 负责核心 Web 与后端系统的测试方案设计、接口自动化与 UI 自动化测试框架建设；\n2. 开展高并发性能压测、稳定性与安全边界测试（越权、限流、异常注入），推动缺陷定位与闭环；\n3. 将自动化回归接入 CI/CD 流水线，建设质量指标看板。\n任职要求：\n1. 计算机相关专业本科及以上，熟练掌握至少一门语言（Python / Java / JS）；\n2. 熟悉 HTTP 协议、抓包分析、SQL 数据校验及 Pytest / Playwright / JMeter 等工具，具备严谨的边界思维。',
+      defaultSlug: 'valid-parentheses',
+    };
+  }
+  if (/(Spring\s*Boot|MyBatis|JVM|SpringCloud|Java\s*SE|Java\s*后端)/i.test(text)) {
+    return {
+      track: 'Java 后端开发',
+      role: 'Java 后端开发工程师（校招 / 实习）',
+      jd:
+        '岗位职责：\n1. 参与高可用后端核心服务的设计与研发（Java / Spring Boot / MySQL / Redis）；\n2. 负责高并发场景下的数据一致性保障、SQL 慢查询优化、缓存治理与消息队列异步解耦；\n3. 编写高质量单元测试，参与线上故障排查与性能压测调优。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 Java 基础（集合框架、JUC 并发编程、JVM 内存与 GC）；\n2. 深入理解 MySQL 索引与事务隔离级别、Redis 缓存穿透/击穿/雪崩防护方案及常见分布式锁实现；\n3. 具备扎实的数据结构算法功底与完整独立项目实战经历。',
+      defaultSlug: 'lru-cache',
+    };
+  }
+  if (/(C\+\+|epoll|Linux|嵌入式|RTOS|单片机|CUDA|Valgrind|GDB)/i.test(text)) {
+    return {
+      track: 'C++ / 系统与基础架构',
+      role: 'C++ 后台 / 系统开发工程师（校招 / 实习）',
+      jd:
+        '岗位职责：\n1. 负责高性能后台服务、网络通信框架或底层存储引擎模块的设计与 C++ 实现；\n2. 定位并优化高并发场景下的内存泄漏、锁竞争、CPU 热点与网络 I/O 延迟问题。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 C++11/17 基础（内存模型、RAII、智能指针、移动语义、STL 源码）；\n2. 熟悉 Linux 多线程编程、I/O 多路复用（epoll ET/LT）、TCP/IP 协议栈与操作系统原理；\n3. 熟悉 GDB、Valgrind / AddressSanitizer 或 perf 等常见性能与内存诊断工具。',
+      defaultSlug: 'lru-cache',
+    };
+  }
+  if (/(Golang|Go\s*语言|Gin|gRPC|Goroutine|Go\s*后端)/i.test(text)) {
+    return {
+      track: 'Go 后端与云原生',
+      role: 'Go 后端开发工程师（校招 / 实习）',
+      jd:
+        '岗位职责：\n1. 负责高并发微服务与云原生后端组件的设计与开发（Go / Gin / gRPC / MySQL / Redis）；\n2. 负责服务稳定性治理、超时熔断、并发安全优化与可观测性监控建设。\n任职要求：\n1. 计算机相关专业本科及以上，熟悉 Go 语言并发模型（GMP 调度、Channel、Context、内存逃逸）；\n2. 熟悉数据库索引事务、缓存架构及 Docker/Kubernetes 基础，具备扎实算法基础。',
+      defaultSlug: 'lru-cache',
+    };
+  }
+  if (
+    /(PyTorch|TensorFlow|Scikit-learn|Pandas|机器学习|深度学习|NLP|CV|推荐系统|算法工程|FastAPI|数据科学)/i.test(
+      text
+    ) &&
+    !/(React|Next\.js|Vue)/i.test(text)
+  ) {
+    return {
+      track: 'Python 算法与数据工程',
+      role: 'Python AI 应用 / 算法工程实习生',
+      jd:
+        '岗位职责：\n1. 基于 Python 构建数据处理管线、机器学习/深度学习模型训练或 RAG/Agent 推理服务；\n2. 设计严谨的离线评测集与消融实验，针对召回率、准确率、Bad Case 与推理延迟（P95/TTFT）持续迭代；\n3. 参与模型服务化部署（FastAPI）、异常兜底与线上效果监控。\n任职要求：\n1. 计算机/数据科学/数学相关专业本科及以上，扎实的 Python 编程与数据结构算法能力；\n2. 具备科学实验思维（防数据泄露、基线对比、定量归因），有完整可复现项目或竞赛经历。',
+      defaultSlug: 'longest-unique-substring',
+    };
+  }
+  if (/(LangGraph|LLM|大模型|RAG|MCP|Agent|AI\s*应用|AI\s*全栈)/i.test(text)) {
+    return {
+      track: 'AI 全栈与大模型应用',
+      role: 'AI 全栈 / 前端开发工程师（校招 / 实习）',
+      jd:
+        '岗位职责：\n1. 负责 Web 核心产品与 AI 交互界面研发（TypeScript / React / Next.js），保障复杂状态交互与首屏性能；\n2. 参与 Node.js 服务端接口设计、数据库建模、鉴权安全（防越权/限流）与接口稳定性建设；\n3. 负责大模型工程落地（流式响应与中断控制、结构化输出校验、工具调用或 RAG 检索）及离线定量评测。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 JS/TS 基础、浏览器原理与常见算法数据结构能力；\n2. 有独立上线可体验的完整工程项目，能清晰讲清架构取舍、异常兜底机制与真实压测/评测数据。',
+      defaultSlug: 'flat-to-tree',
+    };
+  }
+  return {
+    track: '前端 / 全栈开发',
+    role: '前端 / 全栈开发工程师（校招 / 实习）',
+    jd:
+      '岗位职责：\n1. 负责核心 Web 前端界面与组件体系研发（TypeScript / React 或 Vue），保障多端兼容与交互性能；\n2. 参与前后端接口联调、状态管理、安全防护（XSS/CSRF/鉴权）与工程化构建优化；\n3. 编写自动化单元测试与 E2E 验证，持续提升页面稳定性与加载体验。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 HTML/CSS/JavaScript/TypeScript 基础与浏览器渲染原理；\n2. 熟悉至少一种主流前端框架与现代构建工具，有完整线上项目与性能优化实战经验。',
+    defaultSlug: 'flat-to-tree',
+  };
+}
+
 // ==========================================
 // 2. 角色一：出题官 Agent（简历逐条诊断改写 + MCP 源码出考纲）
 // ==========================================
 
 export const InferredJdSchema = z.object({
-  inferredRole: z.string().min(2).max(60),
-  inferredJd: z.string().min(40).max(1600),
+  detectedTrack: z.string().default('软件工程通用'),
+  inferredRole: z.string().min(2).transform((s) => s.slice(0, 80)),
+  inferredJd: z.string().min(30).transform((s) => s.slice(0, 2200)),
 });
 
 /**
- * 当用户留空目标 JD 时，根据简历真实技术栈与项目背景自动推演最贴合的目标岗位与校招 JD
+ * 当用户留空目标 JD 或上传简历时，根据简历真实技术栈自动识别赛道，并生成一份「真实一线市场招聘标准 JD」
+ * （严禁照抄候选人自己简历里的冷门项目功能，确保能客观照出候选人与市场真实岗位的差距！）
  */
 export async function inferTargetJdFromResume(params: {
   rawResume: string;
   hintRole?: string;
 }): Promise<{
+  detectedTrack: string;
   inferredRole: string;
   inferredJd: string;
   tokensUsed: number;
   latencyMs: number;
 }> {
   const started = Date.now();
-  const system = `你是资深互联网技术招聘顾问。请严格根据候选人简历中的真实技术栈、专业背景与项目方向，自动推演一份最贴合其自身方向的一线城市（沪杭深）应届生/实习目标岗位描述（JD）。
-注意：不要强行把 Java/C++/Python 简历硬往前端或 AI 全栈上套，必须完全尊重简历本身的真实方向！
-严格输出纯 JSON：{ "inferredRole": "岗位名称", "inferredJd": "包含岗位职责与任职要求的完整 JD 文本（用 \\n 换行）" }，字符串内部不要使用英文双引号 "。`;
+  const system = `你是资深互联网技术招聘专家，熟悉计算机全方向校招与实习市场（涵盖 Java 后端、C++ 系统/基础架构、Go 后端、Python 算法与数据、前端开发、AI 全栈与大模型应用、测试开发 SDET、嵌入式、移动客户端等）。
 
-  const prompt = `用户填写的目标岗位参考（如为空或与简历偏差大请以简历为准）：${params.hintRole || '未填写'}
+请严格遵守以下 3 条规则：
+1. 【精准识别真实方向】完全尊重候选人简历中的真实技术栈与求职意向，绝不把 Java/C++/Python/测开简历硬套到前端或 AI 全栈上！
+2. 【生成市场真实标准 JD，严禁照抄简历！】你要生成的是一线城市（上海/杭州/深圳）真实大厂/独角兽对该方向的「2026-2027 校招/实习标准招聘 JD」，用于客观体检候选人简历还缺什么市场硬指标。绝对不要把候选人简历里特有的某个项目名字或小众组件（例如某个具体项目名、特定课程作业功能）直接抄进 JD 里自欺欺人！
+3. 【纯 JSON 输出】严格输出：
+{
+  "detectedTrack": "方向简称（如 Java 后端开发 / C++ 系统开发 / Python 算法与数据 / 测试开发 (SDET) / 前端开发 / AI 全栈与大模型应用）",
+  "inferredRole": "具体目标岗位名称（含校招/实习）",
+  "inferredJd": "包含岗位职责与任职要求的完整市场标准 JD（使用 \\n 换行）"
+}
+字符串内部严禁出现英文半角双引号 "，一律改用「」。`;
+
+  const prompt = `用户填写的目标岗位参考（如为空或与简历技术栈明显不符，以简历真实方向为准）：${params.hintRole || '未填写'}
 
 【候选人简历】
 ${params.rawResume.slice(0, 2600)}`;
@@ -138,45 +248,18 @@ ${params.rawResume.slice(0, 2600)}`;
       maxTokens: 1200,
     });
     return {
+      detectedTrack: res.data.detectedTrack,
       inferredRole: res.data.inferredRole,
       inferredJd: res.data.inferredJd,
       tokensUsed: res.tokensUsed,
       latencyMs: res.latencyMs,
     };
   } catch {
-    // 离线关键词兜底：按简历中出现的主流语言/框架自动匹配岗位 JD，绝不硬套单一模板
-    const text = params.rawResume;
-    if (/(Spring\s*Boot|Java|MyBatis|JVM|SpringCloud)/i.test(text)) {
-      return {
-        inferredRole: 'Java 后端开发工程师（校招 / 实习）',
-        inferredJd:
-          '岗位职责：\n1. 参与核心后端业务服务设计与开发（Java / Spring Boot / MySQL / Redis）；\n2. 负责接口性能优化、数据库索引调优与异常容错保障；\n3. 编写单元测试并参与代码评审。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 Java 基础与数据结构算法能力；\n2. 熟悉常见 Web 后端安全、事务一致性与缓存机制，有独立完整项目经验。',
-        tokensUsed: 0,
-        latencyMs: Date.now() - started,
-      };
-    }
-    if (/(C\+\+|Linux|嵌入式|RTOS|单片机|CUDA)/i.test(text)) {
-      return {
-        inferredRole: 'C++ / 系统开发工程师（校招 / 实习）',
-        inferredJd:
-          '岗位职责：\n1. 参与高性能服务或底层模块开发（C/C++ / Linux / 网络编程）；\n2. 定位内存泄漏、并发竞争与性能瓶颈，保障系统稳定性。\n任职要求：\n1. 计算机/软件工程相关专业，扎实的操作系统、计算机网络与 C++ 基础；\n2. 具备多线程编程、内存管理及调试排查经验。',
-        tokensUsed: 0,
-        latencyMs: Date.now() - started,
-      };
-    }
-    if (/(Python|PyTorch|FastAPI|Django|机器学习|深度学习|数据分析)/i.test(text) && !/(React|Next\.js|Vue)/i.test(text)) {
-      return {
-        inferredRole: 'Python / AI 应用后端工程师（校招 / 实习）',
-        inferredJd:
-          '岗位职责：\n1. 基于 Python（FastAPI / Flask）开发数据处理与 AI 模型服务接口；\n2. 参与 RAG 检索、Agent 编排或模型效果定量评测与迭代优化。\n任职要求：\n1. 计算机相关专业，扎实的 Python 与数据结构基础；\n2. 有完整可复现的工程项目或评测实验经历，熟悉数据库与接口稳定性设计。',
-        tokensUsed: 0,
-        latencyMs: Date.now() - started,
-      };
-    }
+    const h = detectTrackHeuristic(params.rawResume);
     return {
-      inferredRole: params.hintRole?.trim() || '前端 / 全栈开发工程师（校招 / 实习）',
-      inferredJd:
-        '岗位职责：\n1. 负责 Web 核心界面与前后端业务功能开发（TypeScript / React / Next.js 或 Vue）；\n2. 参与服务端接口设计、数据库建模与性能优化，保障交互流畅与数据安全；\n3. 配合自动化测试与真实用户反馈持续迭代产品体验。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 JS/TS 基础与常见算法能力；\n2. 有独立可运行的完整全栈或前端项目，能讲清架构设计、边界兜底与量化指标。',
+      detectedTrack: h.track,
+      inferredRole: params.hintRole?.trim() || h.role,
+      inferredJd: h.jd,
       tokensUsed: 0,
       latencyMs: Date.now() - started,
     };
@@ -195,75 +278,103 @@ export async function runOutlineAgent(params: {
   trace: AgentTraceStep;
 }> {
   const started = Date.now();
-  const repoContextText = params.repoInfo
+  const hasLiveRepo = Boolean(
+    params.repoInfo &&
+      params.repoInfo.source === 'github-mcp-live' &&
+      params.repoInfo.files.length > 0
+  );
+
+  const repoContextText = hasLiveRepo && params.repoInfo
     ? [
-        `仓库：${params.repoInfo.repoFullName}（分支：${params.repoInfo.defaultBranch}）`,
+        `【真实 MCP 读取到的仓库】：${params.repoInfo.repoFullName}（分支：${params.repoInfo.defaultBranch}，主要语言：${params.repoInfo.languages.join('/') || '自动识别'}）`,
         `简介：${params.repoInfo.description}`,
-        `部分文件目录：${params.repoInfo.treePaths.slice(0, 25).join(', ')}`,
+        `部分目录结构（共 ${params.repoInfo.treePaths.length} 个文件）：${params.repoInfo.treePaths.slice(0, 35).join(', ')}`,
         ...params.repoInfo.files.map(
-          (f) => `\n--- 源码文件 ${f.path} ---\n${f.content.slice(0, 1400)}`
+          (f) => `\n--- 真实源码文件 ${f.path} ---\n${f.content.slice(0, 1500)}`
         ),
       ].join('\n')
-    : '（未提供公开 GitHub 仓库，仅基于简历与岗位 JD 生成诊断与考纲）';
+    : '（未连接实时 GitHub 仓库源码，请仅基于候选人简历与目标岗位 JD 进行诊断，并将 repoFactCheck 置为空数组 []）';
 
-  const system = `你是「OfferPilot 出题官与简历诊断专家 Agent」，专注沪杭深互联网大厂与 AI 创业公司的前端/全栈/AI 应用开发校招面试。
-请以极其客观、克制、让候选人信服的资深技术面试官标准完成诊断，并严格遵守以下 5 条可信度铁律：
-1. 【严禁为了改而改】先客观识别简历里已经写得扎实、无需改动的内容放进 keepAsIs；如果某段已经写得很具体，绝不强行换词！
-2. 【严禁乱改基本信息与教育背景】绝对不要把候选人的姓名、学校、专业、英语四级等个人信息划掉或替换成项目代码！如果发现手机号/邮箱/GitHub 是占位符或缺失，只放进 gaps 里提醒即可。
-3. 【精准拆解可信评分】必须给出 4 维分项评分（jdMatch、engineeringDepth、quantification、interviewDefensibility），以及明确的 matchedKeywords（简历已命中的 JD 关键词）和 missingKeywords（JD 要求但简历欠缺或未体现的词），让总分有理有据。
-4. 【每条改写必须有可验证依据与防翻车提醒】只挑选 2-3 条真正能明显提升初筛通过率的项目/技能短句（originalText 必须是简历中真实存在的 20-130 字短句，绝不把整段或个人信息塞进去）；每条写清 improvementTag、expectedScoreGain（如 +4 分）、rationale（具体补齐了什么 JD 要求或面试官痛点）以及 interviewTrap（写上这句话后，面试官一定会追问的 1 个具体问题，防止候选人改完被问懵！）。
-5. 【严格纯 JSON】字符串内绝对不要出现英文半角双引号 "，一律改用「」。
+  const system = `你是「OfferPilot 资深技术面试官与简历诊断专家 Agent」。
+你会根据候选人的目标岗位与技术栈，自动切换为该细分方向的 10 年一线大厂资深技术负责人（Staff Engineer / Hiring Manager）：
+- Java 后端方向：重点审视 JVM/JUC 并发、MySQL 索引与事务一致性、Redis 缓存穿透/击穿/雪崩、消息队列异步解耦、分布式锁与 QPS/RT 压测数据；
+- C++ / 系统 / 嵌入式方向：重点审视 C++11/17 RAII 与内存安全、Linux epoll/多线程锁竞争、零拷贝/TCP 状态机、GDB/ASAN/Valgrind/perf 性能定位证据；
+- Go 后端方向：重点审视 GMP 并发与 Context 超时控制、Channel/锁竞争、gRPC/微服务治理、pprof 性能分析；
+- Python 算法 / 数据 / AI 工程方向：重点审视数据集切分防泄露、离线评测基线与消融对比（Recall/F1/P95/TTFT）、Bad Case 归因与 FastAPI 推理吞吐优化；
+- 测试开发 (SDET) 方向：重点审视测试分层策略、边界与越权/并发用例设计、Pytest/Playwright/JMeter 自动化框架与 CI/CD 缺陷闭环率；
+- 前端 / AI 全栈方向：重点审视复杂状态与首屏渲染性能、TypeScript 契约、后端鉴权防越权（IDOR）、流式交互中止、大模型容错兜底与真实定量评测。
 
-可用手撕编程题 slug 备选：two-sum, valid-parentheses, merge-sorted-arrays, max-subarray, longest-unique-substring, flat-to-tree, deep-clone, debounce, lru-cache, promise-all, concurrency-pool, flatten-array, group-by, binary-search, retry-async。`;
+请以极其客观、坦诚、让计算机求职者真正信服的标准完成诊断，严格遵守以下 7 条铁律：
+1. 【严禁为了改而改】先客观识别简历里已经写得具体、扎实、有竞争力的内容放入 keepAsIs，说明为什么建议原样保留！
+2. 【严禁改动基本信息与教育背景】绝不允许把姓名、学校、专业、学历、英语四六级（CET-4/6）放入 suggestions 或划掉替换！如果发现手机号/邮箱/GitHub 仍为占位符或缺失，只放进 gaps 里明确提醒即可。
+3. 【精准对照原句，确保可一键合并】每条 suggestion 的 originalText 必须是从候选人简历中**逐字摘录**的 20-130 字项目经历或专业技能原句（不要自己拼凑改写 originalText，以便前端红绿 Diff 与一键合并精准定位）。只选 2-4 条真正能显著拉高面试邀约率的关键改写！
+4. 【让求职者一眼看懂为什么改后更强】每条 suggestion 必须给出：
+   - beforeImpression：招聘官/技术一面官 10 秒扫到原句时的真实心理反应（一针见血、说人话）；
+   - afterImpression：看到改写版后的真实心理变化（为什么更愿意发面试邀约）；
+   - rationale：具体对齐了目标 JD 的哪项能力或解决了什么初筛扣分点；
+   - interviewTrap：写上这句话后，面试官大概率顺着它深挖的 1 个具体追问，防止候选人改完被问倒！
+5. 【拒绝机械堆砌占位符】严禁凭空编造假数据，但也严禁在一句话里塞 2-3 个 [待实测] 把句子改得像填空题！每条 improvedText **最多只允许出现 1 个简短占位符**（例如 [待实测：如 280ms]），优先通过补齐「具体技术机制、架构取舍、异常兜底与代码已有事实」来提升硬核度！
+6. 【MCP 源码交叉核验】如果上方提供了【真实 MCP 读取到的仓库】源码文件，必须输出 2-4 条具体的 repoFactCheck（核实简历写的某项技术是否真在仓库代码里有对应实现，并主动帮候选人从源码里挖掘出他做过但忘写进简历的加分工程亮点，必须指明具体文件路径）；若未提供真实源码，repoFactCheck 必须为空数组 []。
+7. 【赛道匹配的手撕题】
+   - 若为 Java / C++ / Go / Python / 测试开发 / 嵌入式 / 数据等非前端方向，recommendedProblemSlug **必须**从以下通用计算机算法题中选择：two-sum, valid-parentheses, merge-sorted-arrays, max-subarray, longest-unique-substring, lru-cache, binary-search；
+   - 若为前端 / JS / TS / AI 全栈方向，可从全部 15 题中选择（含 flat-to-tree, deep-clone, debounce, promise-all, concurrency-pool, flatten-array, group-by, retry-async）。
+8. 【严格纯 JSON】字符串内绝对不要出现英文半角双引号 "，一律改用「」。`;
 
   const prompt = `目标岗位：${params.targetRole}
 
-【目标岗位 JD】
+【目标岗位 JD（市场招聘标准）】
 ${params.targetJd.slice(0, 1800)}
 
 【候选人简历】
-${params.rawResume.slice(0, 3500)}
+${params.rawResume.slice(0, 3600)}
 
 【MCP 读取到的 GitHub 源码上下文】
-${repoContextText.slice(0, 4500)}
+${repoContextText.slice(0, 5200)}
 
 请严格输出如下 JSON 结构：
 {
-  "overallScore": 80,
+  "detectedTrack": "识别出的计算机细分方向（如 Java 后端开发 / C++ 系统开发 / AI 全栈与大模型应用）",
+  "overallScore": 78,
   "scoreBreakdown": {
-    "jdMatch": 85,
-    "engineeringDepth": 82,
-    "quantification": 68,
-    "interviewDefensibility": 78
+    "jdMatch": 82,
+    "engineeringDepth": 79,
+    "quantification": 65,
+    "interviewDefensibility": 76
   },
-  "matchedKeywords": ["Next.js", "TypeScript", "LangGraph", "MCP"],
-  "missingKeywords": ["线上 Live Demo 链接", "真实并发/P95 延迟实测数据"],
-  "keepAsIs": ["已经写得很扎实的某条具体亮点，说明为何建议保留不改"],
-  "strengths": ["优势1", "优势2"],
-  "gaps": ["短板1（如有占位符联系方式或缺少线上演示链接请明确指出）", "短板2"],
+  "matchedKeywords": ["简历中真实命中 JD 的核心技术词1", "关键词2"],
+  "missingKeywords": ["JD 要求但简历欠缺或深度不足的词1", "词2"],
+  "keepAsIs": ["简历中已经写得扎实、建议原样保留的具体亮点及理由"],
+  "repoFactCheck": [
+    "✓ 源码已证实（路径）：说明简历亮点在真实代码中的落点",
+    "💡 源码宝藏可补充（路径）：代码里已实现但简历未重点写出的加分项"
+  ],
+  "strengths": ["针对该方向最打动招聘官的核心优势1", "核心优势2"],
+  "gaps": ["真实失分短板1（如有占位符联系方式或缺少线上演示/压测数据请明确指出）", "短板2"],
   "suggestions": [
     {
       "section": "核心项目经历 / 专业技能",
       "issue": "一句话指出具体可提升点",
       "severity": "high",
-      "improvementTag": "补齐量化指标 / 对齐 JD 关键词 / 增强架构取舍",
-      "expectedScoreGain": "+4 分",
-      "originalText": "简历中真实存在的 20-130 字原句（严禁放姓名/学校）",
-      "improvedText": "基于原句升级后的务实 STAR 版本（严禁凭空编造假数据，未测数字用 [待实测] 标注）",
-      "rationale": "为什么改后更打动技术面试官",
+      "improvementTag": "补齐架构取舍 / 对齐 JD 核心词 / 突出性能与稳定性",
+      "expectedScoreGain": "+5 分",
+      "beforeImpression": "面试官扫到原句的真实反应：例如「像常见教程复刻，看不出你解决了什么并发或边界难题」",
+      "afterImpression": "看到改写版后的真实反应：例如「明确交代了异常兜底与验证手段，像真正踩过工程坑的人，值得约一面」",
+      "originalText": "从简历中逐字摘录的 20-130 字原句（严禁放姓名/学校/四六级）",
+      "improvedText": "基于原句升级的务实 STAR 版本（绝不造假，每句最多 1 个简短待填占位符）",
+      "rationale": "结合该方向真实初筛标准，解释为什么改后更能过简历关",
       "interviewTrap": "改写后，面试官大概率顺着这句话追问：……"
     }
   ],
   "outline": [
     {
       "id": "q1",
-      "category": "项目架构 / 源码深挖 / 前端原理 / 工程兜底 / 代码考核",
-      "question": "具体面试追问题",
-      "sourceBasis": "简历具体某段 或 GitHub源码路径",
+      "category": "结合方向的考察模块（如 项目架构 / 源码深挖 / 并发与底层原理 / 性能与边界兜底 / 算法与代码考核）",
+      "question": "贴合该方向与简历/源码的具体面试追问题",
+      "sourceBasis": "简历具体某段 或 GitHub真实源码文件路径",
       "followUpFocus": "面试官要重点追问的底层原理与边界点"
     }
   ],
-  "recommendedProblemSlug": "flat-to-tree"
+  "recommendedProblemSlug": "lru-cache"
 }`;
 
   try {
@@ -272,10 +383,25 @@ ${repoContextText.slice(0, 4500)}
       prompt,
       schema: OutlineDiagnosisSchema,
       temperature: 0.2,
-      maxTokens: 4500,
+      maxTokens: 4800,
     });
+
+    const diagnosis = { ...res.data };
+    // 若未实际连上 GitHub 源码，强制清空 repoFactCheck 防止模型臆造文件核查
+    if (!hasLiveRepo) {
+      diagnosis.repoFactCheck = [];
+    }
+    // 对非 JS/前端方向做确定性护栏：绝不推荐 JS 专属题（如 debounce / promise-all）
+    const trackCombined = `${diagnosis.detectedTrack} ${params.targetRole}`;
+    if (
+      !isJsOrFrontendTrack(trackCombined) &&
+      !PURE_CS_ALGO_SLUGS.has(diagnosis.recommendedProblemSlug)
+    ) {
+      diagnosis.recommendedProblemSlug = 'lru-cache';
+    }
+
     return {
-      diagnosis: res.data,
+      diagnosis,
       tokensUsed: res.tokensUsed,
       latencyMs: res.latencyMs,
       trace: {
@@ -283,12 +409,11 @@ ${repoContextText.slice(0, 4500)}
         roleLabel: '出题官 Agent',
         status: 'ok',
         durationMs: res.latencyMs,
-        detail: `生成 ${res.data.suggestions.length} 条 STAR 改写与 ${res.data.outline.length} 题专属考纲（${res.provider}）`,
+        detail: `[${diagnosis.detectedTrack}] 生成 ${diagnosis.suggestions.length} 条 STAR 改写与 ${diagnosis.outline.length} 题专属考纲（${res.provider}）`,
         timestamp: new Date().toISOString(),
       },
     };
   } catch (err) {
-    // 优雅兜底：确保离线或密钥异常时仍能产出贴合用户输入的诊断与考纲
     const fallback = buildFallbackDiagnosis(params.rawResume, params.targetRole, params.repoInfo);
     return {
       diagnosis: fallback,
@@ -299,7 +424,7 @@ ${repoContextText.slice(0, 4500)}
         roleLabel: '出题官 Agent',
         status: 'fallback',
         durationMs: Date.now() - started,
-        detail: `模型暂不可用（${String(err).slice(0, 50)}），已启用本地诊断规则兜底`,
+        detail: `模型暂不可用（${String(err).slice(0, 50)}），已启用本地多方向规则兜底`,
         timestamp: new Date().toISOString(),
       },
     };
@@ -311,7 +436,7 @@ function buildFallbackDiagnosis(
   targetRole: string,
   repoInfo: RepoInspectionResult | null
 ): OutlineDiagnosis {
-  // 严格过滤掉个人信息、教育背景行，绝不误伤姓名/学校/联系方式
+  const h = detectTrackHeuristic(`${targetRole}\n${rawResume}`);
   const projectOnlyText = rawResume.includes('项目经历')
     ? rawResume.slice(rawResume.indexOf('项目经历'))
     : rawResume;
@@ -320,105 +445,118 @@ function buildFallbackDiagnosis(
     .map((l) => l.trim().replace(/^[-•*\d.、\s]+/, ''))
     .filter(
       (l) =>
-        l.length >= 22 &&
+        l.length >= 20 &&
         l.length <= 150 &&
-        !/(姓名|手机|邮箱|意向城市|教育背景|主修课程|英语四级|CET-4)/.test(l)
+        !/(姓名|手机|邮箱|意向城市|教育背景|主修课程|英语四级|英语六级|CET-4|CET-6)/.test(l)
     );
 
   const line1 =
     sentences[0] ||
-    '使用 React 和 Node.js 开发了一个全栈 Web 项目，实现了用户登录与业务数据管理功能。';
+    '独立负责核心业务模块的设计与后端接口开发，实现了基础增删改查与数据持久化。';
   const line2 =
     sentences[1] ||
-    '调用大模型 API 实现了对话问答与流式输出，支持基本交互功能。';
+    '对主要功能做了基础测试并优化了查询速度，系统运行比较稳定。';
 
-  const repoFile = repoInfo?.files[0]?.path || 'src/app/api/route.ts';
+  const hasLiveRepo = Boolean(
+    repoInfo && repoInfo.source === 'github-mcp-live' && repoInfo.files.length > 0
+  );
+  const repoFile = repoInfo?.files[0]?.path || '';
 
   return {
-    overallScore: 74,
+    detectedTrack: h.track,
+    overallScore: 73,
     scoreBreakdown: {
-      jdMatch: 78,
-      engineeringDepth: 76,
-      quantification: 64,
-      interviewDefensibility: 75,
+      jdMatch: 76,
+      engineeringDepth: 74,
+      quantification: 62,
+      interviewDefensibility: 74,
     },
-    matchedKeywords: ['TypeScript', 'React', 'Next.js', 'PostgreSQL', 'AI 应用'],
-    missingKeywords: ['公网可访问 Live Demo 链接', '真实接口耗时/压测实测数字'],
+    matchedKeywords: [h.track, targetRole],
+    missingKeywords: ['可验证的量化性能指标（延迟/吞吐/覆盖率）', '高并发或异常边界兜底细节'],
     keepAsIs: [
-      '基本信息、教育背景（河北师范大学软件工程）与英语四级（CET-4）表述清晰规范，建议保持原貌，仅补全真实联系方式即可。',
+      '基本信息、教育背景与英语水平表述清晰规范，建议保持原貌，仅补全真实联系方式与项目链接即可。',
     ],
+    repoFactCheck: hasLiveRepo && repoInfo
+      ? repoInfo.files.slice(0, 3).map(
+          (f) => `✓ MCP 已读取仓库真实源码：${f.path}（${f.size} 字符），已纳入本场源码追问考纲。`
+        )
+      : [],
     strengths: [
-      `技术栈与「${targetRole}」主流 React / TypeScript 全栈方向匹配`,
-      '具备前后端联调、状态流转与大模型接口工程化意识',
+      `技术栈与「${h.track}」主流校招方向匹配`,
+      '具备独立项目闭环与动手实践经历',
     ],
     gaps: [
-      '当前触发了本地兜底诊断（未命中实时 DeepSeek 返回），建议重试获取针对每句原文的深度评估',
-      '简历缺少公网可点击体验的 Live Demo 链接与真实用户实测数据',
+      '当前触发了本地兜底诊断（未命中实时 DeepSeek 返回），建议点击重新诊断获取深度逐句分析',
+      '部分项目描述缺少架构取舍理由与可复现的性能量化指标',
     ],
     suggestions: [
       {
         section: '核心项目经历',
-        issue: '可进一步补充“为什么做该架构取舍”及可量化的实测性能指标',
+        issue: '可补充关键工程取舍与可量化的实测结果',
         severity: 'high',
         improvementTag: '补齐量化与架构取舍',
         expectedScoreGain: '+5 分',
+        beforeImpression: '面试官会觉得偏功能罗列，看不出你解决了什么核心性能或一致性难题。',
+        afterImpression: '能体现出你的工程验证意识与指标思维，更有动力发起技术一面邀约。',
         originalText: line1,
-        improvedText: `${line1}；并通过自动化测试与对比评测验证核心链路稳定性，实测端到端响应延迟控制在 [待实测 ms] 以内。`,
-        rationale: '面试官初筛时最看重“可验证的量化结果 + 明确的工程取舍”，比单纯罗列做了什么更有说服力。',
-        interviewTrap: '面试官一定会追问：这个延迟是怎么测出来的？遇到上游模型超时或限流你如何兜底？',
+        improvedText: `${line1}；并围绕核心瓶颈完成了异常边界兜底与自动化验证，关键链路响应延迟控制在 [待实测：如 120ms] 以内。`,
+        rationale: '初筛面试官最看重「为什么选这个方案 + 怎么证明它扛得住」，比平铺直叙更有说服力。',
+        interviewTrap: '面试官一定会追问：你的性能指标是用什么工具、在什么并发条件下测出来的？',
       },
       {
-        section: '项目工程稳定性',
-        issue: '可显式点出异常边界处理与可复现验证方式',
+        section: '稳定性与边界验证',
+        issue: '用可讲清的工程机制替代「比较稳定」等模糊表述',
         severity: 'medium',
         improvementTag: '增强面试可讲清度',
-        expectedScoreGain: '+3 分',
+        expectedScoreGain: '+4 分',
+        beforeImpression: '「优化了速度、运行稳定」属于简历高频空话，面试官基本会直接略过。',
+        afterImpression: '明确指出边界防护与回归测试抓手，面试官顺着问你也有扎实内容可讲。',
         originalText: line2,
-        improvedText: `${line2}，配合结构化 Schema 校验与异常自动重试机制，并在核心边界用例下保持 100% 确定性通过。`,
-        rationale: '突出“确定性护栏 + 容错设计”，区别于普通调用 API 的演示壳子。',
-        interviewTrap: '面试官会追问：Schema 校验失败后你的降级重试最多跑几次，会不会引起死循环？',
+        improvedText: `${line2}；补充了异常输入校验、超时与并发边界防护，并通过核心用例回归验证降低线上故障风险。`,
+        rationale: '用具体可控的工程机制替代空洞形容词，能显著提升「面试可讲清度」得分。',
+        interviewTrap: '面试官会顺着追问：你遇到过最难排查的一个线上或压测边界 Bug 是怎么定位解决的？',
       },
     ],
     outline: [
       {
         id: 'q1',
         category: '架构与选型',
-        question: '请先用 2 分钟介绍你最有代表性的全栈项目：从用户在浏览器点击提交，到数据库落盘和界面刷新，完整请求链路经过了哪些层？',
+        question: `结合你应聘的「${targetRole}」，请用 2 分钟讲清你最有代表性项目的整体架构：核心数据流从请求入口到存储落盘经历了哪些环节，你为何做这样的技术选型？`,
         sourceBasis: '简历核心项目经历',
-        followUpFocus: '前后端分层职责、鉴权校验位置、异常错误如何向前端兜底',
+        followUpFocus: '系统分层职责、关键技术取舍、对比过哪些替代方案',
       },
       {
         id: 'q2',
-        category: '源码深挖（MCP）',
-        question: repoInfo
-          ? `我通过 MCP 工具查看了你的仓库 ${repoInfo.repoFullName}（含 ${repoFile}）：你是如何组织项目模块与数据流边界的？如果某个核心接口超时或返回异常结构，代码里怎么容错？`
-          : '在你的项目代码中，如果大模型接口返回了不合法的 JSON 或发生超时，你在代码层面是如何拦截并做降级重试的？',
-        sourceBasis: repoInfo ? `GitHub 源码：${repoFile}` : '简历 AI 项目描述',
-        followUpFocus: 'Zod 校验、超时中断、重试退避策略',
+        category: hasLiveRepo ? '源码深挖（MCP）' : '工程实现深挖',
+        question: hasLiveRepo && repoInfo
+          ? `我通过 MCP 工具查看了你的仓库 ${repoInfo.repoFullName}（含 ${repoFile}）：你是如何组织核心模块与错误处理边界的？如果下游依赖超时或出现脏数据，代码里如何兜底？`
+          : '在你项目最核心的一条业务链路里，如果上游请求激增或下游存储/接口出现超时异常，你的代码是如何做容错、限流或数据一致性保障的？',
+        sourceBasis: hasLiveRepo ? `GitHub 源码：${repoFile}` : '简历项目核心实现',
+        followUpFocus: '异常处理链路、并发竞争、资源释放与降级兜底',
       },
       {
         id: 'q3',
-        category: '流式交互与性能',
-        question: '你项目里用到了 SSE 流式输出：SSE 和 WebSocket 有什么区别？当用户回答看到一半点“停止生成”时，前端和后端分别怎么联动终止上游扣费？',
-        sourceBasis: '简历流式输出亮点',
-        followUpFocus: 'AbortController、req.signal、React 频繁状态更新渲染优化',
+        category: `${h.track}核心原理`,
+        question: `针对「${h.track}」方向的高频底层原理：在你项目用到的核心技术栈中，最容易引发性能瓶颈或内存/一致性隐患的机制是什么？你是如何定位与优化的？`,
+        sourceBasis: '简历专业技能与项目实践',
+        followUpFocus: '底层数据结构/内存/网络原理、诊断工具与量化前后对比',
       },
       {
         id: 'q4',
-        category: '鉴权与数据库安全',
-        question: '如果普通用户抓包修改了请求参数里的记录 ID，试图查看别人的历史数据，你的后端接口如何防止越权访问（IDOR）？',
-        sourceBasis: '全栈安全必考点',
-        followUpFocus: 'Session 签名、userId 强制绑定查询条件、SQL 注入防护',
+        category: '安全与可测试性',
+        question: '如果要把你的这个项目直接开放给几百名同学同时使用，在权限防越权、恶意刷接口以及自动化测试回归方面，你觉得现在最需要补齐哪一块？',
+        sourceBasis: '工程落地与安全必考点',
+        followUpFocus: '鉴权防越权（IDOR）、限流策略、单测/压测覆盖边界',
       },
       {
         id: 'q5',
         category: '现场代码手撕',
-        question: '接下来我们切到右侧代码考场：请你手写实现指定函数并通过全部隐藏边界用例，完成后我们再讨论时间与空间复杂度优化。',
+        question: '接下来我们切到右侧代码考场：请你手写实现指定算法/函数并通过全部隐藏边界用例，完成后我们再讨论时间与空间复杂度优化。',
         sourceBasis: '代码判题沙箱考核',
         followUpFocus: '边界条件、复杂度分析、代码可读性',
       },
     ],
-    recommendedProblemSlug: 'flat-to-tree',
+    recommendedProblemSlug: h.defaultSlug,
   };
 }
 
@@ -457,7 +595,7 @@ async function criticNode(
   const lastAssistantMsg =
     [...state.history].reverse().find((m) => m.role === 'assistant')?.content || '开场自我介绍与项目概述';
 
-  const system = `你是「OfferPilot 后台独立评分官 Critic Agent」。你不参与与候选人的闲聊，只负责依据计算机校招面试标准，客观评估候选人刚才的回答。
+  const system = `你是「OfferPilot 后台独立评分官 Critic Agent」。你不参与与候选人的闲聊，只负责依据「${state.targetRole}」的真实计算机校招技术面标准，客观评估候选人刚才的回答。
 请输出严格 JSON：
 {
   "scores": { "depth": 0-100, "principle": 0-100, "edgeCase": 0-100, "clarity": 0-100 },
@@ -496,10 +634,9 @@ ${state.codeContext ? `代码沙箱实测结果：\n${state.codeContext}` : ''}`
       ],
     };
   } catch (err) {
-    // 启发式兜底打分
     const len = state.latestUserMessage.trim().length;
     const base = Math.min(86, Math.max(52, 52 + Math.floor(len / 12)));
-    const hasEdge = /(边界|超时|异常|限流|复杂度|报错|兜底|越权|并发|锁)/.test(
+    const hasEdge = /(边界|超时|异常|限流|复杂度|报错|兜底|越权|并发|锁|索引|内存|事务|缓存)/.test(
       state.latestUserMessage
     );
     const fallback: CriticEval = {
@@ -557,17 +694,21 @@ async function stageRouterNode(
   const stageInstruction =
     nextStage === 'coding'
       ? `【当前已切入代码手撕考核阶段】
-- 如果下方提供了代码沙箱的真实测试结果：请精准引用未通过/超时的具体用例与报错信息，追问候选人如何修复边界条件以及如何优化时间/空间复杂度；如果全部通过，追问更优复杂度或工程扩展场景。
-- 如果候选人还没提交代码：请先简短点评他上一轮回答，然后明确引导他在右侧 Monaco 代码编辑器完成当前手撕题并点击“在沙箱中运行隐藏测试”。`
+- 如果下方提供了代码沙箱的真实测试结果：请精准引用未通过/超时的具体用例与报错信息，追问候选人如何修复边界条件以及如何优化时间/空间复杂度；如果全部通过，追问更优复杂度或该方向工程扩展场景。
+- 如果候选人还没提交代码：请先简短点评他上一轮回答，然后明确引导他在右侧 Monaco 代码编辑器完成当前手撕题并点击「运行全部用例」。`
       : `【当前处于项目深挖与原理追问阶段（第 ${nextRound}/${state.maxRounds} 轮）】
+- 严格立足「${state.targetRole}」的真实技术栈追问（绝不要向 Java/C++/Python/测开候选人乱问无关的前端框架题）；
 - 每次只提 1 个聚焦、犀利、具体的技术追问题（不要一次抛 4 个问题吓住候选人）；
-- 如果候选人答得浅或背套话，礼貌但直接地顺着源码/原理往深挖一层；如果答卡壳了，给一个小提示再引导；
-- 全程保持专业、真实互联网一线技术面试官口吻，回复精炼在 140-260 字内。`;
+- 如果候选人答得浅或背套话，礼貌但直接地顺着源码/原理往深挖一层；如果答卡壳或请求提示，给一个循序渐进的小提示再引导；
+- 全程保持专业、真实一线技术面试官口吻，回复精炼在 140-260 字内。`;
 
-  const interviewerPromptSystem = `你是「OfferPilot 主面试官 Agent」，正在面试一位应聘「${state.targetRole}」的计算机应届生。
+  const interviewerPromptSystem = `你是「OfferPilot 主面试官 Agent」，正在作为资深技术负责人面试一位应聘「${state.targetRole}」的计算机应届生。
 ${stageInstruction}
 
 ${criticHint}
+
+【候选人最新简历快照（已合入其采纳的改写）】
+${state.resumeSnapshot.slice(0, 1400)}
 
 【本场专属考纲】
 ${state.outlineSummary}
@@ -680,7 +821,7 @@ export async function streamInterviewerReply(options: {
       throw err;
     }
     const fallbackText =
-      '收到你的思路了。不过这里我想顺着工程落地再深挖一步：如果线上并发突然翻倍，或者上游大模型接口返回了超时/畸形 JSON，你的代码里具体在哪一层拦截？用户的界面和扣费怎么兜底？（提示：你也可以直接点击右侧代码考场，写完手撕函数运行隐藏测试让我来看结果。）';
+      '收到你的思路了。不过这里我想顺着工程落地再深挖一步：如果线上并发突然翻倍，或者下游数据库/依赖服务出现超时与脏数据，你的代码具体在哪一层做拦截、容错和降级兜底？（提示：你也可以直接切到右侧代码考场，写完手撕函数运行隐藏测试让我来看结果。）';
     for (const ch of fallbackText) {
       options.onToken(ch);
     }
@@ -737,10 +878,10 @@ export async function runCoachAgent(params: {
           .join('\n')
       : '（本场尚未提交代码沙箱测试）';
 
-  const system = `你是「OfferPilot 复盘教练 Agent」。请基于整场模拟面试记录、后台评分官历次打分及代码沙箱判题结果，输出一份极其具体、能直接指导应届生提分的复盘 JSON：
+  const system = `你是「OfferPilot 复盘教练 Agent」。请完全基于目标岗位「${params.targetRole}」的真实校招录用标准、整场模拟面试记录、后台评分官历次打分及代码沙箱判题结果，输出一份极其具体、能直接指导应届生提分的复盘 JSON：
 {
   "overallScore": 75,
-  "verdict": "一句话综合录用评估结论（如：基本达到初级全栈门槛，需补强算法边界与并发原理）",
+  "verdict": "一句话综合录用评估结论（必须贴合该目标岗位门槛）",
   "strengths": ["亮点1", "亮点2"],
   "weaknesses": ["薄弱项1", "薄弱项2"],
   "questionReviews": [
@@ -751,7 +892,8 @@ export async function runCoachAgent(params: {
     }
   ],
   "studyPlan7Days": ["Day1-2 具体补强动作", "Day3-4 具体动作", "Day5-7 具体动作"]
-}`;
+}
+字符串内请不要出现英文双引号 "，一律用「」。`;
 
   const prompt = `目标岗位：${params.targetRole}
 【历次雷达评分】
@@ -799,21 +941,21 @@ ${transcript.slice(0, 5000)}`;
 
     const fallback: DebriefReport = {
       overallScore: avg,
-      verdict: `当前综合得分 ${avg} 分：具备基础全栈表达能力，建议重点强化代码边界自测与底层原理追问应对。`,
+      verdict: `当前综合得分 ${avg} 分：具备「${params.targetRole}」基础表达能力，建议重点强化底层原理追问与代码边界自测。`,
       strengths: ['能够按流程完成项目陈述与技术互动', '已体验真实沙箱判题与多维评分反馈'],
-      weaknesses: ['对异常兜底、时间复杂度优化与系统安全细节还可进一步量化拆解'],
+      weaknesses: ['对异常兜底、时间复杂度优化与系统边界细节还可进一步量化拆解'],
       questionReviews: [
         {
           topic: '项目架构与容错追问',
-          candidatePerformance: '说明了基本功能链路，但对异常超时与数据校验细节提及较少',
+          candidatePerformance: '说明了基本功能链路，但对异常超时与数据一致性细节提及较少',
           idealAnswer:
-            '按“前端交互与中止 → 后端鉴权与限流 → 模型 Zod 强校验与重试 → 数据库事务落盘”四段结构化作答，并举出 1 个真实踩坑排查案例。',
+            '按「请求入口与鉴权限流 → 核心业务与并发控制 → 异常超时容错降级 → 数据持久化与监控验证」四段结构化作答，并举出 1 个真实踩坑排查案例。',
         },
       ],
       studyPlan7Days: [
-        'Day 1-2：复盘本场暴露出的薄弱知识点，关掉 AI 自己手画系统三层数据流图',
-        'Day 3-5：在 OfferPilot 代码考场独立刷通 6 道高频 JS/TS 手撕题并做到全隐藏用例通过',
-        'Day 6-7：采纳简历高优先级改写建议，再开一场全真模拟面验证提分效果',
+        `Day 1-2：复盘本场「${params.targetRole}」暴露出的薄弱知识点，关掉 AI 自己手画核心系统数据流与容错链路图`,
+        'Day 3-5：在 OfferPilot 代码考场独立刷通 6 道高频算法/工程手撕题并做到全隐藏用例通过',
+        'Day 6-7：采纳简历高优先级改写建议并补齐实测数据，再开一场全真模拟面验证提分效果',
       ],
     };
 

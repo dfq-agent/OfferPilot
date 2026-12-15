@@ -516,6 +516,24 @@ export default function InterviewRoomPage() {
             }}
             className="border-t border-slate-100 p-3"
           >
+            {!streaming && session.stage !== 'completed' && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {[
+                  '请给我一个小提示，我想顺着底层原理再梳理一下',
+                  '这题我的思路讲完了，请进入下一题或切入代码考核',
+                  '请针对我简历里新改写的亮点继续深挖追问',
+                ].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => sendMessage(chip)}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2">
               <textarea
                 rows={2}
