@@ -1,0 +1,227 @@
+import { z } from 'zod';
+import { prisma } from '@/lib/prisma';
+import { getOrCreateDemoUser } from '@/lib/auth';
+import { checkDailyBudget, checkIpRateLimit, extractClientIp } from '@/lib/rate-limit';
+import {
+  prepareInterviewTurnWithLangGraph,
+  streamInterviewerReply,
+  type AgentTraceStep,
+  type RadarScore,
+} from '@/lib/agents/interview-graph';
+
+const ChatReqSchema = z.object({
+  message: z.string().min(1).max(4000),
+  codeContext: z.string().max(4000).optional(),
+});
+
+interface StoredMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+}
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const ip = extractClientIp(req);
+  const rate = checkIpRateLimit(ip, 40, 60_000);
+  if (!rate.allowed) {
+    return new Response(
+      JSON.stringify({ error: `请求过于频繁，请 ${rate.retryAfterSec} 秒后再试` }),
+      { status: 429, headers: { 'content-type': 'application/json' } }
+    );
+  }
+
+  const budget = await checkDailyBudget();
+  if (!budget.allowed) {
+    return new Response(
+      JSON.stringify({ error: '今日全站 Token 预算已触发熔断保护' }),
+      { status: 429, headers: { 'content-type': 'application/json' } }
+    );
+  }
+
+  const user = await getOrCreateDemoUser();
+  const { id } = await context.params;
+  const session = await prisma.interviewSession.findFirst({
+    where: { id, userId: user.id },
+  });
+  if (!session) {
+    return new Response(JSON.stringify({ error: '面试会话不存在' }), {
+      status: 404,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
+  let body: z.infer<typeof ChatReqSchema>;
+  try {
+    body = ChatReqSchema.parse(await req.json());
+  } catch (err) {
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const sendEvent = (event: string, data: unknown) => {
+        try {
+          controller.enqueue(
+            encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+          );
+        } catch {
+          // client closed
+        }
+      };
+
+      const started = Date.now();
+      try {
+        const prevMessages: StoredMessage[] = JSON.parse(session.messagesJson);
+        const outline: Array<{ question: string; sourceBasis: string }> = JSON.parse(
+          session.outlineJson
+        );
+        const outlineSummary =
+          outline.length > 0
+            ? outline.map((o, i) => `${i + 1}. [${o.sourceBasis}] ${o.question}`).join('\n')
+            : '围绕简历全栈架构、流式交互、数据库安全与代码边界进行追问。';
+
+        const repoContext = session.repoContextJson
+          ? JSON.parse(session.repoContextJson)
+          : null;
+        const repoSummary = repoContext
+          ? `仓库 ${repoContext.repoFullName}，核心文件：${(repoContext.files || [])
+              .map((f: { path: string }) => f.path)
+              .join(', ')}`
+          : '';
+
+        const stageTyped =
+          session.stage === 'coding' || session.stage === 'completed'
+            ? session.stage
+            : 'project_deep_dive';
+
+        // 1. 先跑 LangGraph 状态图节点（后台评分官 Critic + 阶段路由节点）
+        sendEvent('status', { label: '后台评分官 Critic 评估回答并执行 LangGraph 路由...' });
+        const graphState = await prepareInterviewTurnWithLangGraph({
+          targetRole: session.targetRole,
+          stage: stageTyped,
+          roundCount: session.roundCount,
+          maxRounds: session.maxRounds,
+          outlineSummary,
+          repoSummary,
+          resumeSnapshot: session.resumeSnapshot,
+          history: prevMessages.map((m) => ({ role: m.role, content: m.content })),
+          latestUserMessage: body.message,
+          codeContext: body.codeContext,
+        });
+
+        const nextRound = session.roundCount + 1;
+        const latestRadar: RadarScore =
+          graphState.criticEval?.scores || JSON.parse(session.latestRadarJson);
+
+        // 立刻把实时雷达分与状态图路由结果推送给前端（无需等主面试官说完）
+        sendEvent('meta', {
+          stage: graphState.nextStage,
+          roundCount: nextRound,
+          maxRounds: session.maxRounds,
+          radar: latestRadar,
+          criticSummary: graphState.criticEval?.summary || '',
+          weakPoints: graphState.criticEval?.weakPoints || [],
+          traces: graphState.traces,
+        });
+
+        // 2. 启动主面试官流式 SSE 输出（绑定 req.signal 支持前端 AbortController 实时中断停止扣费）
+        const userMsg: StoredMessage = {
+          role: 'user',
+          content: body.message,
+          timestamp: new Date().toISOString(),
+        };
+        const llmHistory = [...prevMessages, userMsg]
+          .slice(-12)
+          .map((m) => ({ role: m.role, content: m.content }));
+
+        const interviewerRes = await streamInterviewerReply({
+          system: graphState.interviewerPromptSystem,
+          messages: llmHistory,
+          signal: req.signal,
+          onToken: (token) => {
+            sendEvent('token', { text: token });
+          },
+        });
+
+        const assistantMsg: StoredMessage = {
+          role: 'assistant',
+          content: interviewerRes.text,
+          timestamp: new Date().toISOString(),
+        };
+
+        const updatedMessages = [...prevMessages, userMsg, assistantMsg];
+        const prevRadarHistory = JSON.parse(session.radarHistoryJson);
+        const updatedRadarHistory = [
+          ...prevRadarHistory,
+          {
+            round: nextRound,
+            scores: latestRadar,
+            summary: graphState.criticEval?.summary || '',
+          },
+        ];
+
+        const prevTraces: AgentTraceStep[] = JSON.parse(session.agentTraceJson);
+        const updatedTraces = [
+          ...prevTraces,
+          ...graphState.traces,
+          interviewerRes.trace,
+        ].slice(-30);
+
+        const totalTurnTokens = graphState.tokensUsed + interviewerRes.tokensUsed;
+        const totalTurnLatency = Date.now() - started;
+        const newAvgLatency =
+          session.avgLatencyMs > 0
+            ? Math.round((session.avgLatencyMs + totalTurnLatency) / 2)
+            : totalTurnLatency;
+
+        await prisma.interviewSession.update({
+          where: { id: session.id },
+          data: {
+            stage: graphState.nextStage,
+            roundCount: nextRound,
+            messagesJson: JSON.stringify(updatedMessages),
+            radarHistoryJson: JSON.stringify(updatedRadarHistory),
+            latestRadarJson: JSON.stringify(latestRadar),
+            agentTraceJson: JSON.stringify(updatedTraces),
+            totalTokens: { increment: totalTurnTokens },
+            avgLatencyMs: newAvgLatency,
+          },
+        });
+
+        sendEvent('done', {
+          stage: graphState.nextStage,
+          roundCount: nextRound,
+          latencyMs: totalTurnLatency,
+          tokensUsed: totalTurnTokens,
+          interviewerTrace: interviewerRes.trace,
+        });
+      } catch (err) {
+        if (req.signal.aborted) {
+          sendEvent('aborted', { message: '已由前端 AbortController 实时中断生成' });
+        } else {
+          sendEvent('error', {
+            message: err instanceof Error ? err.message : '流式对话发生异常',
+          });
+        }
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+    },
+  });
+}

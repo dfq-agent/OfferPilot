@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 本地零配置开发默认使用 SQLite；上线部署 Supabase PostgreSQL 只需将 provider 改为 "postgresql"
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String             @id @default(cuid())
+  email        String             @unique
+  name         String
+  passwordHash String
+  role         String             @default("user") // user | demo | admin
+  createdAt    DateTime           @default(now())
+  analyses     ResumeAnalysis[]
+  sessions     InterviewSession[]
+  feedbacks    UserFeedback[]
+}
+
+model ResumeAnalysis {
+  id              String             @id @default(cuid())
+  userId          String
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRole      String
+  targetJd        String
+  rawResume       String
+  githubUrl       String?
+  repoSummaryJson String?            // MCP 读取到的仓库结构与摘要
+  mcpFilesJson    String?            // MCP 读取到的核心源码片段
+  overallScore    Int                @default(70)
+  credibilityJson String?            // 4维透明评分拆解 / JD关键词命中与缺失 / keepAsIs保留项 / 引擎来源
+  strengthsJson   String             @default("[]")
+  gapsJson        String             @default("[]")
+  outlineJson     String             @default("[]") // 专属 5 题面试考纲
+  latencyMs       Int                @default(0)
+  tokensUsed      Int                @default(0)
+  createdAt       DateTime           @default(now())
+  suggestions     ResumeSuggestion[]
+  sessions        InterviewSession[]
+}
+
+model ResumeSuggestion {
+  id           String         @id @default(cuid())
+  analysisId   String
+  analysis     ResumeAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  section      String
+  issue        String
+  severity     String         @default("medium") // high | medium | low
+  originalText String
+  improvedText String
+  rationale    String
+  extraJson    String?        // improvementTag / expectedScoreGain / interviewTrap
+  accepted     Boolean        @default(false)
+  updatedAt    DateTime       @updatedAt
+}
+
+model InterviewSession {
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysisId        String?
+  analysis          ResumeAnalysis?  @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+  title             String
+  targetRole        String
+  stage             String           @default("project_deep_dive") // project_deep_dive | coding | completed
+  roundCount        Int              @default(0)
+  maxRounds         Int              @default(5)
+  outlineJson       String           @default("[]")
+  repoContextJson   String?
+  resumeSnapshot    String           @default("")
+  messagesJson      String           @default("[]")
+  radarHistoryJson  String           @default("[]")
+  latestRadarJson   String           @default("{\"depth\":60,\"principle\":60,\"edgeCase\":60,\"clarity\":60}")
+  agentTraceJson    String           @default("[]") // LangGraph 节点执行轨迹
+  debriefReportJson String?          // 复盘教练最终报告
+  activeProblemSlug String?
+  totalTokens       Int              @default(0)
+  avgLatencyMs      Int              @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  submissions       CodeSubmission[]
+  feedback          UserFeedback?
+}
+
+model CodeProblem {
+  id                 String @id @default(cuid())
+  slug               String @unique
+  title              String
+  category           String // algorithm | frontend | async
+  difficulty         String // easy | medium | hard
+  description        String
+  functionName       String
+  starterCode        String
+  referenceSolution  String
+  publicTestsJson    String
+  hiddenTestsJson    String
+  hintsJson          String
+  expectedComplexity String
+  tagsJson           String
+}
+
+model CodeSubmission {
+  id          String           @id @default(cuid())
+  sessionId   String
+  session     InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  problemSlug String
+  code        String
+  passedCount Int
+  totalCount  Int
+  status      String           // passed | failed | timeout | error
+  durationMs  Int
+  resultsJson String
+  createdAt   DateTime         @default(now())
+}
+
+model UserFeedback {
+  id              String           @id @default(cuid())
+  sessionId       String           @unique
+  session         InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  relevanceScore  Int              // 1-5: 题目贴合度
+  gradingFairness Int              // 1-5: 评分认可度
+  usefulnessScore Int              // 1-5: 整体实用性
+  comment         String           @default("")
+  createdAt       DateTime         @default(now())
+}
+
+model EvalRun {
+  id              String   @id @default(cuid())
+  name            String
+  sampleCount     Int
+  resultsJson     String
+  summaryMarkdown String
+  createdAt       DateTime @default(now())
+}
+
+model DailyUsage {
+  dateKey      String   @id // YYYY-MM-DD
+  totalTokens  Int      @default(0)
+  requestCount Int      @default(0)
+  updatedAt    DateTime @updatedAt
+}
