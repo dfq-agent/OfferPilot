@@ -116,38 +116,36 @@ export default function HomePage() {
     setError('');
   };
 
-  const handleInferJd = async () => {
-    if (rawResume.trim().length < 20) {
-      setError('请先上传或粘贴简历内容，再根据简历自动生成目标 JD');
-      return;
-    }
-    setError('');
+  const autoInferFromResumeText = async (resumeText: string) => {
+    if (resumeText.trim().length < 20) return;
     setInferringJd(true);
     setJdAutoNotice(false);
     try {
       const res = await fetch('/api/resume/infer-jd', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          rawResume,
-          hintRole: targetRole.trim() || undefined,
-        }),
+        body: JSON.stringify({ rawResume: resumeText }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || '自动生成 JD 失败');
-      } else {
-        if (!targetRole.trim() && data.inferredRole) {
-          setTargetRole(data.inferredRole);
-        }
-        setTargetJd(data.inferredJd || '');
+      if (res.ok) {
+        if (data.inferredRole) setTargetRole(data.inferredRole);
+        if (data.inferredJd) setTargetJd(data.inferredJd);
         setJdAutoNotice(true);
       }
     } catch {
-      setError('网络异常，请重试');
+      // 静默忽略，用户仍可手动填写或点击重新生成
     } finally {
       setInferringJd(false);
     }
+  };
+
+  const handleInferJd = async () => {
+    if (rawResume.trim().length < 20) {
+      setError('请先上传或粘贴简历内容，再根据简历自动生成目标 JD');
+      return;
+    }
+    setError('');
+    await autoInferFromResumeText(rawResume);
   };
 
   const parseResumeFile = async (file: File) => {
@@ -162,8 +160,16 @@ export default function HomePage() {
       if (!res.ok) {
         setError(data.error || '文件解析失败');
       } else {
-        setRawResume(data.text);
-        setUploadedFileName(`${data.fileName || file.name}（${data.text.length} 字）`);
+        const text = String(data.text || '');
+        setRawResume(text);
+        setUploadedFileName(`${data.fileName || file.name}（${text.length} 字）`);
+        // 若简历中自带公开 GitHub 仓库链接，顺手自动提取填充
+        const ghMatch = text.match(/https?:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/i);
+        if (ghMatch) {
+          setGithubUrl(ghMatch[0]);
+        }
+        // 零点击：上传/拖入简历后自动识别目标求职岗位并生成匹配 JD
+        void autoInferFromResumeText(text);
       }
     } catch {
       setError('上传解析异常，请直接粘贴简历文字');
@@ -471,9 +477,15 @@ export default function HomePage() {
               placeholder="粘贴 Boss 直聘 / 官网的岗位职责与任职要求（留空则自动根据你的简历内容智能生成最匹配的岗位描述）"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs leading-relaxed outline-none focus:border-blue-500 focus:bg-white"
             />
-            {jdAutoNotice && (
+            {inferringJd && (
+              <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-blue-600">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                正在根据刚解析的简历自动识别目标岗位并生成匹配 JD...
+              </p>
+            )}
+            {!inferringJd && jdAutoNotice && (
               <p className="mt-1 text-[11px] font-medium text-indigo-700">
-                ✨ 已根据你的简历内容自动推演目标岗位与 JD，可直接微调后再次诊断。
+                ✨ 已根据你的简历内容自动识别并填充目标岗位与 JD，可直接微调或点下方按钮开始诊断。
               </p>
             )}
           </div>
