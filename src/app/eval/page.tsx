@@ -105,9 +105,9 @@ export default function EvalDashboardPage() {
 
   if (loading || !data) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
-        正在加载实测评测与用户反馈看板...
+      <div className="flex min-h-[400px] items-center justify-center gap-2 font-mono text-sm text-cyan-300">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        LOADING // TELEMETRY & ABLATION BENCHMARK...
       </div>
     );
   }
@@ -125,18 +125,21 @@ export default function EvalDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Obsidian Header */}
-      <div className="obsidian-grid relative overflow-hidden rounded-3xl border border-slate-800 p-6 text-white shadow-lg">
+      <div className="obsidian-grid relative overflow-hidden rounded-3xl border border-white/[0.10] p-6 text-white shadow-xl">
         <div className="pointer-events-none absolute -top-16 left-1/3 h-44 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-blue-400/30 bg-blue-500/15 text-blue-300">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-400/35 bg-cyan-500/15 text-cyan-300">
               <BarChart3 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold tracking-tight text-white">
+              <div className="font-mono text-[10px] tracking-[0.22em] text-cyan-300/80">
+                EVAL_TELEMETRY // THESIS CHAPTER 05
+              </div>
+              <h1 className="mt-0.5 text-lg font-extrabold tracking-tight text-white">
                 毕设第 5 章 · 真实用户反馈与三组消融评测看板
               </h1>
-              <p className="mt-0.5 text-xs text-slate-300">
+              <p className="mt-0.5 text-xs text-slate-400">
                 所有指标均实时聚合自数据库与真实沙箱对比实验脚本，绝不预填虚假数据。
               </p>
             </div>
@@ -146,7 +149,7 @@ export default function EvalDashboardPage() {
             type="button"
             disabled={runningBench}
             onClick={handleRunAblation}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-blue-500 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.4)] transition hover:brightness-110 disabled:opacity-60"
           >
             {runningBench ? (
               <>
@@ -166,9 +169,9 @@ export default function EvalDashboardPage() {
       {/* Live DB KPIs */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="studio-card rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">简历改写采纳率（实时入库）</div>
+          <div className="text-xs font-semibold text-slate-400">简历改写采纳率（实时入库）</div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabular-nums text-3xl font-black text-blue-600">
+            <span className="tabular-nums font-mono text-3xl font-black text-cyan-300">
               {ov.adoptionRate}%
             </span>
             <span className="tabular-nums text-xs text-slate-400">
@@ -178,21 +181,21 @@ export default function EvalDashboardPage() {
         </div>
 
         <div className="studio-card rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">模拟面试场次 / 代码提交</div>
+          <div className="text-xs font-semibold text-slate-400">模拟面试场次 / 代码提交</div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabular-nums text-3xl font-black text-slate-950">
+            <span className="tabular-nums font-mono text-3xl font-black text-white">
               {ov.totalSessions} 场
             </span>
-            <span className="tabular-nums text-xs font-semibold text-emerald-600">
+            <span className="tabular-nums text-xs font-semibold text-emerald-300">
               沙箱通过率 {ov.sandboxPassRate}%（{ov.totalSubmissions} 次）
             </span>
           </div>
         </div>
 
         <div className="studio-card rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">同学真实满意度（5 分制）</div>
+          <div className="text-xs font-semibold text-slate-400">同学真实满意度（5 分制）</div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabular-nums text-3xl font-black text-teal-600">
+            <span className="tabular-nums font-mono text-3xl font-black text-teal-300">
               {ov.feedbackCount > 0 ? ov.avgUsefulness : '--'}
             </span>
             <span className="tabular-nums text-xs text-slate-400">
@@ -202,14 +205,14 @@ export default function EvalDashboardPage() {
         </div>
 
         <div className="studio-card rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">工程护栏 & 耗时监控</div>
+          <div className="text-xs font-semibold text-slate-400">工程护栏 & 耗时监控</div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="tabular-nums text-3xl font-black text-amber-600">
+            <span className="tabular-nums font-mono text-3xl font-black text-amber-300">
               {ov.avgLatencyMs > 0 ? `${ov.avgLatencyMs}ms` : '--'}
             </span>
-            <span className="tabular-nums inline-flex items-center gap-1 text-xs text-slate-500">
-              <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-              拦死循环 {ov.timeoutBlockedCount} 次 · {ov.totalTokens} tokens
+            <span className="tabular-nums inline-flex items-center gap-1 text-xs text-slate-400">
+              <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />
+              拦死循环 {ov.timeoutBlockedCount} 次 · {ov.totalTokens} tk
             </span>
           </div>
         </div>
@@ -219,13 +222,13 @@ export default function EvalDashboardPage() {
       <section className="studio-card rounded-3xl p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FlaskConical className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-extrabold tracking-tight text-slate-950">
+            <FlaskConical className="h-5 w-5 text-indigo-400" />
+            <h2 className="text-base font-extrabold tracking-tight text-white">
               三组消融对比实验（实测数据）
             </h2>
           </div>
           {latestRun && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+            <span className="inline-flex items-center gap-1 font-mono text-xs text-slate-400">
               <Clock className="h-3.5 w-3.5" />
               最近运行：{latestRun.name}
             </span>
@@ -233,16 +236,16 @@ export default function EvalDashboardPage() {
         </div>
 
         {!latestRun ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center">
-            <Sparkles className="mx-auto mb-2 h-6 w-6 text-blue-500" />
-            <p className="text-sm font-bold text-slate-800">尚未运行过实测消融实验</p>
-            <p className="mt-1 text-xs text-slate-500">
+          <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-10 text-center">
+            <Sparkles className="mx-auto mb-2 h-6 w-6 text-cyan-400" />
+            <p className="text-sm font-bold text-white">尚未运行过实测消融实验</p>
+            <p className="mt-1 text-xs text-slate-400">
               点击右上角「一键运行三组真实消融对比评测」，系统将现场跑 6 条隐蔽边界 Bug 样本，直观对比“单轮大模型肉眼盲判”与“OfferPilot 沙箱真判”的真实准确率！
             </p>
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs font-semibold text-blue-950">
+            <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-4 py-3 text-xs font-semibold text-cyan-100">
               {latestRun.summaryMarkdown}
             </div>
 
@@ -250,14 +253,22 @@ export default function EvalDashboardPage() {
               <div className="h-72 lg:col-span-6">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="代码判题准确率" fill="#2563eb" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="源码定位覆盖率" fill="#0d9488" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey="结构化校验通过率" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.16)" />
+                    <XAxis dataKey="name" tick={{ fill: '#cbd5e1', fontSize: 11 }} />
+                    <YAxis domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#090d16',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        color: '#f1f5f9',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 12, color: '#cbd5e1' }} />
+                    <Bar dataKey="代码判题准确率" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="源码定位覆盖率" fill="#2dd4bf" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="结构化校验通过率" fill="#818cf8" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -266,24 +277,24 @@ export default function EvalDashboardPage() {
                 {latestRun.results.groups.map((g) => (
                   <div
                     key={g.groupId}
-                    className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs"
+                    className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3.5 text-xs"
                   >
-                    <div className="flex items-center justify-between font-bold text-slate-950">
+                    <div className="flex items-center justify-between font-bold text-white">
                       <span>{g.groupName}</span>
-                      <span className="tabular-nums text-blue-700">
-                        判题准确 {g.codeJudgeAccuracy}% · {g.avgLatencyMs}ms
+                      <span className="tabular-nums font-mono text-cyan-300">
+                        {g.codeJudgeAccuracy}% · {g.avgLatencyMs}ms
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{g.notes}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{g.notes}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
+            <div className="overflow-x-auto rounded-2xl border border-white/[0.09]">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <tr className="border-b border-white/[0.08] bg-white/[0.04] text-slate-300">
                     <th className="px-3.5 py-2.5">编号</th>
                     <th className="px-3.5 py-2.5">题目与隐蔽边界类型</th>
                     <th className="px-3.5 py-2.5">真实标签</th>
@@ -291,21 +302,21 @@ export default function EvalDashboardPage() {
                     <th className="px-3.5 py-2.5">OfferPilot（沙箱真判）</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
+                <tbody className="divide-y divide-white/[0.06] bg-black/25">
                   {latestRun.results.details.map((d) => (
-                    <tr key={d.caseId} className="hover:bg-slate-50/70">
-                      <td className="px-3.5 py-2.5 font-mono font-bold text-slate-700">{d.caseId}</td>
+                    <tr key={d.caseId} className="hover:bg-white/[0.04]">
+                      <td className="px-3.5 py-2.5 font-mono font-bold text-slate-300">{d.caseId}</td>
                       <td className="px-3.5 py-2.5">
-                        <span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">
+                        <span className="mr-1.5 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-cyan-200">
                           {d.problemSlug}
                         </span>
-                        <span className="text-slate-700">{d.bugType}</span>
+                        <span className="text-slate-200">{d.bugType}</span>
                       </td>
-                      <td className="px-3.5 py-2.5 font-bold">{d.groundTruth}</td>
+                      <td className="px-3.5 py-2.5 font-mono font-bold text-white">{d.groundTruth}</td>
                       <td className="px-3.5 py-2.5">
                         <span
                           className={`inline-flex items-center gap-1 font-semibold ${
-                            d.baselineCorrect ? 'text-emerald-700' : 'text-rose-700'
+                            d.baselineCorrect ? 'text-emerald-300' : 'text-rose-300'
                           }`}
                         >
                           {d.baselineCorrect ? (
@@ -319,7 +330,7 @@ export default function EvalDashboardPage() {
                       <td className="px-3.5 py-2.5">
                         <span
                           className={`inline-flex items-center gap-1 font-semibold ${
-                            d.sandboxCorrect ? 'text-emerald-700' : 'text-rose-700'
+                            d.sandboxCorrect ? 'text-emerald-300' : 'text-rose-300'
                           }`}
                         >
                           {d.sandboxCorrect ? (
@@ -342,13 +353,13 @@ export default function EvalDashboardPage() {
       {/* Real Classmate Feedback List */}
       <section className="studio-card rounded-3xl p-5 sm:p-6">
         <div className="mb-3.5 flex items-center gap-2">
-          <MessageSquareHeart className="h-5 w-5 text-teal-600" />
-          <h2 className="text-base font-extrabold tracking-tight text-slate-950">
+          <MessageSquareHeart className="h-5 w-5 text-teal-400" />
+          <h2 className="text-base font-extrabold tracking-tight text-white">
             真实同学试用反馈记录（共 {data.feedbacks.length} 条）
           </h2>
         </div>
         {data.feedbacks.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             完成一场模拟面试并提交底部的「10 秒反馈」后，真实反馈将立即展示在这里。
           </p>
         ) : (
@@ -356,15 +367,15 @@ export default function EvalDashboardPage() {
             {data.feedbacks.map((fb) => (
               <div
                 key={fb.id}
-                className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs shadow-2xs"
+                className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-xs"
               >
-                <div className="flex items-center justify-between font-bold text-slate-900">
+                <div className="flex items-center justify-between font-bold text-white">
                   <span>{fb.user.name}</span>
-                  <span className="tabular-nums text-teal-700">
+                  <span className="tabular-nums font-mono text-teal-300">
                     贴合 {fb.relevanceScore} · 评分 {fb.gradingFairness} · 实用 {fb.usefulnessScore}
                   </span>
                 </div>
-                <p className="mt-1.5 leading-relaxed text-slate-600">
+                <p className="mt-1.5 leading-relaxed text-slate-300">
                   {fb.comment || '（该同学仅打分未留文字意见）'}
                 </p>
               </div>

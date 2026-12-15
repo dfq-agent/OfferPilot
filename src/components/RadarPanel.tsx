@@ -44,23 +44,21 @@ export function RadarPanel({
     : Math.min(100, avg);
 
   return (
-    <div className="studio-card rounded-2xl p-4">
+    <div className="studio-card rounded-2xl p-4 text-white">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-teal-600 ring-1 ring-teal-200/70">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-teal-400/30 bg-teal-500/15 text-teal-300">
             <Activity className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold tracking-tight text-slate-950">
+            <h3 className="text-xs font-bold tracking-tight text-white">
               后台评分官 Critic · 实时 4 维能力雷达
             </h3>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="tabular-nums rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800">
-            均分 {avg} · 第 {roundCount} 轮
-          </span>
-        </div>
+        <span className="tabular-nums rounded-full border border-teal-400/35 bg-teal-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-teal-200">
+          AVG {avg} · R{roundCount}
+        </span>
       </div>
 
       {/* Live Coding Gate Progress Bar */}
@@ -68,27 +66,29 @@ export function RadarPanel({
         <div
           className={`mb-3 rounded-xl border px-3 py-2 text-[11px] ${
             codingGate.unlocked
-              ? 'border-emerald-200/90 bg-emerald-50/70 text-emerald-900'
-              : 'border-amber-200/90 bg-amber-50/70 text-amber-900'
+              ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-100'
+              : 'border-amber-400/35 bg-amber-500/10 text-amber-100'
           }`}
         >
           <div className="flex items-center justify-between gap-2 font-semibold">
             <span className="inline-flex items-center gap-1.5">
               {codingGate.unlocked ? (
-                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                <Unlock className="h-3.5 w-3.5 text-emerald-400" />
               ) : (
-                <Lock className="h-3.5 w-3.5 text-amber-600" />
+                <Lock className="h-3.5 w-3.5 text-amber-400" />
               )}
               算法手撕准入门槛（≥{codingGate.minRound} 轮 & 均分 ≥{codingGate.minScore}）
             </span>
-            <span className="tabular-nums font-bold">
-              {codingGate.unlocked ? '已解锁 ✓' : `${codingGate.avgScore}/${codingGate.minScore} 分`}
+            <span className="tabular-nums font-mono font-bold">
+              {codingGate.unlocked ? 'UNLOCKED ✓' : `${codingGate.avgScore}/${codingGate.minScore}`}
             </span>
           </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/80">
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
-                codingGate.unlocked ? 'bg-emerald-500' : 'bg-amber-500'
+                codingGate.unlocked
+                  ? 'bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                  : 'bg-amber-400 shadow-[0_0_10px_#fbbf24]'
               }`}
               style={{ width: `${scorePct}%` }}
             />
@@ -101,25 +101,33 @@ export function RadarPanel({
         <div className="h-44 sm:col-span-3">
           <ResponsiveContainer width="100%" height="100%">
             <RadarChart cx="50%" cy="50%" outerRadius="72%" data={data}>
-              <PolarGrid stroke="#e2e8f0" />
+              <PolarGrid stroke="rgba(148,163,184,0.22)" />
               <PolarAngleAxis
                 dataKey="metric"
-                tick={{ fill: '#334155', fontSize: 11, fontWeight: 600 }}
+                tick={{ fill: '#cbd5e1', fontSize: 11, fontWeight: 600 }}
               />
               <PolarRadiusAxis
                 angle={30}
                 domain={[0, 100]}
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
+                tick={{ fill: '#64748b', fontSize: 10 }}
               />
               <Radar
                 name="当前得分"
                 dataKey="score"
-                stroke="#0d9488"
+                stroke="#2dd4bf"
                 fill="#14b8a6"
-                fillOpacity={0.32}
+                fillOpacity={0.34}
                 strokeWidth={2.2}
               />
-              <Tooltip />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#090d16',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  borderRadius: '10px',
+                  fontSize: '12px',
+                  color: '#f1f5f9',
+                }}
+              />
             </RadarChart>
           </ResponsiveContainer>
         </div>
@@ -129,25 +137,27 @@ export function RadarPanel({
             {data.map((d) => (
               <div
                 key={d.metric}
-                className="rounded-xl border border-slate-200/70 bg-slate-50/80 px-2.5 py-1.5"
+                className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-2.5 py-1.5"
               >
-                <div className="text-[10.5px] font-medium text-slate-500">{d.metric}</div>
-                <div className="tabular-nums text-base font-extrabold text-slate-950">{d.score}</div>
+                <div className="text-[10px] font-medium text-slate-400">{d.metric}</div>
+                <div className="tabular-nums font-mono text-base font-extrabold text-cyan-200">
+                  {d.score}
+                </div>
               </div>
             ))}
           </div>
 
           {criticSummary ? (
-            <div className="rounded-xl border border-teal-200/80 bg-teal-50/60 p-2.5 text-[11px] leading-relaxed text-teal-950">
-              <span className="inline-flex items-center gap-1 font-bold text-teal-800">
+            <div className="rounded-xl border border-teal-400/25 bg-teal-500/10 p-2.5 text-[11px] leading-relaxed text-teal-100">
+              <span className="inline-flex items-center gap-1 font-bold text-teal-300">
                 <CheckCircle2 className="h-3 w-3" />
                 Critic 评语：
               </span>
               {criticSummary}
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-2.5 text-[11px] text-slate-500">
-              提交第 1 轮技术回答后，Critic 将实时刷新雷达图并联动数字人表情与评分门控。
+            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5 text-[11px] text-slate-400">
+              提交第 1 轮技术回答后，Critic 将实时刷新雷达图并联动 3D 数字人表情与评分门控。
             </div>
           )}
 
@@ -156,9 +166,9 @@ export function RadarPanel({
               {weakPoints.slice(0, 2).map((wp, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-medium text-amber-900"
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-200"
                 >
-                  <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600" />
+                  <AlertTriangle className="h-3 w-3 shrink-0 text-amber-400" />
                   {wp}
                 </span>
               ))}

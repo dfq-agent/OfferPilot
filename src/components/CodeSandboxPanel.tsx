@@ -27,8 +27,8 @@ import {
 const MonacoEditor = dynamic(() => import('@monaco-editor/react'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-64 items-center justify-center bg-[#0D1117] text-xs text-slate-400">
-      正在加载 VS Code Monaco 代码编辑器...
+    <div className="flex h-64 items-center justify-center bg-[#090d16] font-mono text-xs text-slate-400">
+      LOADING // VS CODE MONACO SANDBOX...
     </div>
   ),
 });
@@ -91,7 +91,7 @@ export function CodeSandboxPanel({
 
   if (!currentProblem) {
     return (
-      <div className="studio-card rounded-2xl p-6 text-center text-sm text-slate-500">
+      <div className="studio-card rounded-2xl p-6 text-center text-sm text-slate-400">
         正在加载 15 道校招高频手撕题库...
       </div>
     );
@@ -184,34 +184,36 @@ export function CodeSandboxPanel({
       : 'bg-rose-500/15 text-rose-300 border-rose-400/30';
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-sm">
-      {/* Score-Gate Lock Overlay (when dynamic gate hasn't passed yet) */}
+    <div className="studio-card relative overflow-hidden rounded-2xl text-slate-100">
+      {/* Score-Gate Lock Overlay */}
       {lockedByGate && codingGate && (
         <div className="obsidian-grid flex min-h-[340px] flex-col items-center justify-center p-6 text-center text-white">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-500/15 text-amber-300 shadow-lg">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-500/15 text-amber-300 shadow-[0_0_28px_rgba(245,158,11,0.22)]">
             <Lock className="h-7 w-7" />
           </div>
-          <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-0.5 text-[11px] font-semibold text-amber-200">
-            LangGraph 动态评分门控已启用
+          <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-amber-200">
+            LANGGRAPH SCORE GATE // LOCKED
           </span>
           <h3 className="mt-2.5 text-base font-bold tracking-tight text-white">
             项目深挖评分达标后自动解锁算法手撕考场
           </h3>
           <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-300">
-            模拟真实大厂技术面逻辑：候选人需先完成至少 <strong className="text-white">{codingGate.minRound} 轮</strong> 项目深挖，且后台 Critic 综合均分达到 <strong className="text-emerald-300">{codingGate.minScore} 分</strong>，系统才自动放行进入手撕代码环节。
+            模拟真实大厂技术面逻辑：需先完成至少 <strong className="text-white">{codingGate.minRound} 轮</strong> 项目深挖，且后台 Critic 均分达到 <strong className="text-emerald-300">{codingGate.minScore} 分</strong>，状态图自动放行解锁代码考场。
           </p>
 
           <div className="mt-4 grid w-full max-w-sm grid-cols-2 gap-2.5 text-xs">
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
               <div className="text-[11px] text-slate-400">当前深挖轮次</div>
-              <div className="tabular-nums mt-0.5 text-lg font-extrabold text-white">
-                {codingGate.currentRound} <span className="text-xs font-normal text-slate-400">/ {codingGate.minRound} 轮</span>
+              <div className="tabular-nums mt-0.5 font-mono text-lg font-extrabold text-white">
+                {codingGate.currentRound}{' '}
+                <span className="text-xs font-normal text-slate-400">/ {codingGate.minRound}</span>
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
               <div className="text-[11px] text-slate-400">Critic 综合均分</div>
-              <div className="tabular-nums mt-0.5 text-lg font-extrabold text-amber-300">
-                {codingGate.avgScore} <span className="text-xs font-normal text-slate-400">/ {codingGate.minScore} 分</span>
+              <div className="tabular-nums mt-0.5 font-mono text-lg font-extrabold text-amber-300">
+                {codingGate.avgScore}{' '}
+                <span className="text-xs font-normal text-slate-400">/ {codingGate.minScore}</span>
               </div>
             </div>
           </div>
@@ -222,9 +224,9 @@ export function CodeSandboxPanel({
             <button
               type="button"
               onClick={onManualUnlock}
-              className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-slate-100 transition hover:bg-white/20"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 hover:text-white"
             >
-              <Unlock className="h-3.5 w-3.5 text-blue-300" />
+              <Unlock className="h-3.5 w-3.5" />
               练习 / 演示模式：手动提前解锁代码考场
             </button>
           )}
@@ -234,18 +236,18 @@ export function CodeSandboxPanel({
       {!lockedByGate && (
         <>
           {/* Dark IDE Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0D1117] px-4 py-3 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#070A12] px-4 py-3 text-white">
             <div className="flex items-center gap-2.5">
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
               </div>
-              <Code2 className="h-4 w-4 text-blue-400" />
+              <Code2 className="h-4 w-4 text-cyan-400" />
               <h3 className="text-xs font-bold tracking-tight text-slate-100">
                 Web Worker 安全代码手撕考场
               </h3>
-              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${diffColor}`}>
+              <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${diffColor}`}>
                 {currentProblem.difficulty.toUpperCase()}
               </span>
             </div>
@@ -253,10 +255,10 @@ export function CodeSandboxPanel({
             <select
               value={currentProblem.slug}
               onChange={(e) => onSelectSlug(e.target.value)}
-              className="max-w-[235px] rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-100 outline-none focus:border-blue-400"
+              className="max-w-[235px] rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-slate-100 outline-none focus:border-cyan-400"
             >
               {problems.map((p) => (
-                <option key={p.slug} value={p.slug} className="bg-slate-900 text-white">
+                <option key={p.slug} value={p.slug} className="bg-[#090d16] text-white">
                   [{p.difficulty}] {p.title}
                 </option>
               ))}
@@ -264,31 +266,31 @@ export function CodeSandboxPanel({
           </div>
 
           {/* Problem Description */}
-          <div className="border-b border-slate-200/80 bg-slate-50/90 px-4 py-3">
-            <p className="text-xs leading-relaxed font-medium text-slate-800">
+          <div className="border-b border-white/[0.08] bg-white/[0.02] px-4 py-3">
+            <p className="text-xs leading-relaxed font-medium text-slate-200">
               {currentProblem.description}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">
-              安全沙箱说明：浏览器 Web Worker 原生运行 JS/TS 实现零成本 2 秒强杀隔离；通用算法题的复杂度与边界思路完全适用于 Java / C++ / Go / Python 全方向校招。
+            <p className="mt-1 text-[11px] text-slate-400">
+              安全沙箱说明：浏览器 Web Worker 原生运行 JS/TS 实现零成本 2 秒强杀隔离；通用算法题复杂度与边界思路适用于 Java / C++ / Go / Python 全方向校招。
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {currentProblem.tags.map((t) => (
                   <span
                     key={t}
-                    className="rounded-md bg-white px-2 py-0.5 text-[10.5px] font-semibold text-slate-600 ring-1 ring-slate-200"
+                    className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-semibold text-slate-300"
                   >
                     {t}
                   </span>
                 ))}
-                <span className="font-mono text-[11px] text-slate-500">
+                <span className="font-mono text-[11px] text-cyan-300/80">
                   目标：{currentProblem.expectedComplexity}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowHint((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:underline"
               >
                 <Lightbulb className="h-3.5 w-3.5" />
                 {showHint ? '隐藏提示' : '查看思路提示'}
@@ -296,7 +298,7 @@ export function CodeSandboxPanel({
             </div>
 
             {showHint && (
-              <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <div className="mt-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
                 {currentProblem.hints.map((h, i) => (
                   <div key={i}>• {h}</div>
                 ))}
@@ -304,10 +306,10 @@ export function CodeSandboxPanel({
             )}
           </div>
 
-          {/* Monaco Editor */}
-          <div className="overflow-hidden border-b border-slate-200 bg-[#1e1e1e]">
+          {/* Seamless Dark Monaco Editor */}
+          <div className="overflow-hidden border-b border-white/[0.08] bg-[#1e1e1e]">
             <MonacoEditor
-              height={compact ? '220px' : '340px'}
+              height={compact ? '220px' : '360px'}
               defaultLanguage="javascript"
               theme="vs-dark"
               value={code}
@@ -325,13 +327,13 @@ export function CodeSandboxPanel({
           </div>
 
           {/* Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#070A12]/90 px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={running}
                 onClick={handleRun}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.35)] transition hover:bg-emerald-400 disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
                 {running ? '沙箱判题中...' : `运行全部 ${allTests.length} 组用例（含隐藏）`}
@@ -340,8 +342,7 @@ export function CodeSandboxPanel({
               <button
                 type="button"
                 onClick={handleInjectInfiniteLoopDemo}
-                className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100"
-                title="演示同学写出 while(true) 时，Web Worker 沙箱如何在 2 秒内自动强杀防卡死"
+                className="inline-flex items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/20"
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
                 测死循环 2s 强杀
@@ -353,7 +354,7 @@ export function CodeSandboxPanel({
                   setCode(currentProblem.starterCode);
                   setReport(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded-xl border border-white/12 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-white/10"
               >
                 <RotateCcw className="h-3 w-3" />
                 重置
@@ -365,33 +366,33 @@ export function CodeSandboxPanel({
                 type="button"
                 disabled={submitting}
                 onClick={handleSendToInterviewer}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-md transition hover:brightness-110"
               >
                 <Send className="h-3.5 w-3.5" />
-                回传沙箱结果给数字人面试官追问
+                回传沙箱结果给 3D 面试官追问
               </button>
             )}
           </div>
 
           {/* Judge Results */}
           {report && (
-            <div className="border-t border-slate-200 p-4">
+            <div className="border-t border-white/[0.08] bg-black/30 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {report.status === 'passed' ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-400" />
                   ) : report.status === 'timeout' ? (
-                    <AlertOctagon className="h-5 w-5 text-amber-600" />
+                    <AlertOctagon className="h-5 w-5 text-amber-400" />
                   ) : (
-                    <XCircle className="h-5 w-5 text-rose-600" />
+                    <XCircle className="h-5 w-5 text-rose-400" />
                   )}
                   <span
                     className={`tabular-nums text-sm font-bold ${
                       report.status === 'passed'
-                        ? 'text-emerald-700'
+                        ? 'text-emerald-300'
                         : report.status === 'timeout'
-                        ? 'text-amber-700'
-                        : 'text-rose-700'
+                        ? 'text-amber-300'
+                        : 'text-rose-300'
                     }`}
                   >
                     {report.status === 'passed'
@@ -401,14 +402,14 @@ export function CodeSandboxPanel({
                       : `部分未通过 (${report.passedCount}/${report.totalCount})`}
                   </span>
                 </div>
-                <span className="tabular-nums inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                <span className="tabular-nums inline-flex items-center gap-1 font-mono text-xs text-slate-400">
                   <Clock className="h-3.5 w-3.5" />
-                  沙箱耗时 {report.durationMs}ms
+                  {report.durationMs}ms
                 </span>
               </div>
 
               {report.error && (
-                <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-medium text-rose-800">
+                <div className="mb-3 rounded-xl border border-rose-400/35 bg-rose-500/15 p-2.5 text-xs font-medium text-rose-200">
                   {report.error}
                 </div>
               )}
@@ -419,21 +420,21 @@ export function CodeSandboxPanel({
                     key={r.id}
                     className={`rounded-xl border p-2.5 text-xs ${
                       r.passed
-                        ? 'border-emerald-200 bg-emerald-50/50'
-                        : 'border-rose-200 bg-rose-50/50'
+                        ? 'border-emerald-400/25 bg-emerald-500/10'
+                        : 'border-rose-400/30 bg-rose-500/10'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 font-semibold">
-                      <span className="flex items-center gap-1 text-slate-800">
+                      <span className="flex items-center gap-1 text-slate-100">
                         {r.hidden && <EyeOff className="h-3 w-3 text-slate-400" />}
                         {r.label}
                       </span>
-                      <span className={`tabular-nums ${r.passed ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      <span className={`tabular-nums font-mono ${r.passed ? 'text-emerald-300' : 'text-rose-300'}`}>
                         {r.passed ? 'PASS' : 'FAIL'} · {r.durationMs}ms
                       </span>
                     </div>
                     {!r.passed && (
-                      <div className="mt-1 space-y-0.5 font-mono text-[11px] text-rose-800">
+                      <div className="mt-1 space-y-0.5 font-mono text-[11px] text-rose-200">
                         {r.error ? (
                           <div>错误：{r.error}</div>
                         ) : (
