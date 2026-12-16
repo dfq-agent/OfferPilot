@@ -480,7 +480,7 @@ export default function InterviewRoomPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-16">
       {/* 极简顶部会议控制条 */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
         <div className="flex items-center gap-3">

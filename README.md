@@ -1,35 +1,65 @@
-# OfferPilot · 基于多智能体协同的计算机简历优化与模拟面试系统
+# OfferPilot · 多智能体计算机简历优化与全真模拟面试系统
 
-> 本科毕业设计参考标杆成品（纯 TypeScript 全栈：Next.js 15 App Router + React 19 + Tailwind CSS v4 + Prisma + LangGraph.js + MCP SDK + Monaco Editor + Web Worker 安全沙箱 + Recharts）。
+[![Live Demo](https://img.shields.io/badge/Live_Demo-offerpilot--ai.netlify.app-00C7B7?style=for-the-badge&logo=netlify&logoColor=white)](https://offerpilot-ai.netlify.app)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](#)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15_App_Router-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](#)
+[![LangGraph.js](https://img.shields.io/badge/LangGraph.js-Multi--Agent-0F172A?style=for-the-badge)](#)
+[![MCP SDK](https://img.shields.io/badge/MCP-Source_Grounding-0D9488?style=for-the-badge)](#)
 
-## 快速启动（本地零配置）
+> **在线体验（免注册一键 Demo）**：**https://offerpilot-ai.netlify.app**  
+> *(已部署至 Netlify Serverless + Neon Serverless PostgreSQL，打开后可直接点击内置 Demo 账号体验简历诊断、多轮 SSE 模拟面试、70 分动态编程门控、Web Worker 代码沙箱与消融评测看板。)*
 
-```powershell
-cd 02-offerpilot
-npm run dev
-```
+---
 
-打开浏览器访问：**http://localhost:3000**
+## 核心工程架构（纯 TypeScript 全栈）
 
-*(数据库 SQLite 与 15 道春招手撕题库已初始化完毕；API Key 仅保存在本机 `.env.local` 中且已被 `.gitignore` 严格忽略。)*
+- **多智能体条件状态图（LangGraph.js）**：基于 `@langchain/langgraph`（`StateGraph` + `addConditionalEdges`）编排 **出题官 / 评分官 Critic / 证据协同 / 门控路由 / 复盘教练** 五角色协同流，落地 4 分支条件跳转与「项目深挖 ≥2 轮且均分 ≥70 分解锁在线编程」动态门控，防流程跑偏与死循环。
+- **结构化输出护栏与流式中断**：全链路采用 `Zod` 强类型 Schema 校验与降级重试；基于 `SSE` 实现低延迟流式对话并联动前端 `AbortController` 与后端 `req.signal`，支持随时停止生成止损上游 Token 消耗。
+- **MCP 真实源码核验与容错 Diff 融合**：基于 `@modelcontextprotocol/sdk` 封装公开 GitHub 仓库目录树与多语言（TS/JS/Java/C++/Go/Python）核心源码读取工具，并内置针对匿名 REST API 403 限流的 HTML+Raw 容错直连层；自研空白与中英文弯引号归一化容错 Diff 融合引擎，解决 PDF 解析换行/引号差异导致的替换静默失效。
+- **浏览器 Web Worker 安全判题沙箱**：集成 `Monaco Editor` 与独立浏览器 `Web Worker` 线程，内置 15 道校招高频同步/异步手撕题与隐藏边界用例，主线程 **2000ms 超时强制 `terminate()`** 拦截死循环，零服务端判题成本并将失败用例回传面试官追问。
+- **可复现实证评测与安全闭环**：
+  - 6 条隐蔽边界样本三组离线消融实验：单轮大模型盲判准确率 **83%**（平均耗时 **526ms**），沙箱确定性判题准确率 **100%**（平均耗时 **2ms**）；
+  - 落盘 `bcryptjs` + HTTP-Only HMAC 签名 Cookie（防 IDOR 越权）、IP 滑动窗口限流与日 Token 预算熔断，**20/20** 项 `Vitest` 自动化单测全通过。
+
+---
 
 ## 4 大核心功能体验路径
 
 1. **简历诊断改写 + MCP 读 GitHub 源码出考纲**（`/`）：
-   - 点击「一键载入示例简历」（或上传本地 PDF/TXT/MD 简历），可填写任意公开 GitHub 仓库链接；
-   - 查看 MCP 标准工具调用轨迹、红删绿增 STAR 对照改写卡片（点击“采纳”实时写入数据库）及 5 题专属考纲；
-   - 点击 **「带着这份新简历开始模拟面试」**。
+   - 支持拖拽上传 PDF/TXT/MD 简历或一键载入示例，可填写任意公开 GitHub 仓库链接核验源码真实性并挖掘漏写亮点；
+   - 查看红删绿增 STAR 对照改写卡片、容错 Diff 合并与 A4 PDF 导出，并一键发起模拟技术面。
 2. **多智能体协同模拟面试考场**（`/interview/[id]`）：
-   - 左侧 **主面试官 Agent** 通过 SSE 流式追问（支持 `AbortController` 随时停止生成），顶部可展开查看 **LangGraph 实时节点执行轨迹**；
-   - 右上角 **后台评分官 Critic Agent** 每轮独立按 4 维打分并实时刷新能力雷达图；
-   - 右下角 **Monaco 代码编辑器 + Web Worker 隔离沙箱** 运行隐藏测试集（点「测死循环 2s 强杀」可演示安全拦截），一键把判题报错回传给面试官继续追问；
-   - 结束面试由 **复盘教练 Agent** 输出逐题改进报告（支持导出 Markdown）+ 10 秒真实同学反馈问卷。
-3. **自由刷题沙箱**（`/sandbox`）：随时独立刷 15 道春招高频 JS/TS 手撕题。
-4. **评测与反馈看板**（`/eval`）：查看实时入库的简历采纳率、沙箱通过率、死循环拦截次数、同学满意度，并一键运行 **3 组真实消融对比实验**。
+   - 第一环节纯净沉浸式技术追问（SSE 流式 + 随时停止生成），右上角「考官后台」可实时查看 Critic 四维打分与 LangGraph 节点执行轨迹；
+   - 满足门控后自动解锁第二环节 **Monaco + Web Worker 在线编程考场**，运行隐藏测试集并一键提交面试官点评；
+   - 结束面试生成完整四维雷达图、逐题参考思路与 7 天提分计划（支持导出 Markdown）。
+3. **独立手撕代码考场**（`/sandbox`）：随时独立刷 15 道高频 JS/TS 算法与前端工程题。
+4. **评测与消融看板**（`/eval`）：实时查看数据库落盘指标与三组消融对比实验记录。
 
-## 后续「从零复现吃透」学习地图
+---
 
-1. **第 1 步（数据与判题）**：先读 [src/data/problems.ts](./src/data/problems.ts) 与 [public/sandbox-worker.js](./public/sandbox-worker.js)，理解隐藏测试用例与 Web Worker 超时强杀。
-2. **第 2 步（全栈接口与安全）**：读 [prisma/schema.prisma](./prisma/schema.prisma)、[src/lib/auth.ts](./src/lib/auth.ts) 与 [src/lib/rate-limit.ts](./src/lib/rate-limit.ts)，搞懂数据隔离（防 IDOR）和限流熔断。
-3. **第 3 步（多智能体与 MCP）**：读 [src/lib/mcp/github-mcp.ts](./src/lib/mcp/github-mcp.ts) 与 [src/lib/agents/interview-graph.ts](./src/lib/agents/interview-graph.ts)，吃透 LangGraph 状态流转、Zod 强校验与 SSE 流式中断。
-4. **第 4 步（前端交互与评测）**：读 [src/components/DiffViewer.tsx](./src/components/DiffViewer.tsx)、[src/components/RadarPanel.tsx](./src/components/RadarPanel.tsx) 与 [src/lib/eval/ablation.ts](./src/lib/eval/ablation.ts)。
+## 本地运行与测试
+
+```bash
+# 1. 安装依赖并配置环境变量（复制 .env.example 为 .env.local 并填入 ANTHROPIC_API_KEY）
+npm install
+npx prisma db push && npm run db:seed
+
+# 2. 启动本地开发（默认 SQLite 零配置）
+npm run dev
+
+# 3. 运行自动化测试与类型检查
+npm test
+npm run typecheck
+```
+
+### 云端生产部署（Netlify / Vercel + Neon PostgreSQL）
+项目根目录已内置 [scripts/vercel-build.mjs](./scripts/vercel-build.mjs) 与 [netlify.toml](./netlify.toml)：构建时检测到 `DATABASE_URL` 为 PostgreSQL 连接串，会自动切换 Prisma `provider = "postgresql"`、执行 `prisma db push` 同步表结构、初始化 Demo 账号与 15 道题库并完成 Next.js 生产构建。
+
+---
+
+## 核心源码阅读地图
+
+1. **多智能体与门控**：[src/lib/agents/interview-graph.ts](./src/lib/agents/interview-graph.ts)、[src/lib/agents/gate-config.ts](./src/lib/agents/gate-config.ts)、[src/app/api/interview/[id]/chat/route.ts](./src/app/api/interview/[id]/chat/route.ts)
+2. **MCP 源码核验与容错 Diff**：[src/lib/mcp/github-mcp.ts](./src/lib/mcp/github-mcp.ts)、[src/lib/resume-merge.ts](./src/lib/resume-merge.ts)
+3. **Web Worker 沙箱与消融评测**：[public/sandbox-worker.js](./public/sandbox-worker.js)、[src/lib/sandbox/judge-runner.ts](./src/lib/sandbox/judge-runner.ts)、[src/data/problems.ts](./src/data/problems.ts)、[src/lib/eval/ablation.ts](./src/lib/eval/ablation.ts)
+4. **鉴权安全与测试**：[src/lib/auth.ts](./src/lib/auth.ts)、[src/lib/rate-limit.ts](./src/lib/rate-limit.ts)、[src/lib/__tests__/core.test.ts](./src/lib/__tests__/core.test.ts)
