@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { runRealAblationBenchmark } from '@/lib/eval/ablation';
 
+export const maxDuration = 60;
+
 export async function GET() {
   const [
     totalAnalyses,

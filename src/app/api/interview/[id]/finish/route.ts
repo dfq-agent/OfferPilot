@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getOrCreateDemoUser } from '@/lib/auth';
 import { runCoachAgent } from '@/lib/agents/interview-graph';
 
+export const maxDuration = 60;
+
 export async function POST(
   _req: Request,
   context: { params: Promise<{ id: string }> }

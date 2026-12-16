@@ -9,6 +9,8 @@ import {
   runOutlineAgent,
 } from '@/lib/agents/interview-graph';
 
+export const maxDuration = 60;
+
 const AnalyzeReqSchema = z.object({
   targetRole: z.string().max(80).optional().default(''),
   targetJd: z.string().max(6000).optional().default(''),

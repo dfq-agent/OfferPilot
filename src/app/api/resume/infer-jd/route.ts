@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { checkDailyBudget, checkIpRateLimit, extractClientIp } from '@/lib/rate-limit';
 import { inferTargetJdFromResume } from '@/lib/agents/interview-graph';
 
+export const maxDuration = 60;
+
 const InferReqSchema = z.object({
   rawResume: z.string().min(20).max(12000),
   hintRole: z.string().max(80).optional(),

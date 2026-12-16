@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { getOrCreateDemoUser } from '@/lib/auth';
 import { applyAcceptedSuggestions } from '@/lib/resume-merge';
 
+export const maxDuration = 60;
+
 const CreateSessionSchema = z.object({
   analysisId: z.string().optional(),
   targetRole: z.string().optional(),

@@ -10,6 +10,8 @@ import {
   type RadarScore,
 } from '@/lib/agents/interview-graph';
 
+export const maxDuration = 60;
+
 const ChatReqSchema = z.object({
   message: z.string().min(1).max(4000),
   codeContext: z.string().max(4000).optional(),
