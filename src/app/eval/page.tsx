@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CheckCircle2, Loader2, Play, XCircle } from 'lucide-react';
+import { CheckCircle2, Database, Loader2, Play, Search, XCircle } from 'lucide-react';
 import type {
   AblationCaseDetail,
   AblationGroupMetrics,
@@ -57,10 +57,52 @@ interface EvalDashboardData {
   }>;
 }
 
+interface RagHitItem {
+  id: string;
+  docKey: string;
+  source: string;
+  track: string;
+  content: string;
+  vectorScore: number;
+  bm25Score: number;
+  rrfScore: number;
+  matchedTerms: string[];
+  embeddingDim: number;
+  embeddingMode: string;
+}
+
+interface RagSearchResponse {
+  query: string;
+  track: string;
+  hits: RagHitItem[];
+  totalChunksIndexed: number;
+  storageSource: string;
+  latencyMs: number;
+}
+
 export default function EvalDashboardPage() {
   const [data, setData] = useState<EvalDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [runningBench, setRunningBench] = useState(false);
+  const [ragQuery, setRagQuery] = useState('Next.js App Router 服务端组件 RSC 与 RAG 向量检索 RRF');
+  const [ragTrack, setRagTrack] = useState('all');
+  const [ragLoading, setRagLoading] = useState(false);
+  const [ragResult, setRagResult] = useState<RagSearchResponse | null>(null);
+
+  const runRagSearch = async (q = ragQuery, t = ragTrack) => {
+    if (!q.trim()) return;
+    setRagLoading(true);
+    try {
+      const res = await fetch('/api/rag/search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: q.trim(), track: t, topK: 4 }),
+      });
+      if (res.ok) setRagResult(await res.json());
+    } finally {
+      setRagLoading(false);
+    }
+  };
 
   const loadMetrics = async () => {
     setLoading(true);
@@ -74,6 +116,8 @@ export default function EvalDashboardPage() {
 
   useEffect(() => {
     loadMetrics();
+    runRagSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRunAblation = async () => {
@@ -281,6 +325,90 @@ export default function EvalDashboardPage() {
               </table>
             </div>
           </div>
+        )}
+      </section>
+
+      {/* Hybrid RAG 向量检索实测面板 */}
+      <section className="minimal-card rounded-2xl p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-white">
+              Hybrid RAG 向量知识库实测（Vector Cosine + BM25 + RRF）
+            </h2>
+          </div>
+          {ragResult && (
+            <span className="font-mono text-[11px] text-zinc-400">
+              {ragResult.storageSource} · {ragResult.totalChunksIndexed} chunks · {ragResult.latencyMs}ms
+            </span>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runRagSearch();
+          }}
+          className="mb-4 flex flex-wrap gap-2"
+        >
+          <input
+            type="text"
+            value={ragQuery}
+            onChange={(e) => setRagQuery(e.target.value)}
+            placeholder="输入任意前端 / 全栈 / AI 考点（如：Web Worker 死循环强杀、IDOR 越权防护、pgvector RRF）..."
+            className="min-w-[240px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+          />
+          <select
+            value={ragTrack}
+            onChange={(e) => {
+              setRagTrack(e.target.value);
+              runRagSearch(ragQuery, e.target.value);
+            }}
+            className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 focus:border-zinc-500 focus:outline-none"
+          >
+            <option value="all">全部领域</option>
+            <option value="ai-agent">AI Agent / RAG</option>
+            <option value="fullstack">全栈 / Next.js</option>
+            <option value="frontend">前端 / React</option>
+            <option value="security">安全 / 限流</option>
+          </select>
+          <button
+            type="submit"
+            disabled={ragLoading}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-zinc-200 disabled:opacity-50"
+          >
+            {ragLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+            混合召回
+          </button>
+        </form>
+
+        {ragResult && ragResult.hits.length > 0 ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {ragResult.hits.map((hit, idx) => (
+              <div
+                key={hit.docKey}
+                className="rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-3.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-zinc-100">
+                    #{idx + 1} {hit.source}
+                  </span>
+                  <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-emerald-400">
+                    RRF {hit.rrfScore.toFixed(4)}
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-2 font-mono text-[10px] text-zinc-500">
+                  <span>track: {hit.track}</span>
+                  <span>vec({hit.embeddingDim}d): {hit.vectorScore.toFixed(3)}</span>
+                  <span>bm25: {hit.bm25Score.toFixed(2)}</span>
+                  <span>key: {hit.docKey}</span>
+                </div>
+                <p className="mt-2 leading-relaxed text-zinc-300">{hit.content}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-zinc-500">暂无匹配切片，请更换关键词检索。</p>
         )}
       </section>
 

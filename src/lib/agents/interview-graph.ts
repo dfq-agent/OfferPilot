@@ -2,6 +2,7 @@ import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { z } from 'zod';
 import { callLlmJson, callLlmText, streamLlmText, type ChatMessage } from '@/lib/llm';
 import type { RepoInspectionResult } from '@/lib/mcp/github-mcp';
+import { searchKnowledgeBase } from '@/lib/rag/vector-store';
 
 // ==========================================
 // 1. Zod 强类型契约（确保所有智能体输出绝不破坏前端与数据库）
@@ -735,22 +736,47 @@ async function evidenceSyncNode(
   const cite = state.criticEval?.evidenceToCite || (state.repoSummary ? 'MCP 读取源码' : '简历项目亮点');
   const directive = state.criticEval?.nextDirective || '围绕核心技术实现继续追问';
 
+  // Hybrid RAG：将候选人本轮回答 + Critic 追问指令作为查询，执行 Vector + BM25 + RRF 混合召回
+  const ragQuery = `${state.targetRole} ${directive} ${state.latestUserMessage.slice(0, 260)}`;
+  const ragRes = await searchKnowledgeBase(ragQuery, { topK: 2 });
+  const ragBrief =
+    ragRes.hits.length > 0
+      ? ragRes.hits
+          .map(
+            (h, i) =>
+              `  [RAG#${i + 1} · ${h.source} | Vec=${h.vectorScore.toFixed(2)} RRF=${h.rrfScore.toFixed(4)}] ${h.content}`
+          )
+          .join('\n')
+      : '  （本轮无额外 RAG 知识切片命中）';
+
   const evidenceBrief = [
     `锁定最弱维度：${weakest.label}（${weakest.score} 分），当前综合均分 ${state.avgScore} 分（代码关准入门槛 ${CODING_UNLOCK_SCORE} 分）`,
     `Critic 下发指令：${directive}`,
     `要求引用证据：${cite}`,
     `难度调节策略：${state.criticEval?.difficultyAdjustment || 'maintain'}`,
+    `Hybrid RAG 检索增强参考依据（${ragRes.storageSource}，索引共 ${ragRes.totalChunksIndexed} 切片）：\n${ragBrief}`,
   ].join('\n');
 
   return {
     evidenceBrief,
     traces: [
       {
+        node: 'rag_retriever',
+        roleLabel: 'Hybrid RAG 向量检索',
+        status: 'ok',
+        durationMs: ragRes.latencyMs,
+        detail:
+          ragRes.hits.length > 0
+            ? `Vector+BM25 RRF 命中 ${ragRes.hits.length} 条（${ragRes.hits.map((h) => h.source.slice(0, 16)).join(' / ')}，库容量 ${ragRes.totalChunksIndexed}）`
+            : `检索完成（库容量 ${ragRes.totalChunksIndexed}，本轮按简历上下文追问）`,
+        timestamp: new Date().toISOString(),
+      },
+      {
         node: 'evidence_sync',
         roleLabel: '证据协同节点',
         status: 'ok',
         durationMs: Math.max(2, Date.now() - started),
-        detail: `第 ${nextRound} 轮对齐最弱项「${weakest.label} ${weakest.score}分」与证据源「${cite}」`,
+        detail: `第 ${nextRound} 轮对齐最弱项「${weakest.label} ${weakest.score}分」+ RAG 参考与证据源「${cite}」`,
         timestamp: new Date().toISOString(),
       },
     ],

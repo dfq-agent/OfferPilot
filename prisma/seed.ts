@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { CODING_PROBLEMS } from '../src/data/problems';
+import { seedKnowledgeChunksToDb } from '../src/lib/rag/vector-store';
 
 const prisma = new PrismaClient();
 
@@ -56,7 +57,12 @@ async function main() {
     });
   }
 
-  console.log(`✅ 初始化完成：已写入 Demo 账号与 ${CODING_PROBLEMS.length} 道春招手撕题库！`);
+  // 3. 写入 Hybrid RAG 面试知识库向量切片（Chunking + 128 维 L2 归一化向量）
+  const chunkCount = await seedKnowledgeChunksToDb(prisma);
+
+  console.log(
+    `✅ 初始化完成：已写入 Demo 账号、${CODING_PROBLEMS.length} 道手撕题库与 ${chunkCount} 条 RAG 向量知识切片！`
+  );
 }
 
 main()

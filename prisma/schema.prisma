@@ -145,3 +145,20 @@ model DailyUsage {
   requestCount Int      @default(0)
   updatedAt    DateTime @updatedAt
 }
+
+model KnowledgeChunk {
+  id             String   @id @default(cuid())
+  docKey         String   @unique // 幂等键，如 "nextjs-rsc-01#c0"
+  source         String   // 知识文档来源标题
+  track          String   // frontend | fullstack | ai-agent | security
+  chunkIndex     Int      @default(0)
+  content        String
+  embeddingJson  String   // L2 归一化稠密向量 float[] JSON（兼容 SQLite 与 Neon PostgreSQL，演进可无缝迁至 pgvector）
+  embeddingDim   Int      @default(128)
+  embeddingMode  String   @default("local-hash-128") // local-hash-128 | remote-api
+  tokensEstimate Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([track])
+}
