@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { getOrCreateDemoUser } from '@/lib/auth';
+import { getOrCreateSessionUser } from '@/lib/auth';
+import { extractLlmOverrideFromRequest } from '@/lib/llm';
 import { checkDailyBudget, checkIpRateLimit, extractClientIp } from '@/lib/rate-limit';
 import {
   CODING_UNLOCK_SCORE,
@@ -27,24 +28,29 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const override = extractLlmOverrideFromRequest(req);
   const ip = extractClientIp(req);
-  const rate = checkIpRateLimit(ip, 40, 60_000);
-  if (!rate.allowed) {
-    return new Response(
-      JSON.stringify({ error: `请求过于频繁，请 ${rate.retryAfterSec} 秒后再试` }),
-      { status: 429, headers: { 'content-type': 'application/json' } }
-    );
+  if (!override) {
+    const rate = checkIpRateLimit(ip, 50, 60_000);
+    if (!rate.allowed) {
+      return new Response(
+        JSON.stringify({ error: `请求过于频繁，请 ${rate.retryAfterSec} 秒后再试` }),
+        { status: 429, headers: { 'content-type': 'application/json' } }
+      );
+    }
+
+    const budget = await checkDailyBudget();
+    if (!budget.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: '今日全站免费额度已达上限，可在右上角「模型设置」填入自有 Key 无限制继续使用',
+        }),
+        { status: 429, headers: { 'content-type': 'application/json' } }
+      );
+    }
   }
 
-  const budget = await checkDailyBudget();
-  if (!budget.allowed) {
-    return new Response(
-      JSON.stringify({ error: '今日全站 Token 预算已触发熔断保护' }),
-      { status: 429, headers: { 'content-type': 'application/json' } }
-    );
-  }
-
-  const user = await getOrCreateDemoUser();
+  const user = await getOrCreateSessionUser();
   const { id } = await context.params;
   const session = await prisma.interviewSession.findFirst({
     where: { id, userId: user.id },
@@ -94,11 +100,17 @@ export async function POST(
         const repoContext = session.repoContextJson
           ? JSON.parse(session.repoContextJson)
           : null;
-        const repoSummary = repoContext
-          ? `仓库 ${repoContext.repoFullName}，核心文件：${(repoContext.files || [])
-              .map((f: { path: string }) => f.path)
-              .join(', ')}`
-          : '';
+        const sessionMeta = repoContext?.__sessionMeta || {};
+        const interviewStyle: 'pragmatic' | 'strict' =
+          sessionMeta.interviewStyle === 'pragmatic' ? 'pragmatic' : 'strict';
+        const claimId: string | null = sessionMeta.claimId || null;
+        const focusClaimText: string = sessionMeta.focusClaimText || '';
+        const repoSummary =
+          repoContext && repoContext.repoFullName
+            ? `仓库 ${repoContext.repoFullName}，核心文件：${(repoContext.files || [])
+                .map((f: { path: string }) => f.path)
+                .join(', ')}`
+            : '';
 
         const stageTyped =
           session.stage === 'coding' || session.stage === 'completed'
@@ -106,18 +118,23 @@ export async function POST(
             : 'project_deep_dive';
 
         // 1. 先跑 LangGraph 状态图节点（后台评分官 Critic + 阶段路由节点）
-        sendEvent('status', { label: '后台评分官 Critic 评估回答并执行 LangGraph 路由...' });
+        sendEvent('status', { label: '正在评估作答深度并组织下一层追问...' });
         const graphState = await prepareInterviewTurnWithLangGraph({
           targetRole: session.targetRole,
           stage: stageTyped,
           roundCount: session.roundCount,
           maxRounds: session.maxRounds,
-          outlineSummary,
+          outlineSummary: sessionMeta.targetJd
+            ? `${outlineSummary}\n\n【目标公司 JD 重点】\n${String(sessionMeta.targetJd).slice(0, 700)}`
+            : outlineSummary,
           repoSummary,
           resumeSnapshot: session.resumeSnapshot,
           history: prevMessages.map((m) => ({ role: m.role, content: m.content })),
           latestUserMessage: body.message,
           codeContext: body.codeContext,
+          interviewStyle,
+          focusClaimText,
+          llmOverride: override,
         });
 
         const nextRound = session.roundCount + 1;
@@ -157,6 +174,7 @@ export async function POST(
           system: graphState.interviewerPromptSystem,
           messages: llmHistory,
           signal: req.signal,
+          override,
           onToken: (token) => {
             sendEvent('token', { text: token });
           },
@@ -207,12 +225,28 @@ export async function POST(
           },
         });
 
+        // 若当前为单点红灯防守突击模式，实时同步攻防状态到防穿帮账本
+        let claimDefendedNow = false;
+        if (claimId) {
+          const passed = nextRound >= 2 && graphState.avgScore >= 72;
+          claimDefendedNow = passed;
+          await prisma.defenseClaim.updateMany({
+            where: { id: claimId, userId: user.id },
+            data: {
+              status: passed ? 'defended' : 'shaky',
+              practiceCount: { increment: 1 },
+              lastPracticedAt: new Date(),
+            },
+          });
+        }
+
         sendEvent('done', {
           stage: graphState.nextStage,
           roundCount: nextRound,
           latencyMs: totalTurnLatency,
           tokensUsed: totalTurnTokens,
           interviewerTrace: interviewerRes.trace,
+          claimDefendedNow,
         });
       } catch (err) {
         if (req.signal.aborted) {

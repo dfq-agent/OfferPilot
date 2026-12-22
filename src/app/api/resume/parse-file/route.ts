@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { extractText } from 'unpdf';
 import { extractTextFromDocxBuffer } from '@/lib/docx-parser';
+import { extractResumeTextFromPdf } from '@/lib/pdf-parser';
+import { parseRawTextToStructuredResume } from '@/lib/resume-schema';
 
 export async function POST(req: Request) {
   try {
@@ -18,8 +19,14 @@ export async function POST(req: Request) {
 
     const lower = file.name.toLowerCase();
     if (lower.endsWith('.txt') || lower.endsWith('.md')) {
-      const text = await file.text();
-      return NextResponse.json({ text: text.trim(), fileName: file.name });
+      const text = (await file.text()).trim();
+      const structured = parseRawTextToStructuredResume(text);
+      return NextResponse.json({
+        text,
+        structured,
+        fileName: file.name,
+        detectedTwoColumn: false,
+      });
     }
 
     if (lower.endsWith('.doc')) {
@@ -41,32 +48,33 @@ export async function POST(req: Request) {
           { status: 422 }
         );
       }
-      return NextResponse.json({ text: cleaned, fileName: file.name });
+      const structured = parseRawTextToStructuredResume(cleaned);
+      return NextResponse.json({
+        text: cleaned,
+        structured,
+        fileName: file.name,
+        detectedTwoColumn: false,
+      });
     }
 
     if (lower.endsWith('.pdf')) {
       const buf = new Uint8Array(await file.arrayBuffer());
-      const { text } = await extractText(buf, { mergePages: true });
-      const raw = Array.isArray(text) ? text.join('\n') : String(text || '');
-      // 恢复常见中文简历分节与条目换行，避免整份 PDF 挤成一整行
-      const cleaned = raw
-        .replace(
-          /\s+(教育背景|教育经历|核心课程|主修课程|专业技能|技术能力|核心项目经历|项目与开源经历|项目经历|实习经历|工作经历|校园经历|个人优势与工程素养|个人优势|个人总结|自我评价|获奖情况|荣誉奖项)\s+/g,
-          '\n\n【$1】\n'
-        )
-        .replace(
-          /\s+(前端与全栈：|前端与语言基础：|服务端与数据库：|服务端与数据：|AI 应用工程：|AI 应用开发实践：|后端、数据与工程基础：|工程化与测试：|技术栈：|项目背景：)/g,
-          '\n- $1'
-        )
-        .replace(/。\s+/g, '。\n')
-        .trim();
+      const { text: cleaned, detectedTwoColumn, pageCount } =
+        await extractResumeTextFromPdf(buf);
       if (!cleaned) {
         return NextResponse.json(
           { error: '未从该 PDF 中提取到文本（可能是纯图片扫描件），请直接粘贴简历文字' },
           { status: 422 }
         );
       }
-      return NextResponse.json({ text: cleaned, fileName: file.name });
+      const structured = parseRawTextToStructuredResume(cleaned);
+      return NextResponse.json({
+        text: cleaned,
+        structured,
+        fileName: file.name,
+        detectedTwoColumn,
+        pageCount,
+      });
     }
 
     return NextResponse.json(

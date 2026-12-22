@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import { reconstructPageLinesFromItems, type PositionedTextItem } from '../pdf-parser';
+import {
+  applyBulletPatchesToResume,
+  parseRawTextToStructuredResume,
+  STRUCTURED_PRESETS,
+  structuredResumeToPlainText,
+} from '../resume-schema';
+import { validateSafeHttpsBaseUrl } from '../llm';
+import { KNOWLEDGE_CARDS, matchKnowledgeTermsInText } from '../../data/knowledge-cards';
+import {
+  buildAcmStarterCode,
+  buildSampleAcmStdin,
+  CODING_LANGUAGE_OPTIONS,
+  type CodingLanguage,
+} from '../coding-languages';
+
+describe('OfferPilot 2.0 核心引擎单元测试', () => {
+  it('双栏 PDF 坐标解析器：应自动识别左右分栏并按“顶部→左栏从上到下→右栏从上到下”还原，绝不跨栏串行', () => {
+    const items: PositionedTextItem[] = [
+      // 跨栏页眉
+      { str: '林同学 - 软件工程应届生', x: 180, y: 780, width: 220, height: 14 },
+      // 左栏 (x ~ 40..170) — 7 行
+      { str: '个人信息', x: 40, y: 720, width: 80, height: 11 },
+      { str: '手机：13900001111', x: 40, y: 700, width: 110, height: 10 },
+      { str: '邮箱：lin@example.com', x: 40, y: 680, width: 120, height: 10 },
+      { str: '专业技能', x: 40, y: 650, width: 80, height: 11 },
+      { str: 'Java / Kotlin', x: 40, y: 630, width: 90, height: 10 },
+      { str: 'Android / WebView', x: 40, y: 610, width: 100, height: 10 },
+      { str: 'Node.js / SQLite', x: 40, y: 590, width: 100, height: 10 },
+      // 右栏 (x ~ 250..540) — 11 行
+      { str: '教育背景', x: 260, y: 720, width: 80, height: 11 },
+      { str: '某某大学 软件工程 2023.09-2027.06', x: 260, y: 700, width: 220, height: 10 },
+      { str: '项目经历', x: 260, y: 670, width: 80, height: 11 },
+      { str: '校园自习室双端预约系统 2026.06-2026.10', x: 260, y: 650, width: 240, height: 10 },
+      { str: '- 负责 Android 原生端网络封装', x: 260, y: 630, width: 220, height: 10 },
+      { str: '- 解决弱网重复提交导致占座冲突', x: 260, y: 610, width: 230, height: 10 },
+      { str: '- 使用 SQLite 缓存提升弱网首屏', x: 260, y: 590, width: 230, height: 10 },
+      { str: '- 排查 Handler 内存泄漏问题', x: 260, y: 570, width: 210, height: 10 },
+      { str: '实习经历', x: 260, y: 540, width: 80, height: 11 },
+      { str: '某科技公司 客户端实习生 2026.01-2026.05', x: 260, y: 520, width: 250, height: 10 },
+      { str: '- 参与基础组件迭代与回归测试', x: 260, y: 500, width: 210, height: 10 },
+    ];
+
+    const res = reconstructPageLinesFromItems(items, 595);
+    expect(res.detectedTwoColumn).toBe(true);
+    // 页眉在最前
+    expect(res.lines[0]).toContain('林同学');
+    // 左栏最后一项应出现在右栏第一项“教育背景”之前（彻底无串行！）
+    const leftEndIdx = res.lines.findIndex((l) => l.includes('Node.js / SQLite'));
+    const rightStartIdx = res.lines.findIndex((l) => l.includes('教育背景'));
+    expect(leftEndIdx).toBeGreaterThan(0);
+    expect(rightStartIdx).toBeGreaterThan(leftEndIdx);
+  });
+
+  it('0 丢字结构化解析器与补丁合入器：绝不篡改姓名、学校与时间线', () => {
+    const raw = `张同学
+求职意向：AI 应用开发实习生
+138-1234-5678 | zhang@example.com | https://github.com/demo-user/demo-repo
+教育背景
+河北师范大学 软件工程 2023.09-2027.06
+专业技能
+- AI 工程：熟悉 Prompt、Zod 校验与流式 SSE
+- 前端开发：熟悉 TypeScript、React、Next.js
+项目经历
+1. 智能面试助手 2026.09-至今
+- 实现了基础流式对话与历史记录持久化
+- 完成了 15 道编程题浏览器沙箱判题`;
+
+    const parsed = parseRawTextToStructuredResume(raw);
+    expect(parsed.profile.name).toBe('张同学');
+    expect(parsed.profile.phone).toBe('138-1234-5678');
+    expect(parsed.education[0]?.school).toContain('河北师范大学');
+    expect(parsed.skills.length).toBe(2);
+    expect(parsed.experiences.length).toBe(1);
+
+    const patched = applyBulletPatchesToResume(
+      parsed,
+      [
+        {
+          expId: parsed.experiences[0].id,
+          bulletIndex: 0,
+          newText: '落地 SSE 流式打字机对话并支持随时中断上游扣费',
+        },
+      ],
+      [parsed.skills[1].id, parsed.skills[0].id]
+    );
+
+    // 姓名、学校、时间线严丝合缝保留
+    expect(patched.profile.name).toBe('张同学');
+    expect(patched.education[0].school).toBe(parsed.education[0].school);
+    expect(patched.experiences[0].period).toBe(parsed.experiences[0].period);
+    // 技能按 JD 补丁重排成功
+    expect(patched.skills[0].category).toBe('前端开发');
+    // 仅替换第 0 条，第 1 条原封不动
+    expect(patched.experiences[0].bullets[0]).toContain('SSE 流式打字机');
+    expect(patched.experiences[0].bullets[1]).toContain('15 道编程题');
+
+    const plain = structuredResumeToPlainText(patched);
+    expect(plain).toContain('河北师范大学');
+    expect(plain).toContain('SSE 流式打字机');
+  });
+
+  it('BYOK 反 SSRF 网关校验：拦截内网/本机/明文 HTTP，放行合规 HTTPS', () => {
+    expect(validateSafeHttpsBaseUrl('https://api.deepseek.com/v1/')).toBe(
+      'https://api.deepseek.com/v1'
+    );
+    expect(validateSafeHttpsBaseUrl('https://api.anthropic.com')).toBe(
+      'https://api.anthropic.com'
+    );
+
+    const dangerousUrls = [
+      'http://api.deepseek.com/v1',
+      'https://localhost:3000/v1',
+      'https://127.0.0.1/v1',
+      'https://169.254.169.254/latest/meta-data',
+      'https://10.0.0.1/v1',
+      'https://192.168.1.10/v1',
+      'https://172.16.0.5/v1',
+      'https://internal.service.local/v1',
+    ];
+
+    for (const bad of dangerousUrls) {
+      expect(() => validateSafeHttpsBaseUrl(bad)).toThrow();
+    }
+  });
+
+  it('小白认知扫盲词库（30 张卡）完整性与全站术语自动匹配', () => {
+    expect(KNOWLEDGE_CARDS.length).toBeGreaterThanOrEqual(30);
+    for (const card of KNOWLEDGE_CARDS) {
+      expect(card.beginnerAnalogy.length).toBeGreaterThan(15);
+      expect(card.threeStepFlow.length).toBe(3);
+      expect(card.miniQuiz.options.length).toBe(3);
+      expect([0, 1, 2]).toContain(card.miniQuiz.answerIndex);
+      expect(card.advancedProbe.keyPoints.length).toBeGreaterThanOrEqual(2);
+    }
+
+    const matched = matchKnowledgeTermsInText(
+      '基于 Next.js 实现 SSE 流式输出，使用 Zod 校验 JSON 并通过 HttpOnly Cookie 隔离访客会话',
+      4
+    );
+    const ids = matched.map((m) => m.id);
+    expect(ids.length).toBeGreaterThanOrEqual(3);
+    expect(ids).toContain('sse-abort');
+    expect(ids).toContain('structured-zod');
+  });
+
+  it('多语言 + Python 浏览器 WASM 沙箱与 5 语言 ACM 模板完整可用', () => {
+    const pyOpt = CODING_LANGUAGE_OPTIONS.find((o) => o.id === 'python');
+    const jsOpt = CODING_LANGUAGE_OPTIONS.find((o) => o.id === 'javascript');
+    expect(pyOpt?.supportsSandbox).toBe(true);
+    expect(jsOpt?.supportsSandbox).toBe(true);
+
+    const langs: CodingLanguage[] = ['javascript', 'python', 'java', 'cpp', 'go'];
+    for (const lang of langs) {
+      const tpl = buildAcmStarterCode(lang, '两数之和');
+      expect(tpl.length).toBeGreaterThan(60);
+    }
+
+    const sampleIn = buildSampleAcmStdin({
+      publicTests: [{ args: [[2, 7, 11, 15], 9] }],
+    });
+    expect(sampleIn).toBe('2 7 11 15\n9');
+  });
+
+  it('公开预设简历不含任何敏感私有信息且结构合法', () => {
+    expect(STRUCTURED_PRESETS.length).toBe(3);
+    for (const preset of STRUCTURED_PRESETS) {
+      const plain = structuredResumeToPlainText(preset.resume);
+      expect(plain).not.toContain('诗擂');
+      expect(preset.resume.experiences.length).toBeGreaterThan(0);
+    }
+  });
+});

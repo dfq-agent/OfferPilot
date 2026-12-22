@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getOrCreateDemoUser } from '@/lib/auth';
+import { getOrCreateSessionUser } from '@/lib/auth';
+import { extractLlmOverrideFromRequest } from '@/lib/llm';
 import { runCoachAgent } from '@/lib/agents/interview-graph';
 
 export const maxDuration = 60;
 
 export async function POST(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getOrCreateDemoUser();
+    const user = await getOrCreateSessionUser();
+    const override = extractLlmOverrideFromRequest(req);
     const { id } = await context.params;
 
     const session = await prisma.interviewSession.findFirst({
@@ -35,7 +37,33 @@ export async function POST(
         totalCount: s.totalCount,
         durationMs: s.durationMs,
       })),
+      override,
     });
+
+    // 把本场复盘中暴露的薄弱题自动回写到「防穿帮账本」
+    for (const qr of coachRes.report.questionReviews.slice(0, 3)) {
+      const claimText = `[面试复盘] ${qr.topic}`.slice(0, 220);
+      const exists = await prisma.defenseClaim.findFirst({
+        where: { userId: user.id, claimText },
+      });
+      if (!exists) {
+        await prisma.defenseClaim.create({
+          data: {
+            userId: user.id,
+            sourceType: 'resume',
+            section: `${session.targetRole.slice(0, 18)} · 面后薄弱项`,
+            claimText,
+            status: coachRes.report.overallScore >= 78 ? 'defended' : 'shaky',
+            riskLevel: coachRes.report.overallScore >= 78 ? 'medium' : 'high',
+            probeLadderJson: JSON.stringify([qr.topic, qr.candidatePerformance]),
+            plainAnswer: qr.idealAnswer.slice(0, 1400),
+            honestFallback: '这块我已整理出核心思路，正在结合具体边界场景深化练习。',
+            practiceCount: 1,
+            lastPracticedAt: new Date(),
+          },
+        });
+      }
+    }
 
     const prevTraces = JSON.parse(session.agentTraceJson);
     prevTraces.push(coachRes.trace);

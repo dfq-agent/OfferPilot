@@ -1,6 +1,12 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { z } from 'zod';
-import { callLlmJson, callLlmText, streamLlmText, type ChatMessage } from '@/lib/llm';
+import {
+  callLlmJson,
+  callLlmText,
+  streamLlmText,
+  type ChatMessage,
+  type LlmOverrideConfig,
+} from '@/lib/llm';
 import type { RepoInspectionResult } from '@/lib/mcp/github-mcp';
 import { searchKnowledgeBase } from '@/lib/rag/vector-store';
 
@@ -608,6 +614,9 @@ const InterviewGraphState = Annotation.Root({
   history: Annotation<ChatMessage[]>(),
   latestUserMessage: Annotation<string>(),
   codeContext: Annotation<string>(),
+  interviewStyle: Annotation<'pragmatic' | 'strict'>(),
+  focusClaimText: Annotation<string>(),
+  llmOverride: Annotation<LlmOverrideConfig | undefined>(),
   criticEval: Annotation<CriticEval | null>(),
   avgScore: Annotation<number>(),
   codingUnlocked: Annotation<boolean>(),
@@ -678,6 +687,8 @@ ${state.codeContext ? `代码沙箱实测结果：\n${state.codeContext}` : ''}`
       schema: CriticEvalSchema,
       temperature: 0.15,
       maxTokens: 650,
+      signal: AbortSignal.timeout(14_000),
+      override: state.llmOverride,
     });
     const avg = computeRadarAvg(res.data.scores);
     return {
@@ -829,13 +840,29 @@ function composeInterviewerSystem(
   state: typeof InterviewGraphState.State,
   stageInstruction: string
 ): string {
-  return `你是「OfferPilot 数字人主面试官 Agent」，正在作为一线资深技术负责人面试应聘「${state.targetRole}」的计算机应届生。
+  const personaRule =
+    state.interviewStyle === 'strict'
+      ? `【大厂压力拷打人设铁律（严禁拍马屁！）】
+- 绝对禁止说出「回答得非常全面」「展现了极佳的思维」「非常深刻」「非常出色」等任何讨好式客套废话！
+- 必须像真实大厂资深技术一面官：候选人只要答得笼统、跳过关键机制或没交代异常边界，直接冷面精准点破漏洞并往深一层连环追问（最多连挖 3 层直到见底）；
+- 每次只抛 1 个直击要害的具体问题，不啰嗦。`
+      : `【中小厂务实一面人设】
+- 口吻真诚平和、注重实操与落地，不故意刁难冷门偏题；
+- 重点核查“项目是不是自己真跑过、流程能不能用大白话讲清、基础概念有没有犯低级错误”，答偏了用生活化提示引导一次。`;
+
+  const focusBlock = state.focusClaimText
+    ? `\n【本场为 5 分钟单点防穿帮突击！必须死磕下面这一句简历陈述连追 3 层，不要跑题到无关内容】\n目标陈述：${state.focusClaimText}\n`
+    : '';
+
+  return `你是「OfferPilot 资深技术面试官」，正在面试应聘「${state.targetRole}」的计算机应届生。
+${personaRule}
+${focusBlock}
 ${stageInstruction}
 
-【多智能体协同交接简报（来自后台评分官 Critic 与证据协同节点，必须严格执行）】
+【后台评分与追问协同简报（必须严格执行）】
 ${state.evidenceBrief}
 
-【候选人最新简历快照（已合入其采纳的改写）】
+【候选人最新简历快照】
 ${state.resumeSnapshot.slice(0, 1400)}
 
 【本场专属考纲】
@@ -1026,6 +1053,9 @@ export async function prepareInterviewTurnWithLangGraph(input: {
   history: ChatMessage[];
   latestUserMessage: string;
   codeContext?: string;
+  interviewStyle?: 'pragmatic' | 'strict';
+  focusClaimText?: string;
+  llmOverride?: LlmOverrideConfig;
 }) {
   const result = await turnPreparationGraph.invoke({
     targetRole: input.targetRole,
@@ -1038,6 +1068,9 @@ export async function prepareInterviewTurnWithLangGraph(input: {
     history: input.history,
     latestUserMessage: input.latestUserMessage,
     codeContext: input.codeContext || '',
+    interviewStyle: input.interviewStyle || 'strict',
+    focusClaimText: input.focusClaimText || '',
+    llmOverride: input.llmOverride,
     criticEval: null,
     avgScore: 60,
     codingUnlocked: input.stage === 'coding',
@@ -1060,6 +1093,7 @@ export async function streamInterviewerReply(options: {
   system: string;
   messages: ChatMessage[];
   signal?: AbortSignal;
+  override?: LlmOverrideConfig;
   onToken: (token: string) => void;
 }): Promise<{
   text: string;
@@ -1075,6 +1109,7 @@ export async function streamInterviewerReply(options: {
       temperature: 0.55,
       maxTokens: 700,
       signal: options.signal,
+      override: options.override,
       onToken: options.onToken,
     });
     return {
@@ -1130,6 +1165,7 @@ export async function runCoachAgent(params: {
     totalCount: number;
     durationMs: number;
   }>;
+  override?: LlmOverrideConfig;
 }): Promise<{
   report: DebriefReport;
   tokensUsed: number;
@@ -1186,6 +1222,8 @@ ${transcript.slice(0, 5000)}`;
       schema: DebriefReportSchema,
       temperature: 0.25,
       maxTokens: 2000,
+      signal: AbortSignal.timeout(19_000),
+      override: params.override,
     });
     return {
       report: res.data,

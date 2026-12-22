@@ -19,6 +19,10 @@ model User {
   analyses     ResumeAnalysis[]
   sessions     InterviewSession[]
   feedbacks    UserFeedback[]
+  resumeDocs   ResumeDocument[]
+  variants     ResumeVariant[]
+  claims       DefenseClaim[]
+  applications JobApplication[]
 }
 
 model ResumeAnalysis {
@@ -161,4 +165,89 @@ model KnowledgeChunk {
   updatedAt      DateTime @updatedAt
 
   @@index([track])
+}
+
+model ResumeDocument {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String          @default("我的母版简历")
+  templateId      String          @default("latex-minimal") // latex-minimal | tech-clean | compact-geek
+  density         String          @default("normal") // normal | compact
+  dataJson        String          // StructuredResume JSON
+  githubUrl       String?
+  healthCheckJson String?         // 反AI味安检与GitHub源码挖亮点结果
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  variants        ResumeVariant[]
+  claims          DefenseClaim[]
+
+  @@index([userId])
+}
+
+model ResumeVariant {
+  id                  String         @id @default(cuid())
+  documentId          String
+  document            ResumeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName         String         @default("")
+  targetRole          String
+  targetJd            String
+  tailoredDataJson    String         // 定制版 StructuredResume JSON
+  matchedKeywordsJson String         @default("[]")
+  missingKeywordsJson String         @default("[]")
+  hrGreeting          String         @default("")
+  followUpMessage     String         @default("")
+  matchScore          Int            @default(75)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([documentId])
+}
+
+model DefenseClaim {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId      String?
+  document        ResumeDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  sourceType      String          @default("resume") // resume | real_interview
+  section         String          @default("项目经历")
+  claimText       String
+  status          String          @default("unverified") // unverified | shaky | defended
+  riskLevel       String          @default("high") // high | medium | low
+  probeLadderJson String          @default("[]") // 3层追问路线
+  plainAnswer     String          @default("") // 3句大白话救命答法
+  honestFallback  String          @default("") // 不会时的诚实兜底话术
+  sourceCompany   String          @default("")
+  practiceCount   Int             @default(0)
+  lastPracticedAt DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([userId])
+}
+
+model JobApplication {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company         String
+  role            String
+  city            String   @default("")
+  channel         String   @default("Boss直聘")
+  jdText          String   @default("")
+  status          String   @default("planned") // planned | applied | read | interview | written_test | offer | rejected
+  variantId       String?
+  sessionId       String?
+  hrGreeting      String   @default("")
+  followUpMessage String   @default("")
+  notes           String   @default("")
+  appliedAt       DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
 }
