@@ -6,13 +6,13 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   CheckCircle2,
+  Copy,
   Download,
   FileCheck2,
   Loader2,
   PanelRightOpen,
   Send,
   Square,
-  Star,
 } from 'lucide-react';
 import { RadarPanel } from '@/components/RadarPanel';
 import { CodeSandboxPanel, type ProblemDTO } from '@/components/CodeSandboxPanel';
@@ -91,13 +91,7 @@ export default function InterviewRoomPage() {
   const [stageNotice, setStageNotice] = useState('');
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
-
-  // 面后 10 秒反馈
-  const [relScore, setRelScore] = useState(5);
-  const [fairScore, setFairScore] = useState(5);
-  const [useScore, setUseScore] = useState(5);
-  const [fbComment, setFbComment] = useState('');
-  const [fbSaved, setFbSaved] = useState(false);
+  const [copiedReport, setCopiedReport] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -120,13 +114,6 @@ export default function InterviewRoomPage() {
         }
         const lastHist = sData.session.radarHistory?.at(-1);
         if (lastHist?.summary) setCriticSummary(lastHist.summary);
-        if (sData.session.feedback) {
-          setRelScore(sData.session.feedback.relevanceScore);
-          setFairScore(sData.session.feedback.gradingFairness);
-          setUseScore(sData.session.feedback.usefulnessScore);
-          setFbComment(sData.session.feedback.comment || '');
-          setFbSaved(true);
-        }
       }
       if (pRes.ok) setProblems(pData.problems || []);
     } catch {
@@ -314,26 +301,10 @@ export default function InterviewRoomPage() {
     }
   };
 
-  const handleSubmitFeedback = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session) return;
-    const res = await fetch(`/api/interview/${session.id}/feedback`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        relevanceScore: relScore,
-        gradingFairness: fairScore,
-        usefulnessScore: useScore,
-        comment: fbComment,
-      }),
-    });
-    if (res.ok) setFbSaved(true);
-  };
-
-  const handleExportMarkdown = () => {
-    if (!session || !session.debriefReport) return;
+  const buildDebriefMarkdown = () => {
+    if (!session || !session.debriefReport) return '';
     const r = session.debriefReport;
-    const md = [
+    return [
       `# OfferPilot 模拟面试复盘报告 — ${session.title}`,
       `- 综合得分：**${r.overallScore} / 100**`,
       `- 综合评估：${r.verdict}`,
@@ -348,7 +319,19 @@ export default function InterviewRoomPage() {
         .join('\n\n')}`,
       `\n## 未来 7 天提分计划\n${r.studyPlan7Days.map((s) => `- ${s}`).join('\n')}`,
     ].join('\n');
+  };
 
+  const handleCopyMarkdown = async () => {
+    const md = buildDebriefMarkdown();
+    if (!md) return;
+    await navigator.clipboard.writeText(md);
+    setCopiedReport(true);
+    setTimeout(() => setCopiedReport(false), 2000);
+  };
+
+  const handleExportMarkdown = () => {
+    const md = buildDebriefMarkdown();
+    if (!session || !md) return;
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -502,10 +485,10 @@ export default function InterviewRoomPage() {
             type="button"
             onClick={() => setInspectorOpen(true)}
             className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
-            title="打开后台监测抽屉（查看 Critic 雷达、多智能体协同与 70 分编程门控）"
+            title="查看实时四维评分、薄弱点提示与编程环节解锁进度"
           >
             <PanelRightOpen className="h-3.5 w-3.5 text-zinc-400" />
-            考官后台
+            评分与进度
           </button>
 
           {session.stage !== 'completed' && (
@@ -583,6 +566,7 @@ export default function InterviewRoomPage() {
               problems={problems}
               activeSlug={activeSlug}
               onSelectSlug={(slug) => setActiveSlug(slug)}
+              targetRole={session.targetRole}
               sessionId={session.id}
               onSendResultToInterviewer={(promptText, codeCtx) =>
                 sendMessage(promptText, codeCtx)
@@ -601,16 +585,35 @@ export default function InterviewRoomPage() {
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="minimal-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-7">
               <div>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs font-medium text-zinc-400">本场面试综合评估</span>
-                  <button
-                    type="button"
-                    onClick={handleExportMarkdown}
-                    className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    导出复盘报告
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyMarkdown}
+                      className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
+                    >
+                      {copiedReport ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                          已复制笔记
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          复制复盘笔记
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportMarkdown}
+                      className="minimal-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      导出 Markdown
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-4 flex items-baseline gap-2">
                   <span className="font-mono text-5xl font-bold tracking-tight text-white">
@@ -655,109 +658,48 @@ export default function InterviewRoomPage() {
 
           {/* 逐题复盘与 7 天提分计划 */}
           <div className="grid gap-5 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-8">
-              <div className="minimal-card space-y-3 rounded-2xl p-6">
-                <h2 className="text-sm font-semibold text-white">逐题复盘与高分参考思路</h2>
-                {session.debriefReport.questionReviews.map((qr, i) => (
-                  <div
-                    key={i}
-                    className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-4 text-xs leading-relaxed"
-                  >
-                    <div className="font-semibold text-zinc-100">
-                      {i + 1}. {qr.topic}
-                    </div>
-                    <p className="mt-1.5 text-zinc-400">
-                      <span className="text-zinc-300">你的作答：</span>
-                      {qr.candidatePerformance}
-                    </p>
-                    <p className="mt-1.5 text-zinc-200">
-                      <span className="font-medium text-white">高分思路：</span>
-                      {qr.idealAnswer}
-                    </p>
+            <div className="minimal-card space-y-3 rounded-2xl p-6 lg:col-span-8">
+              <h2 className="text-sm font-semibold text-white">逐题复盘与高分参考思路</h2>
+              {session.debriefReport.questionReviews.map((qr, i) => (
+                <div
+                  key={i}
+                  className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-4 text-xs leading-relaxed"
+                >
+                  <div className="font-semibold text-zinc-100">
+                    {i + 1}. {qr.topic}
                   </div>
-                ))}
-              </div>
+                  <p className="mt-1.5 text-zinc-400">
+                    <span className="text-zinc-300">你的作答：</span>
+                    {qr.candidatePerformance}
+                  </p>
+                  <p className="mt-1.5 text-zinc-200">
+                    <span className="font-medium text-white">高分思路：</span>
+                    {qr.idealAnswer}
+                  </p>
+                </div>
+              ))}
+            </div>
 
-              <div className="minimal-card rounded-2xl p-6">
+            <div className="minimal-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-4">
+              <div>
                 <h2 className="mb-3 text-sm font-semibold text-white">未来 7 天针对性提分计划</h2>
-                <ul className="space-y-2 text-xs leading-relaxed text-zinc-300">
+                <ul className="space-y-2.5 text-xs leading-relaxed text-zinc-300">
                   {session.debriefReport.studyPlan7Days.map((p, i) => (
-                    <li key={i}>· {p}</li>
+                    <li key={i} className="rounded-lg bg-zinc-950/60 p-3">
+                      {p}
+                    </li>
                   ))}
                 </ul>
               </div>
-            </div>
-
-            {/* 10 秒反馈 */}
-            <form
-              onSubmit={handleSubmitFeedback}
-              className="minimal-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-4"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <Star className="h-4 w-4 text-zinc-300" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">10 秒试用反馈</h3>
-                    <p className="text-[11px] text-zinc-500">真实评价将计入评测看板</p>
-                  </div>
-                </div>
-
-                {[
-                  { label: '提问贴合简历程度', val: relScore, set: setRelScore },
-                  { label: '评分与反馈认可度', val: fairScore, set: setFairScore },
-                  { label: '整体求职实用性', val: useScore, set: setUseScore },
-                ].map((row) => (
-                  <div key={row.label}>
-                    <div className="mb-1.5 flex justify-between text-xs text-zinc-300">
-                      <span>{row.label}</span>
-                      <span className="font-mono text-zinc-200">{row.val} / 5</span>
-                    </div>
-                    <div className="flex gap-1.5">
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => row.set(n)}
-                          className={`flex-1 rounded-lg py-1.5 font-mono text-xs font-medium transition ${
-                            row.val >= n
-                              ? 'bg-zinc-100 text-zinc-950'
-                              : 'border border-zinc-800 bg-zinc-950 text-zinc-500'
-                          }`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-
-                <div>
-                  <label className="mb-1 block text-xs text-zinc-400">改进建议（选填）</label>
-                  <textarea
-                    rows={3}
-                    value={fbComment}
-                    onChange={(e) => setFbComment(e.target.value)}
-                    placeholder="哪里让你觉得最真实或还需要改进？"
-                    className="minimal-input w-full rounded-xl p-2.5 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-4">
-                {fbSaved && (
-                  <div className="mb-2 flex items-center gap-1.5 text-xs text-emerald-400">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    反馈已保存
-                  </div>
-                )}
-                <button
-                  type="submit"
-                  className="minimal-btn-primary w-full rounded-xl py-2.5 text-xs font-semibold"
+              <div className="mt-5 border-t border-zinc-800 pt-4">
+                <Link
+                  href="/"
+                  className="minimal-btn-secondary flex w-full items-center justify-center rounded-xl py-2.5 text-xs font-medium"
                 >
-                  {fbSaved ? '更新反馈' : '提交反馈'}
-                </button>
+                  返回首页，再练一轮或优化简历
+                </Link>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

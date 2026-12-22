@@ -67,41 +67,49 @@ function buildPrintableResumeHtml(resumeText: string, targetRole: string): strin
   <meta charset="utf-8" />
   <title>优化版简历 - ${escapeHtml(targetRole)}</title>
   <style>
-    @page { size: A4; margin: 13mm 15mm; }
+    @page { size: A4; margin: 11.5mm 15mm; }
     * { box-sizing: border-box; }
     body {
-      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif;
-      color: #0f172a;
-      font-size: 10.2pt;
-      line-height: 1.52;
+      font-family: "SimSun", "Songti SC", "Microsoft YaHei", "PingFang SC", -apple-system, serif;
+      color: #111111;
+      font-size: 9.8pt;
+      line-height: 1.48;
       margin: 0;
       padding: 0;
       background: #ffffff;
     }
     .sheet { max-width: 790px; margin: 0 auto; }
     .resume-title {
-      font-size: 14pt;
+      font-family: "SimHei", "Microsoft YaHei", sans-serif;
+      font-size: 14.5pt;
       font-weight: 700;
-      color: #0f172a;
+      color: #000000;
       margin: 0 0 6px 0;
-      padding-bottom: 6px;
-      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 5px;
+      border-bottom: 1.2pt solid #111111;
     }
     .section-heading {
+      font-family: "SimHei", "Microsoft YaHei", sans-serif;
       font-size: 11pt;
       font-weight: 700;
-      color: #1e3a8a;
-      margin: 12px 0 5px 0;
-      padding-bottom: 3px;
-      border-bottom: 1px solid #cbd5e1;
+      color: #000000;
+      margin: 11px 0 4px 0;
+      padding-bottom: 2px;
+      border-bottom: 0.75pt solid #222222;
     }
-    .project-heading { font-size: 10.3pt; font-weight: 700; color: #0f172a; margin: 8px 0 3px 0; }
-    .body-line { margin: 3px 0; color: #1e293b; }
-    .bullet-item { display: flex; gap: 6px; margin: 3px 0; color: #1e293b; }
-    .bullet-dot { color: #2563eb; font-weight: 700; }
+    .project-heading {
+      font-family: "SimHei", "Microsoft YaHei", sans-serif;
+      font-size: 10pt;
+      font-weight: 700;
+      color: #000000;
+      margin: 7px 0 3px 0;
+    }
+    .body-line { margin: 2.5px 0; color: #18181b; }
+    .bullet-item { display: flex; gap: 6px; margin: 2.5px 0; color: #18181b; }
+    .bullet-dot { color: #111111; font-weight: 700; }
     @media screen {
-      body { padding: 24px; background: #f1f5f9; }
-      .sheet { background: #fff; padding: 28px 34px; border-radius: 8px; box-shadow: 0 4px 20px rgba(15,23,42,0.08); }
+      body { padding: 24px; background: #e9edf2; }
+      .sheet { background: #fff; padding: 28px 34px; border-radius: 6px; box-shadow: 0 6px 24px rgba(15,23,42,0.1); }
     }
   </style>
 </head>
@@ -178,6 +186,19 @@ export function ResumeExportModal({
     const a = document.createElement('a');
     a.href = url;
     a.download = `优化版简历_${targetRole.replace(/[\\/:*?"<>|\s]+/g, '_')}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadHtml = () => {
+    const editableHtml = buildPrintableResumeHtml(filledResumeText, targetRole)
+      .replace('<div class="sheet">', '<div class="sheet" contenteditable="true">')
+      .replace(/<script>[\s\S]*?<\/script>/, '');
+    const blob = new Blob([editableHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `优化版简历_${targetRole.replace(/[\\/:*?"<>|\s]+/g, '_')}.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -306,7 +327,16 @@ export function ResumeExportModal({
               className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium"
             >
               <Download className="h-3.5 w-3.5" />
-              导出文件
+              导出 MD
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadHtml}
+              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium"
+            >
+              <Download className="h-3.5 w-3.5" />
+              导出可编辑 HTML
             </button>
 
             <button

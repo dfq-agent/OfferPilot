@@ -6,13 +6,17 @@ import Link from 'next/link';
 import {
   ArrowRight,
   CheckCircle2,
+  Copy,
   FileCheck2,
   FolderGit2,
   GitBranch,
   History,
   Loader2,
+  Lock,
+  MessageSquareQuote,
   Play,
   Sparkles,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { DiffViewer, type SuggestionItem } from '@/components/DiffViewer';
@@ -62,6 +66,7 @@ interface AnalysisResult {
   missingKeywords?: string[];
   keepAsIs?: string[];
   repoFactCheck?: string[];
+  hrGreeting?: string;
   trace?: {
     status: 'ok' | 'fallback';
     detail: string;
@@ -100,6 +105,10 @@ export default function HomePage() {
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [activePresetId, setActivePresetId] = useState('');
   const [activeTab, setActiveTab] = useState<'overview' | 'diff' | 'outline'>('overview');
+  const [copiedGreeting, setCopiedGreeting] = useState(false);
+  const [copiedOutline, setCopiedOutline] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
 
   const loadHistory = async () => {
     try {
@@ -342,6 +351,52 @@ export default function HomePage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleDeleteHistoryItem = async (id: string) => {
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/resume/analyses/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setHistoryList((prev) => prev.filter((item) => item.id !== id));
+        if (analysis?.id === id) setAnalysis(null);
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleClearAllHistory = async () => {
+    if (!confirmClearHistory) {
+      setConfirmClearHistory(true);
+      return;
+    }
+    const res = await fetch('/api/resume/analyze', { method: 'DELETE' });
+    if (res.ok) {
+      setHistoryList([]);
+      setAnalysis(null);
+      setConfirmClearHistory(false);
+    }
+  };
+
+  const handleCopyGreeting = async () => {
+    if (!analysis?.hrGreeting) return;
+    await navigator.clipboard.writeText(analysis.hrGreeting);
+    setCopiedGreeting(true);
+    setTimeout(() => setCopiedGreeting(false), 2000);
+  };
+
+  const handleCopyOutline = async () => {
+    if (!analysis?.outline?.length) return;
+    const text = analysis.outline
+      .map(
+        (q, idx) =>
+          `第 ${idx + 1} 题 [${q.category}]（出处：${q.sourceBasis}）\n问题：${q.question}\n追问点：${q.followUpFocus}`
+      )
+      .join('\n\n');
+    await navigator.clipboard.writeText(text);
+    setCopiedOutline(true);
+    setTimeout(() => setCopiedOutline(false), 2000);
+  };
+
   const handleStartInterview = async () => {
     if (!analysis) return;
     setStartingInterview(true);
@@ -385,21 +440,21 @@ export default function HomePage() {
           <div className="minimal-card flex max-w-sm flex-col items-center rounded-2xl border-zinc-600 px-10 py-10 text-center">
             <Upload className="mb-3 h-7 w-7 text-zinc-100" />
             <p className="text-base font-semibold text-white">松手即可解析简历</p>
-            <p className="mt-1.5 text-xs text-zinc-400">支持 PDF / TXT / MD，自动识别岗位方向</p>
+            <p className="mt-1.5 text-xs text-zinc-400">支持 PDF / Word (.docx) / TXT / MD，自动识别岗位方向</p>
           </div>
         </div>
       )}
 
-      {/* 极简纯净标题区（零多余装饰框） */}
+      {/* 极简纯净标题区 */}
       <section className="max-w-3xl space-y-3 pt-2">
         <p className="text-xs font-medium tracking-wide text-zinc-500">
           计算机全方向 · 简历优化与全真技术模拟面试
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-4xl">
           改出能过初筛的简历，直接进入真实技术面试。
         </h1>
         <p className="text-sm leading-relaxed text-zinc-400">
-          支持 Java、C++、Go、Python、前端、AI 全栈与测试开发等方向。拖入简历即可对标真实岗位要求、核查 GitHub 项目源码，改完直接开启先问答、达标后手撕代码的全真模拟面。
+          支持 Java、C++、Go、Python、Android、前端、AI 全栈与测试开发等方向。直接拖入 PDF 或 Word (.docx) 简历即可对标岗位要求、逐句防瞎编改写，改完马上进入一对一项目追问与多语言代码考核。
         </p>
       </section>
 
@@ -449,13 +504,13 @@ export default function HomePage() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-zinc-300">简历内容（支持拖入 PDF）</label>
+              <label className="text-xs font-medium text-zinc-300">简历内容（支持 PDF / Word .docx）</label>
               <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 hover:border-zinc-700 hover:text-white">
                 <Upload className="h-3 w-3" />
                 {uploading ? '解析中...' : '上传文件'}
                 <input
                   type="file"
-                  accept=".pdf,.txt,.md"
+                  accept=".pdf,.docx,.txt,.md"
                   onChange={handleFileUpload}
                   className="hidden"
                 />
@@ -468,7 +523,7 @@ export default function HomePage() {
                 setRawResume(e.target.value);
                 setActivePresetId('');
               }}
-              placeholder="把本地 PDF / TXT / MD 简历直接拖到页面任意处，或在此粘贴文字..."
+              placeholder="把本地 PDF / Word (.docx) / TXT / MD 简历直接拖到页面任意处，或在此粘贴文字..."
               className="minimal-input w-full rounded-xl p-3.5 text-xs leading-relaxed"
             />
             {uploadedFileName && (
@@ -551,12 +606,17 @@ export default function HomePage() {
             {analyzing ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                正在诊断简历与核查源码...
+                正在诊断简历与生成考纲...
               </>
             ) : (
               <>开始简历诊断与出题</>
             )}
           </button>
+
+          <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+            <Lock className="h-3 w-3 shrink-0 text-emerald-400/80" />
+            <span>你的简历仅保存在本浏览器独立隔离空间，他人不可见，可随时一键清空</span>
+          </p>
         </form>
 
         {/* 右侧诊断结果 */}
@@ -753,6 +813,37 @@ export default function HomePage() {
                     </div>
                   )}
 
+                  {analysis.hrGreeting && (
+                    <div className="minimal-card rounded-2xl p-5">
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
+                          <MessageSquareQuote className="h-3.5 w-3.5 text-emerald-400" />
+                          Boss 直聘 / 投递打招呼话术（基于简历真实亮点）
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCopyGreeting}
+                          className="minimal-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px]"
+                        >
+                          {copiedGreeting ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                              已复制
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              复制话术
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <p className="rounded-xl bg-zinc-950/70 p-3.5 text-xs leading-relaxed text-zinc-300">
+                        {analysis.hrGreeting}
+                      </p>
+                    </div>
+                  )}
+
                   {analysis.repoSummary && (
                     <div className="minimal-card rounded-2xl p-5">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -819,6 +910,28 @@ export default function HomePage() {
               {/* TAB 3: 面试考纲 */}
               {activeTab === 'outline' && (
                 <div className="minimal-card space-y-3 rounded-2xl p-5">
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <span className="text-xs font-medium text-zinc-300">
+                      针对你这份简历生成的高频追问清单
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyOutline}
+                      className="minimal-btn-secondary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px]"
+                    >
+                      {copiedOutline ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                          已复制考纲
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          复制全部考纲
+                        </>
+                      )}
+                    </button>
+                  </div>
                   {analysis.outline.map((q, idx) => (
                     <div
                       key={q.id || idx}
@@ -846,9 +959,23 @@ export default function HomePage() {
       {/* 历史记录 */}
       {historyList.length > 0 && (
         <section className="space-y-3 border-t border-zinc-800/80 pt-7">
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-            <History className="h-3.5 w-3.5" />
-            历史诊断与面试记录
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
+              <History className="h-3.5 w-3.5" />
+              我的历史诊断与面试记录（仅本设备可见）
+            </div>
+            <button
+              type="button"
+              onClick={handleClearAllHistory}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                confirmClearHistory
+                  ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
+                  : 'border-zinc-800 text-zinc-500 hover:border-rose-500/40 hover:text-rose-300'
+              }`}
+            >
+              <Trash2 className="h-3 w-3" />
+              {confirmClearHistory ? '再次点击确认清空全部' : '清空全部记录'}
+            </button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {historyList.map((item) => (
@@ -861,9 +988,20 @@ export default function HomePage() {
                     <span className="truncate text-xs font-medium text-zinc-100">
                       {item.targetRole}
                     </span>
-                    <span className="shrink-0 font-mono text-xs font-semibold text-zinc-300">
-                      {item.overallScore} 分
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-zinc-300">
+                        {item.overallScore} 分
+                      </span>
+                      <button
+                        type="button"
+                        disabled={deletingId === item.id}
+                        onClick={() => handleDeleteHistoryItem(item.id)}
+                        title="删除这条记录"
+                        className="rounded p-1 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <p className="mt-1 truncate text-[11px] text-zinc-500">
                     {item.detectedTrack ? `${item.detectedTrack} · ` : ''}

@@ -161,6 +161,7 @@ export async function callLlmJson<T>(options: {
   schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   temperature?: number;
   maxTokens?: number;
+  signal?: AbortSignal;
 }): Promise<{ data: T; tokensUsed: number; latencyMs: number; provider: string }> {
   let lastError: unknown;
   let totalTokens = 0;
@@ -170,6 +171,9 @@ export async function callLlmJson<T>(options: {
   const baseMessages: ChatMessage[] = [{ role: 'user', content: options.prompt }];
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (options.signal?.aborted) {
+      throw new Error('LLM_REQUEST_ABORTED');
+    }
     const msgs: ChatMessage[] =
       attempt === 0
         ? baseMessages
@@ -193,6 +197,7 @@ export async function callLlmJson<T>(options: {
       messages: msgs,
       temperature: options.temperature ?? 0.15,
       maxTokens: options.maxTokens ?? 3200,
+      signal: options.signal,
     });
 
     totalTokens += res.tokensUsed;

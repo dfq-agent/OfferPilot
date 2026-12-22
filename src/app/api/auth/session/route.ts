@@ -2,10 +2,17 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { clearSessionCookie, setSessionCookie } from '@/lib/auth';
+import {
+  clearSessionCookie,
+  createFreshGuestUser,
+  getCurrentUser,
+  isGuestEmail,
+  LEGACY_SHARED_DEMO_EMAIL,
+  setSessionCookie,
+} from '@/lib/auth';
 
 const AuthSchema = z.object({
-  mode: z.enum(['demo', 'login', 'register']),
+  mode: z.enum(['guest', 'demo', 'login', 'register']),
   email: z.string().email('请输入正确的邮箱格式').optional(),
   password: z.string().min(4, '密码至少需要 4 位').optional(),
   name: z.string().max(30, '昵称不能超过 30 个字').optional(),
@@ -15,32 +22,52 @@ export async function POST(req: Request) {
   try {
     const body = AuthSchema.parse(await req.json());
 
-    if (body.mode === 'demo') {
-      const demo = await prisma.user.findUnique({
-        where: { email: 'demo@offerpilot.dev' },
-        select: { id: true, email: true, name: true, role: true },
+    // 无论是 guest 还是兼容旧客户端的 demo，一律创建全新的浏览器独立匿名空间，彻底杜绝共享账号串数据
+    if (body.mode === 'guest' || body.mode === 'demo') {
+      const guest = await createFreshGuestUser();
+      return NextResponse.json({
+        user: { id: guest.id, email: guest.email, name: guest.name, role: guest.role },
       });
-      if (!demo) {
-        return NextResponse.json({ error: 'Demo 账号未初始化' }, { status: 500 });
-      }
-      await setSessionCookie(demo.id);
-      return NextResponse.json({ user: demo });
     }
 
     if (!body.email || !body.password) {
       return NextResponse.json({ error: '请填写邮箱和密码' }, { status: 400 });
     }
 
+    const normalizedEmail = body.email.trim().toLowerCase();
+    if (normalizedEmail === LEGACY_SHARED_DEMO_EMAIL || isGuestEmail(normalizedEmail)) {
+      return NextResponse.json({ error: '该邮箱为系统保留地址，请使用你的常用邮箱' }, { status: 400 });
+    }
+
     if (body.mode === 'register') {
-      const existing = await prisma.user.findUnique({ where: { email: body.email } });
+      const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
       if (existing) {
         return NextResponse.json({ error: '该邮箱已注册，请直接登录' }, { status: 409 });
       }
       const passwordHash = await bcrypt.hash(body.password, 10);
+      const displayName = body.name?.trim() || normalizedEmail.split('@')[0];
+
+      // 如果当前浏览器处于独立匿名空间，直接原地升级该账号，完整保留刚刚诊断过的简历与面试记录
+      const current = await getCurrentUser();
+      if (current && current.role === 'guest' && isGuestEmail(current.email)) {
+        const upgraded = await prisma.user.update({
+          where: { id: current.id },
+          data: {
+            email: normalizedEmail,
+            name: displayName,
+            passwordHash,
+            role: 'user',
+          },
+          select: { id: true, email: true, name: true, role: true },
+        });
+        await setSessionCookie(upgraded.id);
+        return NextResponse.json({ user: upgraded, migratedGuestData: true });
+      }
+
       const user = await prisma.user.create({
         data: {
-          email: body.email,
-          name: body.name?.trim() || body.email.split('@')[0],
+          email: normalizedEmail,
+          name: displayName,
           passwordHash,
           role: 'user',
         },
@@ -51,9 +78,9 @@ export async function POST(req: Request) {
     }
 
     // login
-    const user = await prisma.user.findUnique({ where: { email: body.email } });
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user) {
-      return NextResponse.json({ error: '账号不存在' }, { status: 401 });
+      return NextResponse.json({ error: '账号不存在，请先注册' }, { status: 401 });
     }
     const ok = await bcrypt.compare(body.password, user.passwordHash);
     if (!ok) {

@@ -6,9 +6,10 @@ import { getOrCreateDemoUser } from '@/lib/auth';
 const CodeSubmitSchema = z.object({
   problemSlug: z.string().min(1),
   code: z.string().min(1).max(15000),
+  language: z.enum(['javascript', 'java', 'python', 'cpp', 'go']).optional().default('javascript'),
   passedCount: z.number().int().min(0),
-  totalCount: z.number().int().min(1),
-  status: z.enum(['passed', 'failed', 'timeout', 'error']),
+  totalCount: z.number().int().min(0),
+  status: z.enum(['passed', 'failed', 'timeout', 'error', 'reviewed']),
   durationMs: z.number().int().min(0),
   results: z.array(z.any()),
 });
@@ -42,14 +43,17 @@ export async function POST(
       },
     });
 
-    // 记录沙箱执行轨迹到会话
+    // 记录代码提交轨迹到会话
     const prevTraces = JSON.parse(session.agentTraceJson);
     prevTraces.push({
-      node: 'web_worker_sandbox',
-      roleLabel: 'Web Worker 代码沙箱',
-      status: body.status === 'passed' ? 'ok' : 'fallback',
+      node: body.status === 'reviewed' ? 'multilang_code_review' : 'web_worker_sandbox',
+      roleLabel: body.status === 'reviewed' ? `${body.language.toUpperCase()} 代码评审` : 'Web Worker 代码沙箱',
+      status: body.status === 'passed' || body.status === 'reviewed' ? 'ok' : 'fallback',
       durationMs: body.durationMs,
-      detail: `题目 ${body.problemSlug} 判题状态: ${body.status}（通过 ${body.passedCount}/${body.totalCount}）`,
+      detail:
+        body.status === 'reviewed'
+          ? `提交 ${body.language.toUpperCase()} 代码（题目 ${body.problemSlug}）交由面试官逐行审查`
+          : `题目 ${body.problemSlug} 判题状态: ${body.status}（通过 ${body.passedCount}/${body.totalCount}）`,
       timestamp: new Date().toISOString(),
     });
 

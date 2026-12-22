@@ -160,6 +160,33 @@ export const SAMPLE_TRACKS: SampleTrackPreset[] = [
 1. 计算机相关专业，至少熟练掌握一门编程语言（Python / JS / Java）；
 2. 熟悉 HTTP 协议、抓包分析、SQL 校验、Pytest/Playwright/JMeter 等主流工具，逻辑严谨。`,
   },
+  {
+    id: 'android-mobile',
+    label: 'Android / 移动开发',
+    targetRole: 'Android 客户端开发实习生',
+    githubUrl: '',
+    resume: `姓名：林同学 | 软件工程 本科（2023.09 - 2027.06）| 英语四级（CET-4）
+意向岗位：Android 客户端开发实习生（上海 / 杭州 / 北京）
+
+【专业技能】
+- 熟悉 Java / Kotlin 基础、面向对象与多线程并发，了解常用数据结构与算法
+- 熟悉 Android 四大组件、Activity/Fragment 生命周期、RecyclerView 与 WebView 混合开发
+- 熟悉 OkHttp / Retrofit 网络请求封装与 SQLite 本地数据存储，了解基础抓包与内存排查
+
+【项目经历】
+1. 跨端诗词学习与在线对战 App（毕业设计）
+- 负责 Android 原生端页面开发、倒计时答题界面与 WebView 研读页集成，对接 Node.js 后端完成双人对战。
+- 实现了房间号匹配、接口轮询同步题目状态和防重复提交逻辑，支持断网提示与赛后错题复盘。`,
+    jd: `岗位：Android 客户端开发工程师（校招 / 实习）
+地点：上海 / 杭州 / 北京 / 深圳
+岗位职责：
+1. 参与核心 Android App 业务模块设计与开发，保障界面流畅度、弱网稳定性与机型兼容性；
+2. 负责客户端网络层封装、本地缓存一致性、页面生命周期管理与 WebView 混合交互优化；
+3. 参与线上崩溃（ANR / OOM）排查与启动耗时、包体积等专项性能优化。
+任职要求：
+1. 计算机相关专业本科及以上，扎实的 Java / Kotlin 基础与 Android 核心组件原理；
+2. 熟悉常见网络协议、多线程通信（Handler / 协程）与移动端常见性能排查方法。`,
+  },
 ];
 
 export const SAMPLE_RESUME = SAMPLE_TRACKS[0].resume;

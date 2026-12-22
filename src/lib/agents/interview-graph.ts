@@ -58,6 +58,7 @@ export const OutlineDiagnosisSchema = z.object({
   gaps: z.array(z.string()).min(1).transform((a) => a.slice(0, 6)),
   suggestions: z.array(ResumeSuggestionSchema).min(1).transform((a) => a.slice(0, 5)),
   outline: z.array(OutlineQuestionSchema).min(3).transform((a) => a.slice(0, 6)),
+  hrGreeting: z.string().default(''),
   recommendedProblemSlug: z.string().default('two-sum'),
 });
 
@@ -141,12 +142,21 @@ function isJsOrFrontendTrack(roleOrTrack: string): boolean {
   );
 }
 
-function detectTrackHeuristic(text: string): {
+export function detectTrackHeuristic(text: string): {
   track: string;
   role: string;
   jd: string;
   defaultSlug: string;
 } {
+  if (/(Android|Kotlin|Jetpack|Activity|Fragment|WebView|iOS|Swift|Flutter|移动客户端)/i.test(text)) {
+    return {
+      track: 'Android / 移动客户端开发',
+      role: 'Android 客户端开发实习生',
+      jd:
+        '岗位职责：\n1. 参与核心 Android App 业务模块研发，保障页面流畅度、弱网状态同步与机型兼容性；\n2. 负责网络请求封装、本地 SQLite/缓存一致性、生命周期管理与 WebView 混合交互优化；\n3. 参与 ANR / OOM 排查与启动耗时、稳定性专项治理。\n任职要求：\n1. 计算机相关专业本科及以上，扎实的 Java / Kotlin 基础与常见数据结构算法能力；\n2. 熟悉 Android 四大组件、Handler/协程异步通信、HTTP 网络协议与基础性能定位手段。',
+      defaultSlug: 'lru-cache',
+    };
+  }
   if (/(测试开发|SDET|Pytest|Playwright|Selenium|JMeter|黑盒|白盒|用例设计)/i.test(text)) {
     return {
       track: '测试开发 (SDET)',
@@ -321,6 +331,7 @@ export async function runOutlineAgent(params: {
 - Go 后端方向：重点审视 GMP 并发与 Context 超时控制、Channel/锁竞争、gRPC/微服务治理、pprof 性能分析；
 - Python 算法 / 数据 / AI 工程方向：重点审视数据集切分防泄露、离线评测基线与消融对比（Recall/F1/P95/TTFT）、Bad Case 归因与 FastAPI 推理吞吐优化；
 - 测试开发 (SDET) 方向：重点审视测试分层策略、边界与越权/并发用例设计、Pytest/Playwright/JMeter 自动化框架与 CI/CD 缺陷闭环率；
+- Android / 移动客户端方向：重点审视 Java/Kotlin 基础、四大组件与生命周期管理、弱网同步与防重复提交、内存泄漏/ANR/OOM 排查与真机兼容性验证；
 - 前端 / AI 全栈方向：重点审视复杂状态与首屏渲染性能、TypeScript 契约、后端鉴权防越权（IDOR）、流式交互中止、大模型容错兜底与真实定量评测。
 
 请以极其客观、坦诚、让计算机求职者真正信服的标准完成诊断，严格遵守以下 7 条铁律：
@@ -393,6 +404,7 @@ ${repoContextText.slice(0, 5200)}
       "followUpFocus": "面试官要重点追问的底层原理与边界点"
     }
   ],
+  "hrGreeting": "一段 80-130 字、真实不油腻、可直接发 Boss 直聘或招聘邮箱的打招呼话术（只基于简历真实技术栈与项目亮点，绝不瞎吹数据）",
   "recommendedProblemSlug": "lru-cache"
 }`;
 
@@ -402,7 +414,8 @@ ${repoContextText.slice(0, 5200)}
       prompt,
       schema: OutlineDiagnosisSchema,
       temperature: 0.2,
-      maxTokens: 4800,
+      maxTokens: 3600,
+      signal: AbortSignal.timeout(21_000),
     });
 
     const diagnosis = { ...res.data };
@@ -505,8 +518,8 @@ function buildFallbackDiagnosis(
       '具备独立项目闭环与动手实践经历',
     ],
     gaps: [
-      '当前触发了本地兜底诊断（未命中实时 DeepSeek 返回），建议点击重新诊断获取深度逐句分析',
-      '部分项目描述缺少架构取舍理由与可复现的性能量化指标',
+      '部分项目描述缺少架构取舍理由与可复现的性能量化指标（建议补充真实自测或压测数据）',
+      '可点击「重新诊断」在网络空闲时获取更细粒度的 AI 逐句改写建议',
     ],
     suggestions: [
       {
@@ -575,6 +588,7 @@ function buildFallbackDiagnosis(
         followUpFocus: '边界条件、复杂度分析、代码可读性',
       },
     ],
+    hrGreeting: `您好！我是计算机相关专业应届生，应聘贵司「${targetRole}」。平时主攻 ${h.track} 方向，有独立可运行的实战项目与工程排查经验，简历已附上，期待有机会沟通并尽快到岗参与业务开发！`,
     recommendedProblemSlug: h.defaultSlug,
   };
 }
@@ -830,7 +844,7 @@ ${state.outlineSummary}
 【候选人 GitHub 源码摘要】
 ${state.repoSummary || '（无仓库信息，聚焦简历项目）'}
 
-${state.codeContext ? `【最新浏览器代码沙箱真实执行结果】\n${state.codeContext}` : ''}`;
+${state.codeContext ? `【候选人最新提交的代码与评测上下文】\n${state.codeContext}` : ''}`;
 }
 
 /**
@@ -843,17 +857,18 @@ async function codingUnlockNode(
   const alreadyCoding = state.stage === 'coding';
   const branch: RouteBranchType = alreadyCoding ? 'coding_follow_up' : 'coding_gate_passed';
   const handoffMessage = alreadyCoding
-    ? `代码考场协同：结合沙箱真实判题结果追问复杂度与边界修复`
+    ? `代码考场协同：结合提交代码与判题结果追问逻辑边界与复杂度优化`
     : `🎉 评分门控通过（${state.avgScore} ≥ ${CODING_UNLOCK_SCORE} 分）→ 自动解锁并切入代码手撕考场！`;
 
   const stageInstruction = alreadyCoding
     ? `【当前处于代码手撕考核阶段】
-- 如果下方提供了代码沙箱的真实测试结果：请精准引用未通过/超时的具体用例与报错信息，追问候选人如何修复边界条件与优化时间/空间复杂度；如果全部通过，追问更优复杂度或工程扩展场景。
-- 回复精炼自然、适合数字人语音朗读（140-230 字以内，不要堆砌大量 Markdown 符号）。`
+- 如果下方提供了 JavaScript 沙箱真实测试结果：请精准引用未通过/超时的具体用例与报错信息，追问候选人如何修复边界条件与优化时间/空间复杂度；如果全部通过，追问更优复杂度或工程扩展场景。
+- 如果下方提供的是 Java / Python / C++ / Go 等多语言代码评审请求（未在浏览器本地编译运行）：请扮演严谨技术面试官逐行静态审查逻辑正确性、空值/重复/越界等边界隐患、时间与空间复杂度，先明确肯定写对的地方，再指出最关键的 1-2 个漏洞或可优化点并追问。
+- 回复精炼自然、适合口头交流（150-260 字以内，不要堆砌大量 Markdown 符号）。`
     : `【🎉 项目深挖综合得分 ${state.avgScore} 分，已达到 ${CODING_UNLOCK_SCORE} 分准入门槛，现正式切入代码手撕考场！】
-- 先用 1-2 句话肯定候选人刚才项目深挖中答得扎实的点，明确告知「你的项目基础已达标，现在正式解锁右侧代码手撕考场」；
-- 引导候选人在右侧 Monaco 代码编辑器完成当前算法题并点击「运行全部用例」，完成后把判题结果发回给你继续追问；
-- 口吻专业自然、适合数字人语音播报，控制在 140-210 字内。`;
+- 先用 1-2 句话肯定候选人刚才项目深挖中答得扎实的点，明确告知「你的项目基础已达标，现在正式解锁右侧在线代码考场」；
+- 提示候选人：右侧默认支持 JavaScript 沙箱真跑用例，如果主语言是 Java / Python / C++ / Go 也可以在编辑器右上角切换语言写完后直接提交给你评审；
+- 口吻专业自然，控制在 140-220 字内。`;
 
   return {
     nextStage: 'coding',

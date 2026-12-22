@@ -29,9 +29,9 @@ export default function SandboxPracticePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-800/80 pb-5">
         <div>
-          <h1 className="text-xl font-semibold text-white">校招高频算法练习</h1>
+          <h1 className="text-xl font-semibold text-white">校招高频手撕练习</h1>
           <p className="mt-1 text-xs text-zinc-400">
-            浏览器本地安全沙箱运行公开与隐藏测试用例，2 秒超时自动终止防死循环。
+            JavaScript 支持浏览器沙箱直接运行公开与隐藏测试用例（2 秒超时保护），也支持切换 Java / Python / C++ / Go 练习思路。
           </p>
         </div>
         <span className="text-xs text-zinc-500">共 {problems.length} 道题</span>

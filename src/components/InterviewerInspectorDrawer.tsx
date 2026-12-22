@@ -66,9 +66,9 @@ export function InterviewerInspectorDrawer({
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
           <div>
-            <h3 className="text-sm font-semibold text-white">考官后台监测（答辩与复盘视角）</h3>
+            <h3 className="text-sm font-semibold text-white">面试评分与阶段进度</h3>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              面试期间默认隐藏，不影响候选人专注作答
+              实时查看当前四维表现、薄弱项提醒与编程环节解锁进度
             </p>
           </div>
           <button
@@ -122,7 +122,7 @@ export function InterviewerInspectorDrawer({
                 }}
                 className="minimal-btn-secondary mt-3 w-full rounded-lg py-2 text-xs font-medium"
               >
-                答辩 / 练习模式：直接进入手撕代码环节
+                提前进入现场编程环节
               </button>
             )}
           </div>

@@ -4,6 +4,15 @@ import { prisma } from './prisma';
 
 const COOKIE_NAME = 'offerpilot_session';
 const SECRET = process.env.SESSION_SECRET || 'offerpilot-dev-secret-2026';
+export const LEGACY_SHARED_DEMO_EMAIL = 'demo@offerpilot.dev';
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  createdAt: Date;
+}
 
 function sign(payload: string): string {
   const hmac = crypto.createHmac('sha256', SECRET).update(payload).digest('hex');
@@ -21,6 +30,10 @@ function verify(token: string): string | null {
   return ok ? payload : null;
 }
 
+export function isGuestEmail(email: string): boolean {
+  return email.endsWith('@guest.offerpilot.local');
+}
+
 export async function setSessionCookie(userId: string) {
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, sign(userId), {
@@ -28,7 +41,7 @@ export async function setSessionCookie(userId: string) {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: 60 * 60 * 24 * 14,
+    maxAge: 60 * 60 * 24 * 30,
   });
 }
 
@@ -37,7 +50,7 @@ export async function clearSessionCookie() {
   cookieStore.delete(COOKIE_NAME);
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(COOKIE_NAME)?.value;
   if (!raw) return null;
@@ -50,29 +63,33 @@ export async function getCurrentUser() {
 }
 
 /**
- * 若未登录，自动降级为内置 Demo 体验账号（实现 5 秒免注册即开即用，同时保持用户数据按 userId 隔离）
+ * 为当前浏览器分配一个完全独立的匿名隔离账号，避免多同学访问时串看到彼此的简历与面试记录
  */
-export async function getOrCreateDemoUser() {
-  const current = await getCurrentUser();
-  if (current) return current;
-
-  let demo = await prisma.user.findUnique({
-    where: { email: 'demo@offerpilot.dev' },
+export async function createFreshGuestUser(): Promise<SessionUser> {
+  const guestToken = crypto.randomBytes(6).toString('hex');
+  const guest = await prisma.user.create({
+    data: {
+      email: `guest_${guestToken}@guest.offerpilot.local`,
+      name: `访客_${guestToken.slice(0, 4).toUpperCase()}`,
+      passwordHash: `guest-isolated-${crypto.randomBytes(16).toString('hex')}`,
+      role: 'guest',
+    },
     select: { id: true, email: true, name: true, role: true, createdAt: true },
   });
-
-  if (!demo) {
-    demo = await prisma.user.create({
-      data: {
-        email: 'demo@offerpilot.dev',
-        name: '春招体验同学（Demo）',
-        passwordHash: 'demo-seeded-account',
-        role: 'demo',
-      },
-      select: { id: true, email: true, name: true, role: true, createdAt: true },
-    });
-  }
-
-  await setSessionCookie(demo.id);
-  return demo;
+  await setSessionCookie(guest.id);
+  return guest;
 }
+
+/**
+ * 获取当前会话用户；若未登录或仍停留在旧版共享 Demo 账号，则自动分配独立匿名隔离账号
+ */
+export async function getOrCreateSessionUser(): Promise<SessionUser> {
+  const current = await getCurrentUser();
+  if (current && current.email !== LEGACY_SHARED_DEMO_EMAIL && current.role !== 'demo') {
+    return current;
+  }
+  return createFreshGuestUser();
+}
+
+/** 兼容旧引用别名：统一走按浏览器严格隔离的匿名会话 */
+export const getOrCreateDemoUser = getOrCreateSessionUser;

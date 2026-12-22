@@ -20,6 +20,9 @@ export default function RootLayout({
         <main className="mx-auto max-w-[1360px] px-4 py-7 sm:px-6 lg:py-9">
           {children}
         </main>
+        <footer className="mt-12 border-t border-zinc-900 py-6 text-center text-[11px] text-zinc-500">
+          OfferPilot · 面向计算机专业同学的简历诊断与模拟面试助手 · 独立浏览器隐私空间，记录可随时一键清空
+        </footer>
       </body>
     </html>
   );
