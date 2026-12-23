@@ -5,17 +5,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Briefcase,
+  Calendar,
   Check,
   ChevronDown,
   ChevronUp,
   Compass,
   Copy,
+  ExternalLink,
   Flame,
   Loader2,
   Play,
   Plus,
   ShieldAlert,
   Sparkles,
+  Tag,
   Target,
   Trash2,
   X,
@@ -72,7 +75,52 @@ const STATUS_META: Record<ApplicationItem['status'], { label: string; color: str
   },
 };
 
-const CHANNELS = ['Boss直聘', '牛客实习', '官网直投', 'V2EX / 掘金', '小红书研发直招', '校友内推'];
+interface AppExtraMeta {
+  noWrittenTest: boolean;
+  deadline: string; // YYYY-MM-DD or ''
+  referralCode: string;
+  memo: string;
+}
+
+function parseAppMeta(notes: string): AppExtraMeta {
+  if (!notes) return { noWrittenTest: false, deadline: '', referralCode: '', memo: '' };
+  try {
+    const parsed = JSON.parse(notes);
+    if (parsed && parsed.__opAppMeta === 1) {
+      return {
+        noWrittenTest: Boolean(parsed.noWrittenTest),
+        deadline: typeof parsed.deadline === 'string' ? parsed.deadline : '',
+        referralCode: typeof parsed.referralCode === 'string' ? parsed.referralCode : '',
+        memo: typeof parsed.memo === 'string' ? parsed.memo : '',
+      };
+    }
+  } catch {
+    // legacy plain-text notes
+  }
+  return { noWrittenTest: false, deadline: '', referralCode: '', memo: notes };
+}
+
+function serializeAppMeta(meta: AppExtraMeta): string {
+  if (!meta.noWrittenTest && !meta.deadline && !meta.referralCode) {
+    return meta.memo.trim();
+  }
+  return JSON.stringify({
+    __opAppMeta: 1,
+    noWrittenTest: meta.noWrittenTest,
+    deadline: meta.deadline.trim(),
+    referralCode: meta.referralCode.trim(),
+    memo: meta.memo.trim(),
+  });
+}
+
+function getDeadlineDaysLeft(deadline: string): number | null {
+  if (!deadline) return null;
+  const ts = Date.parse(`${deadline}T23:59:59`);
+  if (Number.isNaN(ts)) return null;
+  return Math.ceil((ts - Date.now()) / (24 * 60 * 60 * 1000));
+}
+
+const CHANNELS = ['Boss直聘', 'Offerbiu 情报库', '牛客实习', '官网直投', 'V2EX / 掘金', '小红书研发直招', '校友内推'];
 
 export default function ApplyWarRoomPage() {
   const router = useRouter();
@@ -82,6 +130,8 @@ export default function ApplyWarRoomPage() {
   const [todayAppliedCount, setTodayAppliedCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [onlyNoTest, setOnlyNoTest] = useState(false);
+  const [onlyUrgent7d, setOnlyUrgent7d] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [copiedId, setCopiedId] = useState('');
@@ -93,6 +143,9 @@ export default function ApplyWarRoomPage() {
   const [city, setCity] = useState('');
   const [channel, setChannel] = useState('Boss直聘');
   const [status, setStatus] = useState<ApplicationItem['status']>('planned');
+  const [noWrittenTest, setNoWrittenTest] = useState(false);
+  const [deadline, setDeadline] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [jdText, setJdText] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -152,6 +205,12 @@ export default function ApplyWarRoomPage() {
           channel,
           status,
           jdText: jdText.trim(),
+          notes: serializeAppMeta({
+            noWrittenTest,
+            deadline,
+            referralCode,
+            memo: '',
+          }),
           autoGenerateIcebreaker: true,
         }),
       });
@@ -162,6 +221,9 @@ export default function ApplyWarRoomPage() {
       setCompany('');
       setRole('');
       setCity('');
+      setNoWrittenTest(false);
+      setDeadline('');
+      setReferralCode('');
       setJdText('');
       setShowAddForm(false);
       flash('ok', `已添加「${data.application.company}」并为你生成 Boss 前 17 字破冰句！`);
@@ -192,6 +254,21 @@ export default function ApplyWarRoomPage() {
   const handleDelete = async (id: string) => {
     setApps((prev) => prev.filter((a) => a.id !== id));
     await fetch(`/api/applications?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+  };
+
+  const handleToggleNoWrittenTest = async (app: ApplicationItem) => {
+    const cur = parseAppMeta(app.notes);
+    const nextNotes = serializeAppMeta({ ...cur, noWrittenTest: !cur.noWrittenTest });
+    setApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, notes: nextNotes } : a)));
+    try {
+      await fetch('/api/applications', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: app.id, notes: nextNotes }),
+      });
+    } catch {
+      loadApps();
+    }
   };
 
   const handleStartMockForApp = async (app: ApplicationItem) => {
@@ -248,9 +325,31 @@ export default function ApplyWarRoomPage() {
     }
   };
 
-  const filteredApps = useMemo(
-    () => (filterStatus === 'all' ? apps : apps.filter((a) => a.status === filterStatus)),
-    [apps, filterStatus]
+  const filteredApps = useMemo(() => {
+    return apps.filter((a) => {
+      if (filterStatus !== 'all' && a.status !== filterStatus) return false;
+      const meta = parseAppMeta(a.notes);
+      if (onlyNoTest && !meta.noWrittenTest) return false;
+      if (onlyUrgent7d) {
+        const left = getDeadlineDaysLeft(meta.deadline);
+        if (left === null || left < 0 || left > 7) return false;
+      }
+      return true;
+    });
+  }, [apps, filterStatus, onlyNoTest, onlyUrgent7d]);
+
+  const noTestCount = useMemo(
+    () => apps.filter((a) => parseAppMeta(a.notes).noWrittenTest).length,
+    [apps]
+  );
+
+  const urgent7dCount = useMemo(
+    () =>
+      apps.filter((a) => {
+        const left = getDeadlineDaysLeft(parseAppMeta(a.notes).deadline);
+        return left !== null && left >= 0 && left <= 7;
+      }).length,
+    [apps]
   );
 
   const funnelStats = useMemo(() => {
@@ -301,14 +400,26 @@ export default function ApplyWarRoomPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAddForm((v) => !v)}
-            className="minimal-btn-primary flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold"
-          >
-            <Plus className="h-4.5 w-4.5" />
-            新增目标公司 & 生成 Boss 破冰句
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href="https://www.offerbiu.com/companies/"
+              target="_blank"
+              rel="noreferrer"
+              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl border-[#CBE0D5] bg-[#EBF4F0]/80 px-4 py-2.5 text-sm font-semibold text-[#0F3D2E] hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+              title="前往 Offerbiu 校招信息库筛选 2027 届实习专区、免笔试岗位与内推码"
+            >
+              去 Offerbiu 查 2027 届免笔试与内推码
+              <ExternalLink className="h-4 w-4" />
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowAddForm((v) => !v)}
+              className="minimal-btn-primary flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold"
+            >
+              <Plus className="h-4.5 w-4.5" />
+              新增目标公司 & 生成 Boss 破冰句
+            </button>
+          </div>
         </div>
 
         {/* 今日保底投递 3 家打卡条 */}
@@ -450,6 +561,43 @@ export default function ApplyWarRoomPage() {
               </select>
             </div>
           </div>
+
+          {/* 免笔试 / 截止日期 / 内推码 标签行 */}
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] p-3.5 sm:grid-cols-3 dark:border-[#20362F] dark:bg-[#182823]">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E5E3DA] bg-white px-3.5 py-2 text-sm font-semibold text-[#14261E] transition hover:border-[#0F3D2E] dark:border-[#20362F] dark:bg-[#121E1A] dark:text-white">
+              <input
+                type="checkbox"
+                checked={noWrittenTest}
+                onChange={(e) => setNoWrittenTest(e.target.checked)}
+                className="h-4 w-4 accent-[#0F3D2E]"
+              />
+              <span>免笔试岗位</span>
+              <span className="ml-auto rounded-full bg-[#EBF4F0] px-2 py-0.5 text-[11px] font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
+                优先冲
+              </span>
+            </label>
+
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E3DA] bg-white px-3 py-1.5 dark:border-[#20362F] dark:bg-[#121E1A]">
+              <Calendar className="h-4 w-4 shrink-0 text-[#65786E]" />
+              <span className="shrink-0 text-xs font-semibold text-[#65786E] dark:text-[#889E94]">截止日期</span>
+              <input
+                type="date"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="w-full bg-transparent text-xs font-medium text-[#14261E] outline-none dark:text-white"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-[#E5E3DA] bg-white px-3 py-1.5 dark:border-[#20362F] dark:bg-[#121E1A]">
+              <Tag className="h-4 w-4 shrink-0 text-[#65786E]" />
+              <input
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value)}
+                placeholder="内推码（选填，如 Offerbiu 查到的）"
+                className="w-full bg-transparent text-xs text-[#14261E] placeholder:text-[#889990] outline-none dark:text-white"
+              />
+            </div>
+          </div>
           <textarea
             rows={4}
             value={jdText}
@@ -477,15 +625,15 @@ export default function ApplyWarRoomPage() {
         </form>
       )}
 
-      {/* 漏斗状态筛选栏 */}
-      <div className="flex flex-wrap gap-2">
+      {/* 漏斗状态筛选栏 + 免笔试 / 近 7 天截止快捷筛选 */}
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setFilterStatus('all')}
           className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             filterStatus === 'all'
-              ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
-              : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+              ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C] dark:text-white'
+              : 'border border-[#E5E3DA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/40 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
           }`}
         >
           全部 ({funnelStats.all || 0})
@@ -497,13 +645,38 @@ export default function ApplyWarRoomPage() {
             onClick={() => setFilterStatus(st)}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
               filterStatus === st
-                ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
-                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C] dark:text-white'
+                : 'border border-[#E5E3DA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/40 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
             }`}
           >
             {STATUS_META[st].label} ({funnelStats[st] || 0})
           </button>
         ))}
+
+        <div className="mx-1 hidden h-5 w-px bg-[#D9D6CA] sm:block dark:bg-[#20362F]" />
+
+        <button
+          type="button"
+          onClick={() => setOnlyNoTest((v) => !v)}
+          className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            onlyNoTest
+              ? 'border-[#0F3D2E] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#26916D] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
+              : 'border-[#E5E3DA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/40 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
+          }`}
+        >
+          ✓ 只看免笔试 ({noTestCount})
+        </button>
+        <button
+          type="button"
+          onClick={() => setOnlyUrgent7d((v) => !v)}
+          className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            onlyUrgent7d
+              ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-500/50 dark:bg-amber-500/20 dark:text-amber-200'
+              : 'border-[#E5E3DA] bg-white text-[#3D5248] hover:border-amber-400 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
+          }`}
+        >
+          ⏰ 近 7 天截止 ({urgent7dCount})
+        </button>
       </div>
 
       {/* 投递卡片列表 */}
@@ -532,18 +705,70 @@ export default function ApplyWarRoomPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {filteredApps.map((app) => (
+          {filteredApps.map((app) => {
+            const meta = parseAppMeta(app.notes);
+            const daysLeft = getDeadlineDaysLeft(meta.deadline);
+            return (
             <div key={app.id} className="minimal-card space-y-3.5 rounded-2xl p-5 text-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">{app.company}</h3>
-                    <span className="font-medium text-slate-600 dark:text-slate-300">{app.role}</span>
+                    <h3 className="text-base font-bold text-[#14261E] dark:text-white">{app.company}</h3>
+                    <span className="font-medium text-[#3D5248] dark:text-[#C5D4CD]">{app.role}</span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#65786E] dark:text-[#889E94]">
                     <span>渠道：{app.channel}</span>
                     {app.city && <span>· {app.city}</span>}
                     {app.appliedAt && <span>· 投递于 {app.appliedAt.slice(5, 10)}</span>}
+                  </div>
+                  {/* 免笔试 / 截止日期 / 内推码 标签区 */}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleNoWrittenTest(app)}
+                      title="点击切换「免笔试」标记"
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
+                        meta.noWrittenTest
+                          ? 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
+                          : 'border-dashed border-[#D0CEC2] bg-transparent text-[#889990] hover:border-[#0F3D2E]/50 hover:text-[#0F3D2E] dark:border-[#2D4A40]'
+                      }`}
+                    >
+                      {meta.noWrittenTest ? '✓ 免笔试' : '+ 标免笔试'}
+                    </button>
+
+                    {meta.deadline && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          daysLeft !== null && daysLeft < 0
+                            ? 'bg-slate-200 text-slate-600 line-through dark:bg-slate-800 dark:text-slate-400'
+                            : daysLeft !== null && daysLeft <= 3
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                            : daysLeft !== null && daysLeft <= 7
+                            ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                            : 'bg-[#F1EFE8] text-[#3D5248] dark:bg-[#182823] dark:text-[#C5D4CD]'
+                        }`}
+                      >
+                        <Calendar className="h-3 w-3" />
+                        截止 {meta.deadline.slice(5)}
+                        {daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
+                          ? `（剩 ${daysLeft} 天）`
+                          : daysLeft !== null && daysLeft < 0
+                          ? '（已截止）'
+                          : ''}
+                      </span>
+                    )}
+
+                    {meta.referralCode && (
+                      <button
+                        type="button"
+                        onClick={() => copyText(`ref-${app.id}`, meta.referralCode)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#CBE0D5] bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#0F3D2E] hover:bg-[#EBF4F0] dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#9DE0C3]"
+                        title="点击复制内推码"
+                      >
+                        <Tag className="h-3 w-3" />
+                        {copiedId === `ref-${app.id}` ? '已复制内推码' : `内推码：${meta.referralCode}`}
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -681,7 +906,8 @@ export default function ApplyWarRoomPage() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
