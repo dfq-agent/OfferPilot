@@ -18,12 +18,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <WorkspaceProvider>
           <Navbar />
           <ActiveTargetBar />
-          <WorkflowStepper />
-          <main className="mx-auto min-h-[calc(100vh-140px)] max-w-[1280px] px-4 pt-4 pb-16 sm:px-6">
-            {children}
-          </main>
+          <div className="mx-auto flex min-h-[calc(100vh-140px)] w-full max-w-[1440px] flex-col gap-5 px-4 pt-5 pb-16 sm:px-6 lg:flex-row lg:items-start lg:gap-7">
+            <WorkflowStepper />
+            <main className="min-w-0 flex-1">{children}</main>
+          </div>
           <footer className="border-t border-[#E5E3DA] bg-[#F7F6F1] py-6 text-center text-xs text-[#65786E] dark:border-[#20362F] dark:bg-[#0C1411] dark:text-[#889E94]">
-            OfferPilot 4.0 · 独立隐私空间 · 写改简历 → 按 JD 定制 → 面试准备 → 模拟面试 → 面试复盘 → 回写简历
+            OfferPilot 5.0 · 独立隐私空间 · 写改简历 → 按 JD 定制 → 面试准备 → 模拟面试 → 面试复盘 → 回写简历
           </footer>
         </WorkspaceProvider>
       </body>

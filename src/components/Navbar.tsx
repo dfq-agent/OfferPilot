@@ -244,7 +244,7 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-[#E5E3DA] bg-[#F7F6F1]/92 backdrop-blur-md dark:border-[#20362F] dark:bg-[#0C1411]/92">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
           {/* 左侧：极简品牌 + 单枚「当前目标公司」小胶囊 */}
           <div className="flex min-w-0 items-center gap-3 sm:gap-5">
             <Link href="/" className="flex shrink-0 items-center gap-2.5">
