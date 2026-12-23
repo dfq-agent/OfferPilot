@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   Download,
+  ExternalLink,
   FileCheck2,
   LifeBuoy,
   Loader2,
@@ -24,7 +25,6 @@ import {
   X,
 } from 'lucide-react';
 import { RadarPanel } from '@/components/RadarPanel';
-import { CodeSandboxPanel, type ProblemDTO } from '@/components/CodeSandboxPanel';
 import { InterviewerInspectorDrawer } from '@/components/InterviewerInspectorDrawer';
 import { TermChipsBar } from '@/components/TermChipsBar';
 import { useWorkspace } from '@/components/WorkspaceProvider';
@@ -91,7 +91,7 @@ function renderFormattedText(text: string) {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-bold">
           {part.slice(2, -2)}
         </strong>
       );
@@ -112,8 +112,6 @@ export default function InterviewRoomPage() {
   const { byok, refreshRecentSessions } = useWorkspace();
 
   const [session, setSession] = useState<SessionDetail | null>(null);
-  const [problems, setProblems] = useState<ProblemDTO[]>([]);
-  const [activeSlug, setActiveSlug] = useState('two-sum');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -133,10 +131,10 @@ export default function InterviewRoomPage() {
   const [finishing, setFinishing] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
 
-  // 思考计时器（每题重置）
+  // 思考计时器
   const [elapsedSec, setElapsedSec] = useState(0);
 
-  // 浏览器原生语音转文字（免费零延迟）+ 可选朗读
+  // 浏览器原生语音转文字 + 可选朗读
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [recording, setRecording] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(false);
@@ -162,23 +160,15 @@ export default function InterviewRoomPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [sRes, pRes] = await Promise.all([
-        fetch(`/api/interview/${sessionId}`),
-        fetch('/api/problems'),
-      ]);
+      const sRes = await fetch(`/api/interview/${sessionId}`);
       const sData = await sRes.json();
-      const pData = await pRes.json();
       if (!sRes.ok) {
         setError(sData.error || '加载面试会话失败');
       } else {
         setSession(sData.session);
-        if (sData.session.activeProblemSlug) {
-          setActiveSlug(sData.session.activeProblemSlug);
-        }
         const lastHist = sData.session.radarHistory?.at(-1);
         if (lastHist?.summary) setCriticSummary(lastHist.summary);
       }
-      if (pRes.ok) setProblems(pData.problems || []);
     } catch {
       setError('加载面试室失败');
     } finally {
@@ -249,12 +239,8 @@ export default function InterviewRoomPage() {
         setInput((prev) => (prev ? `${prev}${appended}` : appended));
       }
     };
-    rec.onerror = () => {
-      setRecording(false);
-    };
-    rec.onend = () => {
-      setRecording(false);
-    };
+    rec.onerror = () => setRecording(false);
+    rec.onend = () => setRecording(false);
     recognitionRef.current = rec;
     setRecording(true);
     rec.start();
@@ -279,7 +265,7 @@ export default function InterviewRoomPage() {
     }
   };
 
-  const sendMessage = async (text: string, codeContext?: string) => {
+  const sendMessage = async (text: string) => {
     if (!session || !text.trim() || streaming) return;
     if (recording && recognitionRef.current) {
       recognitionRef.current.stop();
@@ -316,7 +302,7 @@ export default function InterviewRoomPage() {
       const res = await fetch(`/api/interview/${session.id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...getByokHeaders(byok) },
-        body: JSON.stringify({ message: text.trim(), codeContext }),
+        body: JSON.stringify({ message: text.trim() }),
         signal: controller.signal,
       });
 
@@ -358,7 +344,7 @@ export default function InterviewRoomPage() {
             if (payload.handoffMessage) setHandoffMessage(payload.handoffMessage);
 
             if (prevStage === 'project_deep_dive' && payload.stage === 'coding') {
-              setStageNotice('项目深挖达标，面试官已为你开启第二环节 · 现场编程手撕！');
+              setStageNotice('项目深挖达标！面试官已升级到「进阶场景设计与核心算法思路」口述追问。');
             }
 
             setSession((prev) =>
@@ -422,17 +408,6 @@ export default function InterviewRoomPage() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
-  };
-
-  const handleManualUnlockCoding = async () => {
-    if (!session) return;
-    await fetch(`/api/interview/${session.id}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ stage: 'coding', activeProblemSlug: activeSlug }),
-    });
-    setStageNotice('已手动切入在线编程环节，可在右侧完成核心代码或 ACM 调试');
-    setSession((prev) => (prev ? { ...prev, stage: 'coding' } : prev));
   };
 
   const handleFinishInterview = async () => {
@@ -507,8 +482,8 @@ export default function InterviewRoomPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[420px] items-center justify-center gap-2 text-sm text-zinc-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
+      <div className="flex min-h-[420px] items-center justify-center gap-2.5 text-sm font-medium text-slate-500">
+        <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
         正在进入面试室...
       </div>
     );
@@ -517,8 +492,13 @@ export default function InterviewRoomPage() {
   if (!session) {
     return (
       <div className="minimal-card mx-auto max-w-lg rounded-2xl p-8 text-center">
-        <p className="text-sm text-zinc-300">{error || '未找到该面试会话'}</p>
-        <Link href="/" className="mt-4 inline-block text-xs text-zinc-400 underline hover:text-white">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+          {error || '未找到该面试会话'}
+        </p>
+        <Link
+          href="/"
+          className="mt-4 inline-block text-sm font-semibold text-blue-600 underline hover:text-blue-700"
+        >
           返回简历工坊
         </Link>
       </div>
@@ -547,329 +527,50 @@ export default function InterviewRoomPage() {
 
   const stageTitle =
     session.stage === 'project_deep_dive'
-      ? `${focusClaimText ? '5 分钟单点防穿帮突击' : '第一环节 · 项目与原理深挖'}（第 ${Math.min(
+      ? `${focusClaimText ? '5 分钟单点防穿帮突击' : '项目与核心原理深挖'}（第 ${Math.min(
           session.roundCount + 1,
           session.maxRounds
         )}/${session.maxRounds} 轮）`
       : session.stage === 'coding'
-      ? '第二环节 · 在线手撕代码 / ACM 调试'
+      ? `进阶场景设计与核心算法思路深挖（第 ${Math.min(session.roundCount + 1, session.maxRounds)}/${
+          session.maxRounds
+        } 轮）`
       : '面试已结束 · 复盘评估报告（薄弱点已自动同步至防穿帮账本）';
-
-  // 极简考官语音状态条（彻底替代僵硬 3D 数字人，聚焦真实语音压力感）
-  const renderInterviewerStatusBar = () => (
-    <div className="minimal-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
-      <div className="flex items-center gap-3">
-        <div
-          className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
-            streaming
-              ? 'border-emerald-500/50 bg-emerald-500/15'
-              : recording
-              ? 'border-rose-500/50 bg-rose-500/15'
-              : 'border-zinc-700 bg-zinc-900'
-          }`}
-        >
-          <div className="flex items-end gap-0.5 h-4">
-            <span
-              className={`w-1 rounded-full ${
-                streaming
-                  ? 'h-3.5 animate-pulse bg-emerald-400'
-                  : recording
-                  ? 'h-4 animate-bounce bg-rose-400'
-                  : 'h-1.5 bg-zinc-500'
-              }`}
-            />
-            <span
-              className={`w-1 rounded-full ${
-                streaming
-                  ? 'h-4 animate-bounce bg-emerald-300'
-                  : recording
-                  ? 'h-2.5 animate-pulse bg-rose-300'
-                  : 'h-3 bg-zinc-400'
-              }`}
-            />
-            <span
-              className={`w-1 rounded-full ${
-                streaming
-                  ? 'h-2.5 animate-pulse bg-emerald-400'
-                  : recording
-                  ? 'h-3.5 animate-bounce bg-rose-400'
-                  : 'h-2 bg-zinc-500'
-              }`}
-            />
-          </div>
-        </div>
-
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-white">
-              {thinking
-                ? '面试官正在评估你的回答并准备追问...'
-                : streaming
-                ? '面试官正在提问...'
-                : recording
-                ? '正在实时识别你的语音口述...'
-                : '面试官正在听你作答'}
-            </span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
-                interviewStyle === 'strict'
-                  ? 'bg-rose-500/15 text-rose-300'
-                  : interviewStyle === 'balanced'
-                  ? 'bg-indigo-500/20 text-indigo-200'
-                  : 'bg-emerald-500/15 text-emerald-300'
-              }`}
-            >
-              {interviewStyleLabel}
-            </span>
-          </div>
-          {focusClaimText && (
-            <div className="mt-0.5 max-w-md truncate text-[11px] text-zinc-400">
-              本场死磕靶心：{focusClaimText}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 text-xs">
-        <div
-          className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
-            elapsedSec >= 90
-              ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-              : 'border-zinc-800 bg-zinc-950 text-zinc-300'
-          }`}
-          title="真实面试建议单题口述控制在 60–120 秒内"
-        >
-          <Clock className="h-3 w-3" />
-          本题 {formatTimer(elapsedSec)}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            const next = !ttsEnabled;
-            setTtsEnabled(next);
-            if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-              window.speechSynthesis.cancel();
-            }
-          }}
-          className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
-            ttsEnabled
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-              : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
-          }`}
-          title="开启后将自动朗读面试官的提问"
-        >
-          {ttsEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-          <span className="hidden sm:inline">{ttsEnabled ? '朗读已开' : '静音模式'}</span>
-        </button>
-      </div>
-    </div>
-  );
-
-  // 复用的极简对话流 + 语音输入 + 「我卡壳了」急救卡
-  const renderConversationPane = (heightClass: string) => (
-    <div className={`flex ${heightClass} flex-col`}>
-      <div className="flex-1 space-y-4 overflow-y-auto px-1 py-3">
-        {session.messages.map((m, idx) => (
-          <div
-            key={idx}
-            className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-          >
-            <span className="mb-1 px-1 text-[11px] text-zinc-500">
-              {m.role === 'user' ? '你' : '面试官'}
-            </span>
-            <div
-              className={`max-w-[90%] rounded-2xl px-4 py-3 text-[13.5px] leading-7 whitespace-pre-wrap ${
-                m.role === 'user'
-                  ? 'bg-zinc-100 text-zinc-950'
-                  : 'border border-zinc-800/90 bg-[#141418] text-zinc-200'
-              }`}
-            >
-              {m.content
-                ? renderFormattedText(m.content)
-                : streaming && idx === session.messages.length - 1
-                ? '正在组织下一个追问...'
-                : ''}
-            </div>
-            {m.role === 'assistant' && m.content && (
-              <div className="mt-1 max-w-[90%] px-1">
-                <TermChipsBar
-                  text={m.content}
-                  limit={3}
-                  label="面试官说的词没听懂？点一下 15 秒秒懂："
-                />
-              </div>
-            )}
-          </div>
-        ))}
-        <div ref={chatEndRef} />
-      </div>
-
-      {/* 内联「我卡壳了 · 3 句大白话救命卡」 */}
-      {rescueCard && (
-        <div className="mb-2 rounded-2xl border border-amber-500/35 bg-amber-500/[0.08] p-4 text-xs space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-amber-300">
-                🛟 急救提示 · {rescueCard.coreConcept}
-              </span>
-              <span className="rounded bg-zinc-900 px-2 py-0.5 text-[10.5px] text-emerald-300">
-                ✓ 已自动记入防穿帮账本（🟡 待巩固）
-              </span>
-            </div>
-            <button type="button" onClick={() => setRescueCard(null)} className="text-zinc-400 hover:text-white">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <p className="leading-relaxed text-zinc-100">
-            <strong className="text-emerald-300">3 句大白话救命思路：</strong>
-            {rescueCard.plainRescue3Sentences}
-          </p>
-          <p className="text-amber-200/90">
-            <strong>实在没深入做过？诚实兜底句：</strong>
-            {rescueCard.honestFallback}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setInput(rescueCard.plainRescue3Sentences);
-                setRescueCard(null);
-              }}
-              className="minimal-btn-secondary rounded-lg px-2.5 py-1 text-[11px]"
-            >
-              把大白话思路填入输入框改写成自己的话
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const retryPrompt = `刚才那题我复盘清楚了，请用这个新问法再考我一次：「${rescueCard.retryQuestion}」`;
-                sendMessage(retryPrompt);
-              }}
-              className="flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-amber-300"
-            >
-              <RotateCcw className="h-3 w-3" />
-              换个问法立刻再考我一次
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 底部输入栏：语音口述 + 我卡壳了 + 发送 */}
-      {session.stage !== 'completed' && (
-        <div className="space-y-1.5 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <button
-              type="button"
-              disabled={rescuing || streaming}
-              onClick={handleRequestRescue}
-              className="flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-40"
-            >
-              {rescuing ? <Loader2 className="h-3 w-3 animate-spin" /> : <LifeBuoy className="h-3 w-3" />}
-              {rescuing ? '正在生成 3 句大白话救命卡...' : '我卡壳了 · 教我 3 句大白话'}
-            </button>
-
-            <span className="text-[11px] text-zinc-500">
-              {voiceSupported
-                ? '推荐点右侧麦克风直接开口练表达（免费浏览器实时转文字）'
-                : '可直接打字作答（回车发送，Shift+回车换行）'}
-            </span>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendMessage(input);
-            }}
-          >
-            <div className="flex items-end gap-2 rounded-2xl border border-zinc-800 bg-[#111114] p-2 focus-within:border-zinc-600">
-              <textarea
-                rows={2}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage(input);
-                  }
-                }}
-                placeholder={
-                  recording
-                    ? '正在听你开口作答... 说完再点一次麦克风或直接按回车发送'
-                    : session.stage === 'coding'
-                    ? '可以在这里讲解解题思路与时间/空间复杂度，或在右侧运行后一键发给面试官...'
-                    : '像真实面试一样用大白话作答即可（回车发送，Shift+回车换行）...'
-                }
-                className="flex-1 resize-none bg-transparent px-2.5 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
-                disabled={streaming}
-              />
-
-              <button
-                type="button"
-                onClick={toggleVoiceInput}
-                disabled={streaming}
-                title={voiceSupported ? '语音口述转文字（推荐像真实面试一样开口说）' : '当前浏览器不支持语音识别'}
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
-                  recording
-                    ? 'animate-pulse border-rose-500 bg-rose-500/20 text-rose-300'
-                    : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white'
-                }`}
-              >
-                {recording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
-
-              {streaming ? (
-                <button
-                  type="button"
-                  onClick={handleStopStream}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-800 px-3.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
-                >
-                  <Square className="h-3 w-3 fill-current" />
-                  停止
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!input.trim()}
-                  className="minimal-btn-primary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold disabled:opacity-35"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  发送
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <div className="space-y-4 pb-12">
-      {/* 极简顶部控制条 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-3.5">
+      {/* 顶部控制条 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <Link
             href={focusClaimText ? '/defense' : '/'}
-            className="minimal-btn-secondary rounded-lg p-1.5 text-zinc-400"
+            className="minimal-btn-secondary rounded-xl p-2 text-slate-600 dark:text-slate-300"
             title="返回"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4.5 w-4.5" />
           </Link>
           <div>
-            <h1 className="text-sm font-semibold text-white">{session.title}</h1>
-            <p className="mt-0.5 text-xs text-zinc-500">{stageTitle}</p>
+            <h1 className="text-base font-bold text-slate-900 dark:text-white">{session.title}</h1>
+            <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">{stageTitle}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/learn?tab=algo"
+            className="minimal-btn-secondary hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold sm:inline-flex"
+          >
+            刷题清单
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+
           <button
             type="button"
             onClick={() => setInspectorOpen(true)}
-            className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
+            className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
           >
-            <PanelRightOpen className="h-3.5 w-3.5 text-zinc-400" />
-            评分与进度
+            <PanelRightOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            评分与进度 ({avgScore}分)
           </button>
 
           {session.stage !== 'completed' && (
@@ -877,12 +578,12 @@ export default function InterviewRoomPage() {
               type="button"
               disabled={finishing}
               onClick={handleFinishInterview}
-              className="minimal-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+              className="minimal-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
               {finishing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <FileCheck2 className="h-3.5 w-3.5" />
+                <FileCheck2 className="h-4 w-4" />
               )}
               结束面试并复盘
             </button>
@@ -892,14 +593,14 @@ export default function InterviewRoomPage() {
 
       {/* 单点红灯成功转绿灯庆祝条 */}
       {claimDefendedBanner && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs text-emerald-200">
-          <span className="flex items-center gap-2 font-semibold">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
+          <span className="flex items-center gap-2 font-bold">
+            <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             🎉 恭喜！这条简历要点你已硬扛过关，防穿帮账本已自动为你点亮 🟢 绿灯！
           </span>
           <Link
             href="/defense"
-            className="rounded-lg bg-emerald-400 px-3 py-1 text-xs font-semibold text-zinc-950 hover:bg-emerald-300"
+            className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
           >
             回账本消灭下一盏红灯 →
           </Link>
@@ -907,12 +608,12 @@ export default function InterviewRoomPage() {
       )}
 
       {stageNotice && (
-        <div className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/[0.08] px-4 py-2.5 text-xs text-emerald-300">
+        <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">
           <span>{stageNotice}</span>
           <button
             type="button"
             onClick={() => setStageNotice('')}
-            className="text-emerald-400/70 hover:text-emerald-200"
+            className="ml-3 text-xs font-bold text-blue-700 hover:underline dark:text-blue-300"
           >
             知道了
           </button>
@@ -920,41 +621,300 @@ export default function InterviewRoomPage() {
       )}
 
       {error && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200">
           <span>{error}</span>
           <button type="button" onClick={() => setError('')}>
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {/* 场景一：语音压力技术面（干净单栏沉浸态，无僵硬 3D 数字人） */}
-      {session.stage === 'project_deep_dive' && (
-        <div className="mx-auto max-w-3xl space-y-3.5">
-          {renderInterviewerStatusBar()}
-          {renderConversationPane('h-[calc(100vh-280px)] min-h-[420px]')}
-        </div>
-      )}
+      {/* 场景一 & 二：干净沉浸的单栏口述/文字模拟面试室 */}
+      {session.stage !== 'completed' && (
+        <div className="mx-auto max-w-3xl space-y-4">
+          {/* 面试官语音状态栏 */}
+          <div className="minimal-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
+                  streaming
+                    ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/15'
+                    : recording
+                    ? 'border-rose-300 bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/15'
+                    : 'border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
+                }`}
+              >
+                <div className="flex h-4 items-end gap-0.5">
+                  <span
+                    className={`w-1 rounded-full ${
+                      streaming
+                        ? 'h-3.5 animate-pulse bg-emerald-600'
+                        : recording
+                        ? 'h-4 animate-bounce bg-rose-600'
+                        : 'h-1.5 bg-slate-400'
+                    }`}
+                  />
+                  <span
+                    className={`w-1 rounded-full ${
+                      streaming
+                        ? 'h-4 animate-bounce bg-emerald-500'
+                        : recording
+                        ? 'h-2.5 animate-pulse bg-rose-500'
+                        : 'h-3 bg-slate-500'
+                    }`}
+                  />
+                  <span
+                    className={`w-1 rounded-full ${
+                      streaming
+                        ? 'h-2.5 animate-pulse bg-emerald-600'
+                        : recording
+                        ? 'h-3.5 animate-bounce bg-rose-600'
+                        : 'h-2 bg-slate-400'
+                    }`}
+                  />
+                </div>
+              </div>
 
-      {/* 场景二：在线编程面试双栏 */}
-      {session.stage === 'coding' && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="flex flex-col gap-3 lg:col-span-5">
-            {renderInterviewerStatusBar()}
-            {renderConversationPane('h-[600px]')}
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white">
+                    {thinking
+                      ? '面试官正在评估你的回答并准备追问...'
+                      : streaming
+                      ? '面试官正在提问...'
+                      : recording
+                      ? '正在实时识别你的语音口述...'
+                      : '面试官正在听你作答'}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                      interviewStyle === 'strict'
+                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                        : interviewStyle === 'balanced'
+                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200'
+                        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                    }`}
+                  >
+                    {interviewStyleLabel}
+                  </span>
+                </div>
+                {focusClaimText && (
+                  <div className="mt-0.5 max-w-md truncate text-xs text-slate-500 dark:text-slate-400">
+                    本场死磕靶心：{focusClaimText}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <div
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono font-semibold ${
+                  elapsedSec >= 90
+                    ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                }`}
+                title="真实面试建议单题口述控制在 60–120 秒内"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                本题 {formatTimer(elapsedSec)}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !ttsEnabled;
+                  setTtsEnabled(next);
+                  if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                  }
+                }}
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-semibold transition ${
+                  ttsEnabled
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'
+                }`}
+                title="开启后将自动朗读面试官的提问"
+              >
+                {ttsEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                <span className="hidden sm:inline">{ttsEnabled ? '朗读已开' : '静音模式'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <CodeSandboxPanel
-              problems={problems}
-              activeSlug={activeSlug}
-              onSelectSlug={(slug) => setActiveSlug(slug)}
-              targetRole={session.targetRole}
-              sessionId={session.id}
-              onSendResultToInterviewer={(promptText, codeCtx) =>
-                sendMessage(promptText, codeCtx)
-              }
-            />
+          {/* 对话区 */}
+          <div className="flex h-[calc(100vh-300px)] min-h-[430px] flex-col">
+            <div className="flex-1 space-y-5 overflow-y-auto px-1 py-2">
+              {session.messages.map((m, idx) => (
+                <div
+                  key={idx}
+                  className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                >
+                  <span className="mb-1 px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {m.role === 'user' ? '你' : '面试官'}
+                  </span>
+                  <div
+                    className={`max-w-[92%] rounded-2xl px-4.5 py-3.5 text-[15px] leading-7 whitespace-pre-wrap shadow-xs ${
+                      m.role === 'user'
+                        ? 'bg-blue-600 text-white'
+                        : 'border border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100'
+                    }`}
+                  >
+                    {m.content
+                      ? renderFormattedText(m.content)
+                      : streaming && idx === session.messages.length - 1
+                      ? '正在组织下一个追问...'
+                      : ''}
+                  </div>
+                  {m.role === 'assistant' && m.content && (
+                    <div className="mt-1.5 max-w-[92%] px-1">
+                      <TermChipsBar
+                        text={m.content}
+                        limit={3}
+                        label="面试官说的词没听懂？点一下 15 秒秒懂："
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* 内联「我卡壳了 · 3 句大白话救命卡」 */}
+            {rescueCard && (
+              <div className="mb-3 space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm shadow-sm dark:border-amber-500/35 dark:bg-amber-500/10">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-amber-900 dark:text-amber-300">
+                      🛟 急救提示 · {rescueCard.coreConcept}
+                    </span>
+                    <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                      ✓ 已自动记入防穿帮账本（🟡 待巩固）
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRescueCard(null)}
+                    className="rounded-lg p-1 text-slate-500 hover:bg-amber-100 hover:text-slate-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="leading-relaxed text-slate-800 dark:text-slate-100">
+                  <strong className="text-emerald-800 dark:text-emerald-300">3 句大白话救命思路：</strong>
+                  {rescueCard.plainRescue3Sentences}
+                </p>
+                <p className="text-xs leading-relaxed text-amber-950 dark:text-amber-200">
+                  <strong>实在没深入做过？诚实兜底句：</strong>
+                  {rescueCard.honestFallback}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInput(rescueCard.plainRescue3Sentences);
+                      setRescueCard(null);
+                    }}
+                    className="minimal-btn-secondary rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  >
+                    把大白话思路填入输入框改写成自己的话
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const retryPrompt = `刚才那题我复盘清楚了，请用这个新问法再考我一次：「${rescueCard.retryQuestion}」`;
+                      sendMessage(retryPrompt);
+                    }}
+                    className="flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    换个问法立刻再考我一次
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 底部输入栏 */}
+            <div className="space-y-2 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <button
+                  type="button"
+                  disabled={rescuing || streaming}
+                  onClick={handleRequestRescue}
+                  className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-40 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                >
+                  {rescuing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LifeBuoy className="h-3.5 w-3.5" />}
+                  {rescuing ? '正在生成 3 句大白话救命卡...' : '我卡壳了 · 教我 3 句大白话'}
+                </button>
+
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {voiceSupported
+                    ? '推荐点右侧麦克风直接开口练表达（浏览器免费实时转文字）'
+                    : '直接打字作答（回车发送，Shift+回车换行）'}
+                </span>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendMessage(input);
+                }}
+              >
+                <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2.5 shadow-sm focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-900">
+                  <textarea
+                    rows={2}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendMessage(input);
+                      }
+                    }}
+                    placeholder={
+                      recording
+                        ? '正在听你开口作答... 说完再点一次麦克风或直接按回车发送'
+                        : '像真实面试一样用大白话作答即可（回车发送，Shift+回车换行）...'
+                    }
+                    className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
+                    disabled={streaming}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    disabled={streaming}
+                    title={voiceSupported ? '语音口述转文字（推荐开口练）' : '当前浏览器不支持语音识别'}
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
+                      recording
+                        ? 'animate-pulse border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {recording ? <MicOff className="h-4.5 w-4.5" /> : <Mic className="h-4.5 w-4.5" />}
+                  </button>
+
+                  {streaming ? (
+                    <button
+                      type="button"
+                      onClick={handleStopStream}
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-slate-200 px-4 text-xs font-bold text-slate-800 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <Square className="h-3.5 w-3.5 fill-current" />
+                      停止
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!input.trim()}
+                      className="minimal-btn-primary inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold disabled:opacity-35"
+                    >
+                      <Send className="h-4 w-4" />
+                      发送
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -966,21 +926,23 @@ export default function InterviewRoomPage() {
             <div className="minimal-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-7">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-zinc-400">本场面试综合评估</span>
+                  <span className="text-sm font-bold text-slate-600 dark:text-slate-400">
+                    本场面试综合评估
+                  </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handleCopyMarkdown}
-                      className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
+                      className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
                     >
                       {copiedReport ? (
                         <>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                           已复制笔记
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3.5 w-3.5" />
+                          <Copy className="h-4 w-4" />
                           复制复盘笔记
                         </>
                       )}
@@ -988,38 +950,40 @@ export default function InterviewRoomPage() {
                     <button
                       type="button"
                       onClick={handleExportMarkdown}
-                      className="minimal-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                      className="minimal-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-4 w-4" />
                       导出 Markdown
                     </button>
                   </div>
                 </div>
                 <div className="mt-4 flex items-baseline gap-2">
-                  <span className="font-mono text-5xl font-bold tracking-tight text-white">
+                  <span className="font-mono text-5xl font-extrabold tracking-tight text-blue-600 dark:text-blue-400">
                     {session.debriefReport.overallScore}
                   </span>
-                  <span className="text-sm text-zinc-500">/ 100</span>
+                  <span className="text-base font-medium text-slate-400">/ 100</span>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                   {session.debriefReport.verdict}
                 </p>
               </div>
 
-              <div className="mt-6 grid gap-3 border-t border-zinc-800 pt-5 sm:grid-cols-2">
+              <div className="mt-6 grid gap-4 border-t border-slate-200 pt-5 sm:grid-cols-2 dark:border-slate-800">
                 <div>
-                  <div className="mb-2 text-xs font-medium text-emerald-400">本场亮点</div>
-                  <ul className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
+                  <div className="mb-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">本场亮点</div>
+                  <ul className="space-y-1.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                     {session.debriefReport.strengths.map((s, i) => (
-                      <li key={i}>· {s}</li>
+                      <li key={i}>• {s}</li>
                     ))}
                   </ul>
                 </div>
                 <div>
-                  <div className="mb-2 text-xs font-medium text-amber-400">待加强短板（已同步防穿帮账本）</div>
-                  <ul className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
+                  <div className="mb-2 text-sm font-bold text-amber-800 dark:text-amber-300">
+                    待加强短板（已同步防穿帮账本）
+                  </div>
+                  <ul className="space-y-1.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                     {session.debriefReport.weaknesses.map((w, i) => (
-                      <li key={i}>· {w}</li>
+                      <li key={i}>• {w}</li>
                     ))}
                   </ul>
                 </div>
@@ -1037,22 +1001,22 @@ export default function InterviewRoomPage() {
           </div>
 
           <div className="grid gap-5 lg:grid-cols-12">
-            <div className="minimal-card space-y-3 rounded-2xl p-6 lg:col-span-8">
-              <h2 className="text-sm font-semibold text-white">逐题复盘与高分参考思路</h2>
+            <div className="minimal-card space-y-3.5 rounded-2xl p-6 lg:col-span-8">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">逐题复盘与高分参考思路</h2>
               {session.debriefReport.questionReviews.map((qr, i) => (
                 <div
                   key={i}
-                  className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-4 text-xs leading-relaxed"
+                  className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed dark:border-slate-800 dark:bg-slate-900/60"
                 >
-                  <div className="font-semibold text-zinc-100">
+                  <div className="font-bold text-slate-900 dark:text-white">
                     {i + 1}. {qr.topic}
                   </div>
-                  <p className="mt-1.5 text-zinc-400">
-                    <span className="text-zinc-300">你的作答：</span>
+                  <p className="text-slate-600 dark:text-slate-400">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">你的作答：</span>
                     {qr.candidatePerformance}
                   </p>
-                  <p className="mt-1.5 text-zinc-200">
-                    <span className="font-medium text-white">高分思路：</span>
+                  <p className="text-slate-800 dark:text-slate-200">
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">高分思路：</span>
                     {qr.idealAnswer}
                   </p>
                 </div>
@@ -1061,25 +1025,28 @@ export default function InterviewRoomPage() {
 
             <div className="minimal-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-4">
               <div>
-                <h2 className="mb-3 text-sm font-semibold text-white">未来 7 天针对性提分计划</h2>
-                <ul className="space-y-2.5 text-xs leading-relaxed text-zinc-300">
+                <h2 className="mb-3 text-base font-bold text-slate-900 dark:text-white">未来 7 天针对性提分计划</h2>
+                <ul className="space-y-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                   {session.debriefReport.studyPlan7Days.map((p, i) => (
-                    <li key={i} className="rounded-lg bg-zinc-950/60 p-3">
+                    <li
+                      key={i}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900/60"
+                    >
                       {p}
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="mt-5 space-y-2 border-t border-zinc-800 pt-4">
+              <div className="mt-5 space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <Link
                   href="/defense"
-                  className="minimal-btn-primary flex w-full items-center justify-center rounded-xl py-2.5 text-xs font-semibold"
+                  className="minimal-btn-primary flex w-full items-center justify-center rounded-xl py-2.5 text-sm font-semibold"
                 >
-                  前往防穿帮账本巩固本场薄弱项
+                  前往防穿帮账本巩固薄弱项
                 </Link>
                 <Link
                   href="/"
-                  className="minimal-btn-secondary flex w-full items-center justify-center rounded-xl py-2 text-xs font-medium"
+                  className="minimal-btn-secondary flex w-full items-center justify-center rounded-xl py-2.5 text-sm font-semibold"
                 >
                   返回简历工坊
                 </Link>
@@ -1105,7 +1072,6 @@ export default function InterviewRoomPage() {
         nextDirective={nextDirective}
         evidenceToCite={evidenceToCite}
         traces={session.agentTrace}
-        onManualUnlockCoding={handleManualUnlockCoding}
       />
     </div>
   );

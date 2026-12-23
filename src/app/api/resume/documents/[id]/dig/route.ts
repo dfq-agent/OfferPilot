@@ -81,14 +81,19 @@ export async function POST(
     }
 
     const body = DigReqSchema.parse(await req.json());
+    const isAndroidContext = /(Android|安卓|客户端|Kotlin|Activity|Fragment|WebView|RecyclerView|Handler|OkHttp|Compose|Jetpack)/i.test(
+      `${body.targetRole}\n${body.projectTitle}\n${body.bulletText}`
+    );
 
     if (body.stage === 'questions') {
-      const system = `你是耐心的计算机大厂直系师兄，正在帮学弟/学妹把简历上一句平淡或像水课设的描述，通过「3 个极其接地气的白话问题」挖出真实能写进简历的工程细节。
-${
-  body.userLevel === 'beginner'
-    ? '【极其重要：对方是零基础小白！】提问严禁扔生僻黑话！每个问题都必须说人话（如：你当时有没有测过同时点两次会咋样？页面或者接口报错时你怎么修的？），并给 3 个带“我还没做过/不太确定”保底项的快捷选项，让他 30 秒点选就能答完！'
-    : '对方有一定基础，问题聚焦于真实技术选型取舍、异常边界与可复现验证手段，给出 3 个高信息量快捷选项。'
-}
+      const domainGuide = isAndroidContext
+        ? '【Android 客户端专家师兄模式】：对方正在准备 Android 客户端求职/实习跳槽！你的 3 个提问必须极其懂客户端工程：优先挖她/他有没有用过 Android Studio Profiler / LeakCanary / Perfetto / adb shell am start -W 测过性能、有没有修过 Crash/ANR/内存泄漏/列表滑动卡顿/弱网重复提交/WebView 释放问题，帮助把“日常写业务页面、修 Bug”升级成高含金量稳定性或性能优化亮点！每个问题都要配 3 个接地气的快捷选项（含“目前还没测过，教我 30 分钟用 Android Studio 补测”保底项）。'
+        : body.userLevel === 'beginner'
+        ? '【极其重要：对方是零基础小白！】提问严禁扔生僻黑话！每个问题都必须说人话（如：你当时有没有测过同时点两次会咋样？页面或者接口报错时你怎么修的？），并给 3 个带“我还没做过/不太确定”保底项的快捷选项，让他 30 秒点选就能答完！'
+        : '对方有一定基础，问题聚焦于真实技术选型取舍、异常边界与可复现验证手段，给出 3 个高信息量快捷选项。';
+
+      const system = `你是耐心的计算机大厂直系师兄，正在帮学弟/学妹把简历上一句平淡或像水课设/实习打杂的描述，通过「3 个极其接地气的白话问题」挖出真实能写进简历的工程细节。
+${domainGuide}
 严格输出纯 JSON，不要包含英文双引号 "。`;
 
       const prompt = `目标岗位：${body.targetRole}
@@ -163,9 +168,14 @@ ${
 
     const system = `你是「OfferPilot 零造假简历改写师兄」。
 根据候选人对 3 个问题的真实回答，帮他把原句改写成一段**完全真实、零 AI 味、绝不瞎编数字、且面试官追问时他能张嘴讲顺**的简历要点！
+${
+  isAndroidContext
+    ? '【Android 简历专项】善于把日常业务开发/修 Bug 提炼为「稳定性治理、内存/卡顿/弱网/冷启动优化、架构解耦（MVVM/协程/组件化）」等客户端 Tech Lead 最买账的表述；若缺少实测指标，evidenceLab30Min 给出用 Android Studio Profiler / LeakCanary / adb shell am start -W 20 分钟实测真实数据的步骤，绝不造假！'
+    : ''
+}
 同时：
 1. 生成 plainTalkScript（3 句大白话，直接教他在面试现场怎么自然讲出这句改写，零黑话！）。
-2. 如果候选人回答中透露「还没做过测试/压测/边界验证」，把 evidenceLab30Min.needed 设为 true，并给出一个他在自己电脑 30 分钟内真能跑完的极简实测步骤（如用浏览器 F12 Network 看接口耗时、写 3 条边界单测等），绝不帮他造假数据！
+2. 如果候选人回答中透露「还没做过测试/压测/边界验证」，把 evidenceLab30Min.needed 设为 true，并给出一个他在自己电脑 30 分钟内真能跑完的极简实测步骤，绝不帮他造假数据！
 严格输出纯 JSON，不要包含英文双引号 "。`;
 
     const prompt = `目标岗位：${body.targetRole}

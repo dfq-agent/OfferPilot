@@ -339,7 +339,7 @@ export function A4ResumeCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative flex w-full justify-center overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 py-4"
+      className="relative flex w-full justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-200/75 py-4 dark:border-slate-800 dark:bg-slate-900/70"
       style={{ height: `${Math.max(540, Math.round(A4_HEIGHT_PX * scale) + 32)}px` }}
     >
       <div
@@ -349,7 +349,7 @@ export function A4ResumeCanvas({
           transform: `scale(${scale})`,
           transformOrigin: 'top center',
         }}
-        className="relative bg-white text-[#111] shadow-2xl"
+        className="relative bg-white text-[#111] shadow-xl ring-1 ring-slate-900/5"
       >
         {/* 96% 安全打印红线提示 */}
         {usagePct > 96 && (

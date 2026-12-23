@@ -14,15 +14,21 @@ import {
   DEFAULT_BYOK,
   getByokHeaders,
   loadActiveTarget,
+  loadAlgoProgress,
   loadByokSettings,
   loadLearnProgress,
+  loadThemeMode,
   saveActiveTarget,
+  saveAlgoProgress,
   saveByokSettings,
   saveLearnProgress,
+  saveThemeMode,
   type ActiveTargetState,
+  type AlgoProgressItem,
   type ByokSettings,
   type CardMasteryRecord,
   type TargetBattlePlan,
+  type ThemeMode,
 } from '@/lib/client-settings';
 
 export interface RecentInterviewItem {
@@ -42,10 +48,15 @@ export interface RecentInterviewItem {
 }
 
 interface WorkspaceContextValue {
+  theme: ThemeMode;
+  toggleTheme: () => void;
   byok: ByokSettings;
   setByok: (next: ByokSettings) => void;
   learnProgress: Record<string, CardMasteryRecord>;
   markCardMastered: (cardId: string, feynmanNote?: string) => void;
+  algoProgress: Record<string, AlgoProgressItem>;
+  toggleAlgoSolved: (problemId: string) => void;
+  saveAlgoNote: (problemId: string, note: string) => void;
   openTermCard: (card: KnowledgeCard) => void;
   activeTarget: ActiveTargetState | null;
   setActiveTarget: (next: ActiveTargetState | null) => void;
@@ -74,8 +85,10 @@ export function useWorkspace() {
 }
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState<ThemeMode>('light');
   const [byok, setByokState] = useState<ByokSettings>(DEFAULT_BYOK);
   const [learnProgress, setLearnProgress] = useState<Record<string, CardMasteryRecord>>({});
+  const [algoProgress, setAlgoProgress] = useState<Record<string, AlgoProgressItem>>({});
   const [activeTarget, setActiveTargetState] = useState<ActiveTargetState | null>(null);
   const [intelLoading, setIntelLoading] = useState(false);
   const [intelError, setIntelError] = useState('');
@@ -99,11 +112,25 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const savedTheme = loadThemeMode();
+    setTheme(savedTheme);
+    document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+
     setByokState(loadByokSettings());
     setLearnProgress(loadLearnProgress());
+    setAlgoProgress(loadAlgoProgress());
     setActiveTargetState(loadActiveTarget());
     refreshRecentSessions();
   }, [refreshRecentSessions]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === 'light' ? 'dark' : 'light';
+      saveThemeMode(next);
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      return next;
+    });
+  };
 
   const setByok = (next: ByokSettings) => {
     setByokState(next);
@@ -130,7 +157,6 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       setIntelError('');
       if (params.openPanel) setBattlePanelOpen(true);
 
-      // 先立刻保存文字目标，保证切页绝不丢失
       const optimistic: ActiveTargetState = {
         company,
         role,
@@ -189,6 +215,38 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const toggleAlgoSolved = (problemId: string) => {
+    setAlgoProgress((prev) => {
+      const cur = prev[problemId];
+      const updated: Record<string, AlgoProgressItem> = {
+        ...prev,
+        [problemId]: {
+          solved: !cur?.solved,
+          note: cur?.note || '',
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      saveAlgoProgress(updated);
+      return updated;
+    });
+  };
+
+  const saveAlgoNote = (problemId: string, note: string) => {
+    setAlgoProgress((prev) => {
+      const cur = prev[problemId];
+      const updated: Record<string, AlgoProgressItem> = {
+        ...prev,
+        [problemId]: {
+          solved: Boolean(cur?.solved),
+          note,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      saveAlgoProgress(updated);
+      return updated;
+    });
+  };
+
   const openTermCard = (card: KnowledgeCard) => {
     setActiveCard(card);
     setSelectedQuizIdx(null);
@@ -197,10 +255,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   return (
     <WorkspaceContext.Provider
       value={{
+        theme,
+        toggleTheme,
         byok,
         setByok,
         learnProgress,
         markCardMastered,
+        algoProgress,
+        toggleAlgoSolved,
+        saveAlgoNote,
         openTermCard,
         activeTarget,
         setActiveTarget,
@@ -215,62 +278,70 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      {/* 全站点词 15 秒生活大白话秒懂弹窗 */}
+      {/* 全站点词 15 秒生活大白话秒懂弹窗（明亮清晰高可读大字版） */}
       {activeCard && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
           onClick={() => setActiveCard(null)}
         >
           <div
-            className="minimal-card max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl p-6 shadow-2xl"
+            className="minimal-card max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] text-zinc-300">
-                  {activeCard.categoryLabel} · 15 秒生活大白话秒懂
+                <span className="inline-block rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+                  {activeCard.categoryLabel} · 15 秒大白话秒懂
                 </span>
-                <h3 className="mt-1.5 text-base font-semibold text-white">{activeCard.term}</h3>
+                <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+                  {activeCard.term}
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveCard(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="space-y-4 text-xs leading-relaxed">
-              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3.5 text-zinc-200">
-                <div className="mb-1 flex items-center gap-1.5 font-semibold text-emerald-300">
-                  <Lightbulb className="h-3.5 w-3.5" />
+            <div className="space-y-4 text-sm leading-relaxed">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-slate-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-slate-100">
+                <div className="mb-1.5 flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                  <Lightbulb className="h-4 w-4" />
                   ① 10 秒听懂（生活类比）
                 </div>
                 {activeCard.beginnerAnalogy}
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <div className="mb-2 font-semibold text-zinc-200">② 3 步看懂怎么运转</div>
-                <div className="space-y-1.5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="mb-2.5 font-bold text-slate-900 dark:text-white">
+                  ② 3 步看懂怎么运转
+                </div>
+                <div className="space-y-2">
                   {activeCard.threeStepFlow.map((step, i) => (
-                    <div key={i} className="flex items-start gap-2 text-zinc-300">
-                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-800 font-mono text-[10px] text-zinc-200">
+                    <div key={i} className="flex items-start gap-2.5 text-slate-700 dark:text-slate-200">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
                         {i + 1}
                       </span>
                       <span>{step}</span>
                     </div>
                   ))}
                 </div>
-                <p className="mt-2.5 border-t border-zinc-800/80 pt-2 text-[11px] text-amber-300/90">
+                <p className="mt-3 border-t border-slate-200 pt-2.5 text-xs font-medium text-amber-800 dark:border-slate-800 dark:text-amber-300">
                   没有它会怎样：{activeCard.withoutItPain}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
-                <div className="mb-2 font-semibold text-zinc-200">③ 30 秒小测（真懂了才算数）</div>
-                <p className="mb-2.5 whitespace-pre-wrap text-zinc-300">{activeCard.miniQuiz.question}</p>
-                <div className="space-y-1.5">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="mb-2 font-bold text-slate-900 dark:text-white">
+                  ③ 30 秒小测（答对才算真懂）
+                </div>
+                <p className="mb-3 whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                  {activeCard.miniQuiz.question}
+                </p>
+                <div className="space-y-2">
                   {activeCard.miniQuiz.options.map((opt, idx) => {
                     const picked = selectedQuizIdx === idx;
                     const isRight = idx === activeCard.miniQuiz.answerIndex;
@@ -282,40 +353,40 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                           setSelectedQuizIdx(idx);
                           if (isRight) markCardMastered(activeCard.id);
                         }}
-                        className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left transition ${
+                        className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-sm transition ${
                           selectedQuizIdx === null
-                            ? 'border-zinc-800 bg-zinc-900/70 text-zinc-200 hover:border-zinc-600'
+                            ? 'border-slate-200 bg-slate-50 text-slate-800 hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100'
                             : isRight
-                            ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                            ? 'border-emerald-400 bg-emerald-50 font-medium text-emerald-900 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-200'
                             : picked
-                            ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
-                            : 'border-zinc-800/60 bg-zinc-900/30 text-zinc-500'
+                            ? 'border-rose-400 bg-rose-50 text-rose-900 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200'
+                            : 'border-slate-200 bg-slate-50/50 text-slate-400 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-500'
                         }`}
                       >
                         <span>{opt}</span>
                         {selectedQuizIdx !== null && isRight && (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         )}
                         {selectedQuizIdx !== null && picked && !isRight && (
-                          <XCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                          <XCircle className="h-4.5 w-4.5 shrink-0 text-rose-600 dark:text-rose-400" />
                         )}
                       </button>
                     );
                   })}
                 </div>
                 {selectedQuizIdx !== null && (
-                  <p className="mt-2.5 rounded-lg bg-zinc-900 p-2.5 text-[11px] text-zinc-300">
+                  <p className="mt-3 rounded-lg bg-slate-100 p-3 text-xs leading-relaxed text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     {activeCard.miniQuiz.explanation}
                   </p>
                 )}
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3.5">
-                <div className="mb-1 flex items-center gap-1.5 font-semibold text-white">
-                  <Sparkles className="h-3.5 w-3.5 text-zinc-300" />
+              <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-500/30 dark:bg-blue-500/10">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-blue-800 dark:text-blue-200">
+                  <Sparkles className="h-4 w-4" />
                   面试官问起，直接说这句大白话：
                 </div>
-                <p className="text-zinc-200">{activeCard.plainOneLiner}</p>
+                <p className="text-slate-800 dark:text-slate-100">{activeCard.plainOneLiner}</p>
               </div>
             </div>
           </div>

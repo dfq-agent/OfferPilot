@@ -1249,6 +1249,211 @@ export const KNOWLEDGE_CARDS: KnowledgeCard[] = [
       ],
     },
   },
+  {
+    id: 'android-view-dispatch',
+    term: 'Android View 绘制三大流程与事件分发滑动冲突',
+    aliases: ['View绘制', '事件分发', 'measure', 'layout', 'draw', 'onInterceptTouchEvent', '滑动冲突'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '手机画一个界面分三步：先量每个控件多大（measure），再决定放哪儿（layout），最后真正上色画出来（draw）。手指点下去就像传快递：从外层大盒子（Activity/ViewGroup）往下问「谁要拦截（onInterceptTouchEvent）」，没人拦就交给最里面的按钮（onTouchEvent）处理！',
+    threeStepFlow: [
+      '绘制三阶段：measure（结合 MeasureSpec 算宽高）→ layout（定上下左右坐标）→ draw（画背景/内容/子 View）',
+      '事件分发 U 型链：dispatchTouchEvent → ViewGroup.onInterceptTouchEvent → 子 View.onTouchEvent（不消费则冒泡回父容器）',
+      '嵌套滑动冲突解法：外部拦截法（父容器在 onInterceptTouchEvent 按滑动方向决策）或内部拦截法（子 View 调 requestDisallowInterceptTouchEvent）',
+    ],
+    withoutItPain: 'ViewPager 里嵌 RecyclerView 滑不动、或者自定义控件在 wrap_content 下直接撑满全屏，都是没吃透这两块导致的——这是小米/字节/美团 Android 一面必考题！',
+    miniQuiz: {
+      question: '当 ViewPager（左右滑）嵌套 RecyclerView（上下滑）发生滑动冲突，最常用的「外部拦截法」应该重写哪个方法判断滑动角度？',
+      options: [
+        '父容器的 onInterceptTouchEvent()，在 ACTION_MOVE 时比较横向与纵向位移差',
+        '子 View 的 onDraw()',
+        'Application 的 onCreate()',
+      ],
+      answerIndex: 0,
+      explanation: '外部拦截法只需在父容器 onInterceptTouchEvent 里拦截横向滑动、放行纵向滑动（且 ACTION_DOWN 必须返回 false 否则后续事件全被父容器吞掉）。',
+    },
+    feynmanPrompt: '用一句话向面试官讲清事件分发的 U 型传递，以及为什么父容器在 ACTION_DOWN 一般不能返回 true？',
+    plainOneLiner: '事件先从外往里问谁拦截、再从里往外问谁消费；父容器若在 ACTION_DOWN 就拦截，子 View 连碰都碰不到后续所有事件。',
+    advancedProbe: {
+      question: 'requestLayout() 和 invalidate() 有什么区别？为什么在 onCreate() 里直接调用 view.getWidth() 会拿到 0？',
+      keyPoints: [
+        'requestLayout() 会一路向上标记并重新走 measure → layout（不一定触发 draw）；invalidate() 只重绘当前脏区域走 draw，不重新测量布局',
+        'onCreate() 时 ViewRootImpl 尚未执行 performTraversals() 完成首次 measure/layout；需在 view.post {}（挂到消息队列等首次遍历后）或 ViewTreeObserver 回调里获取真实宽高',
+      ],
+    },
+  },
+  {
+    id: 'android-recyclerview-cache',
+    term: 'RecyclerView 四级缓存机制与列表滑动丢帧优化',
+    aliases: ['RecyclerView', '四级缓存', 'ViewHolder', 'DiffUtil', '卡顿优化', '丢帧'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '刷抖音/商品列表滑得飞快却不卡，是因为手机只造了屏幕装得下的那十几个盒子（ViewHolder），滑出屏幕的盒子不销毁而是洗干净放进「四层储物架（四级缓存）」，新条目滑进来直接拿旧盒子换内容，省去反复新建布局的巨大开销！',
+    threeStepFlow: [
+      '1 级 mAttachedScrap / mChangedScrap：存屏幕内布局刷新时的 ViewHolder（免重新绑定）',
+      '2 级 mCachedViews（默认存 2 个）：存刚滑出屏幕的条目，立刻滑回来连 onBindViewHolder 都不用重跑',
+      '3 级 ViewCacheExtension（自定义）+ 4 级 RecycledViewPool（按 viewType 各存 5 个）：跨位置甚至跨多个 RecyclerView 复用，拿出来只需重绑数据',
+    ],
+    withoutItPain: '如果在 onBindViewHolder 里频繁创建 Listener、做复杂耗时计算或布局嵌套过深，16.6ms 内画不完一帧，用户立刻肉眼感到掉帧卡顿！',
+    miniQuiz: {
+      question: '下面哪种做法最容易导致 RecyclerView 滑动掉帧卡顿？',
+      options: [
+        '在 onBindViewHolder 中同步解码大图、频繁 new 监听对象或嵌套深层布局',
+        '使用 DiffUtil 局部刷新替代全局 notifyDataSetChanged()',
+        '对相同结构的多 Tab 列表共享同一个 RecycledViewPool',
+      ],
+      answerIndex: 0,
+      explanation: 'onBindViewHolder 在每次新条目滚入主线程时高频调用，必须极致轻量；监听应放 onCreateViewHolder，局部更新用 DiffUtil/ListAdapter。',
+    },
+    feynmanPrompt: '讲清 RecyclerView 的 mCachedViews 和 RecycledViewPool 最核心的区别是什么？',
+    plainOneLiner: 'mCachedViews 记住原位置原数据、立刻回滑免重绑；RecycledViewPool 抹掉数据按类型跨页面复用，只省去 inflate 布局开销。',
+    advancedProbe: {
+      question: '如何系统治理一个复杂信息流（多 ViewType、图文混排）RecyclerView 的滑动丢帧问题？',
+      keyPoints: [
+        '布局扁平化（ConstraintLayout 减少层级 / AsyncLayoutInflater 预加载）+ 列表项高度固定时开启 setHasFixedSize(true)',
+        '数据刷新用 DiffUtil + payload 局部更新避免整项闪烁重绘；嵌套 RecyclerView 共享 RecycledViewPool 并调大热门 viewType 容量',
+        '用 Perfetto / FrameMetrics 定位耗时超过 16.6ms（或 8.3ms@120Hz）的具体帧，剥离主线程图片解码、Spannable 计算与频繁 GC',
+      ],
+    },
+  },
+  {
+    id: 'android-launch-mode',
+    term: 'Activity 启动模式、Task 栈与 Fragment 生命周期坑点',
+    aliases: ['启动模式', 'LaunchMode', 'singleTop', 'singleTask', 'singleInstance', 'Fragment'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '打开的页面像一摞叠起来的盘子（Task 任务栈）：默认每开一个就往上叠一个（standard）；首页这种核心页如果已经在栈里，再点它就把上面盖着的盘子全清掉让它露出来（singleTask），免得用户按 10 次返回键还退不出 App！',
+    threeStepFlow: [
+      'standard（默认每次新建）/ singleTop（在栈顶才复用，走 onNewIntent，如通知点击防连开两页）',
+      'singleTask（栈内复用并清掉其上方所有页面，最常用于 App 主页 HomeActivity）',
+      'singleInstance（独占一个独立任务栈，用于跨应用共享页如通话/闹钟）',
+    ],
+    withoutItPain: '首页没配 singleTask 导致登录/支付跳回主页后按返回键又回到支付页；Fragment 在横竖屏重建时忘记用无参构造或 ViewBinding 忘在 onDestroyView 置空导致内存泄漏！',
+    miniQuiz: {
+      question: 'App 主页（MainActivity）通常最适合配置哪种启动模式，以便从深层详情页一键回到首页时自动清理中间页面？',
+      options: [
+        'singleTask（复用已有主页实例并清除它上面的所有页面，回调 onNewIntent）',
+        'standard（每次新建一个主页压在栈顶）',
+        'singleTop（只在栈顶才复用）',
+      ],
+      answerIndex: 0,
+      explanation: 'singleTask 自带 clearTop 效果，非常适合首页场景；记得在 onNewIntent 中调用 setIntent(intent) 更新最新传参。',
+    },
+    feynmanPrompt: '讲清 singleTop 和 singleTask 的适用场景区别，以及 Fragment 里 ViewBinding 为什么要在 onDestroyView 置空？',
+    plainOneLiner: '通知栏防重复点开用 singleTop，主页一键清栈回首页用 singleTask；Fragment 的 View 比实例先销毁，不在 onDestroyView 置空就会白白攥着整棵视图树泄漏。',
+    advancedProbe: {
+      question: 'Activity A 启动 Activity B 时两者的生命周期回调精确顺序是什么？如果 B 是半透明弹窗主题有什么不同？',
+      keyPoints: [
+        '正常跳转：A.onPause → B.onCreate → B.onStart → B.onResume → A.onStop（因此绝不能在 A.onPause 做重耗时操作，否则直接拖慢 B 显示！）',
+        '若 B 是透明/弹窗主题（未完全遮挡 A），A 只会走到 onPause，不会触发 onStop',
+      ],
+    },
+  },
+  {
+    id: 'android-cold-start',
+    term: 'Android App 冷启动全流程与性能优化实战',
+    aliases: ['冷启动', '启动优化', 'SplashScreen', 'App Startup', 'DAG', '黑白屏'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '冷启动就像餐馆早上开门迎客：如果老板非要等扫地、进货、对账、贴海报全干完才肯拉卷帘门，客人站在门口干等 3 秒直接走了！优化秘诀就是先拉门迎客（画出首帧），把不急着用的三方 SDK 拆成并行任务或等首屏画完再后台懒加载。',
+    threeStepFlow: [
+      '测量基线：用 adb shell am start -W 或 Perfetto 拆分「进程创建 → Application.onCreate → 首屏 Activity 绘制首帧」各段耗时',
+      '消除黑白屏：用 Theme windowBackground 或 Jetpack SplashScreen 先给视觉过渡',
+      '拆解 Application 阻塞：用拓扑排序（DAG / App Startup）把三方 SDK 分为「主线程必须 / 子线程并行 / 首帧后 IdleHandler 懒加载」',
+    ],
+    withoutItPain: '很多 App 把十几个 SDK 全塞在 Application.onCreate 主线程串行初始化，冷启动直接飙到 2 秒以上——把这块量化测出来写进简历，是 Android 面试超级加分项！',
+    miniQuiz: {
+      question: '在本地用命令行快速量化 Android App 冷启动首帧耗时（TotalTime）的经典命令是？',
+      options: [
+        'adb shell am start -W 包名/首屏Activity，配合 Perfetto 抓取各阶段火焰图',
+        'ping localhost',
+        'git status',
+      ],
+      answerIndex: 0,
+      explanation: '面试谈性能优化必须先说「怎么量化的基线」，用 am start -W + Perfetto 拿到真实前后毫秒数最有说服力。',
+    },
+    feynmanPrompt: '如果面试官问你“怎么把一个冷启动 1.8 秒的 App 优化到 1 秒内”，说出你的 3 步打法。',
+    plainOneLiner: '先用 am start -W 和 Perfetto 定位耗时大头，再把 Application 里的三方 SDK 按依赖做成异步并行 + 首帧后懒加载，同时简化首屏布局和磁盘 IO。',
+    advancedProbe: {
+      question: '如何在不破坏初始化依赖顺序的前提下并行初始化几十个 SDK？首帧绘制完成的精确打点时机怎么选？',
+      keyPoints: [
+        '构建有向无环图（DAG）启动器（如 AnchorTask/Alpha）：用拓扑排序+CountDownLatch 管理依赖边，无依赖项丢线程池并发，主线程只需 await 首屏强依赖节点',
+        '首帧准确打点：在首屏根 View 的 onDraw 回调首帧通过 ViewTreeObserver.OnDrawListener + Handler.postAtFrontOfQueue 统计真实可见耗时（TTID），业务数据首帧看 TTI',
+      ],
+    },
+  },
+  {
+    id: 'android-compose-recompose',
+    term: 'Jetpack Compose 声明式 UI、重组机制与性能优化',
+    aliases: ['Compose', 'Jetpack Compose', '重组', 'Recomposition', 'remember', 'Snapshot'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '以前写 XML 像每次菜品涨价都要手动拿橡皮擦改菜单上的价格；Compose 像给菜单绑定电子屏——只要价格数据（State）一变，框架自动只重画变动的那一行（智能重组跳过），不用手动 findViewById！',
+    threeStepFlow: [
+      'UI = f(State)：Composable 函数根据不可变状态声明界面，状态更新触发局部重组（Recomposition）',
+      'Snapshot 系统追踪：哪个 Composable 读了哪个 mutableStateOf，变化时只标记该最小作用域失效',
+      '性能关键：用 remember 缓存对象、用 derivedStateOf 减少无效高频重组、确保传参数据类稳定（@Immutable/@Stable）以便跳过重组',
+    ],
+    withoutItPain: '2026 年越来越多大厂和中厂新页面用 Jetpack Compose；如果在 LazyColumn 里传不稳定 List 或忘记 remember，滑一下触发整屏疯狂重组直接掉帧！',
+    miniQuiz: {
+      question: '在 Jetpack Compose 中，为什么监听列表滚动位置来控制「回到顶部按钮」显隐时，推荐用 derivedStateOf 包装？',
+      options: [
+        '滚动每像素都在变，derivedStateOf 只在布尔结果真正从 false 变 true 时才触发重组，避免掉帧',
+        '因为 Compose 不支持 if 语句',
+        'derivedStateOf 可以直接发网络请求',
+      ],
+      answerIndex: 0,
+      explanation: '高频变化状态转为低频衍生状态是 Compose 性能治理最经典的高频面试题！',
+    },
+    feynmanPrompt: '用一句话解释 Jetpack Compose 的「智能重组跳过（Skipping）」需要满足什么条件？',
+    plainOneLiner: 'Compose 追踪谁读了什么状态只局部重画；只要参数类型是稳定的（基本类型、不可变数据类或标了 @Immutable）且值没变，就直接跳过重组省开销。',
+    advancedProbe: {
+      question: 'Compose 的三个渲染阶段（Composition / Layout / Drawing）是什么？怎么避免把仅影响位移/透明度的动画写进 Composition 阶段？',
+      keyPoints: [
+        '组合（确定显示什么树）→ 布局（算尺寸与位置）→ 绘制（Canvas 渲染）；若在组合阶段直接读取高频动画 State 会导致每帧重组',
+        '解法：使用 lambda 版 Modifier（如 Modifier.offset { IntOffset(...) } 或 graphicsLayer { alpha = ... }），把状态读取推迟到 Layout 或 Drawing 阶段，彻底跳过重组！',
+      ],
+    },
+  },
+  {
+    id: 'android-gradle-crossplatform',
+    term: 'Android 包体积瘦身、Gradle 构建与 Flutter / 鸿蒙跨端选型',
+    aliases: ['包体积', 'APK瘦身', 'Gradle', 'R8', 'Flutter', '鸿蒙', '跨端', 'KMP'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      'APK 包体积像搬家打包的行李箱：R8 混淆压缩把没用的旧衣服扔掉、WebP 把占空间的棉被抽真空、只打包主流 CPU 架构的零件（arm64-v8a）——行李轻一半，用户下载转化率直接涨！',
+    threeStepFlow: [
+      '包体积分析：用 Android Studio APK Analyzer 拆解 dex、res、lib(.so) 三大头',
+      '三板斧瘦身：开启 R8 代码压缩与 shrinkResources 去无用资源 + 图片转 WebP/矢量图 + 按 ABI 拆包（仅留 arm64-v8a）',
+      '2026 跨端大局观：高一致自绘 UI 选 Flutter、共享业务逻辑原生 UI 选 KMP、国内政企/手机厂生态同步关注鸿蒙 ArkTS',
+    ],
+    withoutItPain: '2026 客户端面试终面/主管面几乎必问「你怎么看待纯原生 Android 与 Flutter / 鸿蒙 / 端侧 AI 的趋势？」，答得有大局观非常拉好感！',
+    miniQuiz: {
+      question: '用 APK Analyzer 排查发现一个 App 安装包高达 120MB，通常最优先检查哪三大目录？',
+      options: [
+        'lib（多架构 .so 动态库）、res/assets（未压缩大图与字体）、classes.dex（冗余三方库与未开 R8 混淆）',
+        'AndroidManifest.xml 注释行',
+        'README.md 文档',
+      ],
+      answerIndex: 0,
+      explanation: '.so 动态库和未压缩 PNG/音视频资源往往占了 APK 体积的 70% 以上，治理见效最快。',
+    },
+    feynmanPrompt: '面试官问“Android 岗位现在这么卷，你怎么看 Flutter 和鸿蒙？”，用 2 句话给出理性加分的回答。',
+    plainOneLiner: '我以扎实的 Android 原生和稳定性排查为根基，同时拥抱跨端提效：业务一致性强的模块看重 Flutter/KMP，而深入系统性能、硬件和鸿蒙/车机生态时原生底层功底依然不可替代。',
+    advancedProbe: {
+      question: 'Gradle 构建慢怎么系统排查？为什么在 build.gradle 里动态写入时间戳会破坏构建缓存？',
+      keyPoints: [
+        '用 --scan / --profile 定位慢 Task；开启 Configuration Cache、Build Cache、并行构建与非传递 R 类（nonTransitiveRClass）',
+        '在 BuildConfig/Manifest 里注入 System.currentTimeMillis() 会导致每次编译 Task 输入指纹变化，彻底击穿增量编译和缓存复用',
+      ],
+    },
+  },
 ];
 
 /**

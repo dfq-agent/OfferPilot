@@ -104,7 +104,16 @@ export interface SandboxUiState {
   codingMode: 'core' | 'acm';
 }
 
+export type ThemeMode = 'light' | 'dark';
+
+export interface AlgoProgressItem {
+  solved: boolean;
+  note: string;
+  updatedAt: string;
+}
+
 export interface LearnUiState {
+  tab: 'bagu' | 'algo';
   category: string;
   activeCardId: string;
 }
@@ -199,6 +208,8 @@ const ACTIVE_TARGET_KEY = 'offerpilot_active_target_v21';
 const STUDIO_UI_KEY = 'offerpilot_studio_ui_v21';
 const SANDBOX_UI_KEY = 'offerpilot_sandbox_ui_v21';
 const LEARN_UI_KEY = 'offerpilot_learn_ui_v21';
+const THEME_KEY = 'offerpilot_theme_v3';
+const ALGO_PROGRESS_KEY = 'offerpilot_algo_progress_v3';
 
 export const DEFAULT_BYOK: ByokSettings = {
   enabled: false,
@@ -325,4 +336,30 @@ export function saveLearnUiState(patch: Partial<LearnUiState>) {
   if (typeof window === 'undefined') return;
   const next = { ...loadLearnUiState(), ...patch };
   window.localStorage.setItem(LEARN_UI_KEY, JSON.stringify(next));
+}
+
+export function loadThemeMode(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  const raw = window.localStorage.getItem(THEME_KEY);
+  return raw === 'dark' ? 'dark' : 'light';
+}
+
+export function saveThemeMode(mode: ThemeMode) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(THEME_KEY, mode);
+}
+
+export function loadAlgoProgress(): Record<string, AlgoProgressItem> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(ALGO_PROGRESS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveAlgoProgress(map: Record<string, AlgoProgressItem>) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(ALGO_PROGRESS_KEY, JSON.stringify(map));
 }

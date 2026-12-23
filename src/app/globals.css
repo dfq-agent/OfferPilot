@@ -1,87 +1,130 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --surface: #111114;
-  --surface-elevated: #18181b;
-  --border: #27272a;
+  --background: #f6f8fb;
+  --foreground: #0f172a;
+  --muted: #475569;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
 }
 
 html {
+  color-scheme: light;
+  font-size: 16px;
+}
+
+html.dark {
   color-scheme: dark;
+  --background: #0b1120;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --surface: #111827;
+  --surface-subtle: #162032;
+  --border: #1e293b;
+  --border-strong: #334155;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
 }
 
 body {
-  background-color: #09090b;
-  color: #fafafa;
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Segoe UI", sans-serif;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
 }
 
-/* 极简纯中性暗色画布：极细微顶部漫反射，零霓虹杂色 */
+/* 明亮清爽护眼画布（浅色默认；切暗色时自动柔和过渡） */
 .minimal-canvas {
-  background-color: #09090b;
+  background-color: var(--background);
   background-image: radial-gradient(
-    ellipse 60% 35% at 50% -10%,
-    rgba(255, 255, 255, 0.045),
+    ellipse 70% 35% at 50% -10%,
+    rgba(37, 99, 235, 0.055),
     transparent 70%
   );
   background-attachment: fixed;
 }
 
-/* 纯净哑光卡片：1px 中性细线，无浮夸光晕 */
+html.dark .minimal-canvas {
+  background-image: radial-gradient(
+    ellipse 65% 35% at 50% -10%,
+    rgba(59, 130, 246, 0.1),
+    transparent 70%
+  );
+}
+
+/* 纯白立体卡片（浅色有精致边界与柔影，清晰区隔层级） */
 .minimal-card {
-  background-color: #111114;
-  border: 1px solid #242429;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -8px rgba(15, 23, 42, 0.06);
+}
+
+html.dark .minimal-card {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
 .minimal-input {
-  background-color: #0b0b0e;
-  border: 1px solid #27272a;
-  color: #fafafa;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--foreground);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .minimal-input::placeholder {
-  color: #71717a;
+  color: #94a3b8;
+}
+
+html.dark .minimal-input::placeholder {
+  color: #64748b;
 }
 
 .minimal-input:focus {
   outline: none;
-  background-color: #0f0f12;
-  border-color: #52525b;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
-/* 苹果 / Vercel 风格高对比纯净主按钮 */
+/* 清晰钴蓝主操作按钮：全屏视觉焦点一眼识别 */
 .minimal-btn-primary {
-  background-color: #fafafa;
-  color: #09090b;
-  transition: background-color 150ms ease, transform 120ms ease;
+  background-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.28);
+  transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
 }
 
 .minimal-btn-primary:hover:not(:disabled) {
-  background-color: #e4e4e7;
+  background-color: var(--primary-hover);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
 }
 
 .minimal-btn-primary:active:not(:disabled) {
   transform: scale(0.99);
 }
 
+/* 清爽次级按钮 */
 .minimal-btn-secondary {
-  background-color: #18181b;
-  border: 1px solid #27272a;
-  color: #e4e4e7;
+  background-color: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--foreground);
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .minimal-btn-secondary:hover:not(:disabled) {
-  background-color: #202024;
-  border-color: #3f3f46;
-  color: #ffffff;
+  background-color: var(--surface-subtle);
+  border-color: #94a3b8;
+}
+
+html.dark .minimal-btn-secondary:hover:not(:disabled) {
+  border-color: #475569;
 }
 
 @keyframes voice-breathe {
@@ -95,31 +138,24 @@ body {
   }
 }
 
-@keyframes eq-bar {
-  0%, 100% {
-    transform: scaleY(0.25);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
 .animate-voice-breathe {
   animation: voice-breathe 3.6s ease-in-out infinite;
 }
 
-/* 极简细滚动条 */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #94a3b8;
 }

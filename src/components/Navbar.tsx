@@ -7,16 +7,17 @@ import {
   BookOpen,
   Briefcase,
   CheckCircle2,
-  Code2,
   Download,
   FileText,
   KeyRound,
   Loader2,
   Lock,
   LogIn,
+  Moon,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Sun,
   Trash2,
   Upload,
   User,
@@ -38,7 +39,7 @@ interface UserInfo {
 
 export function Navbar() {
   const pathname = usePathname();
-  const { byok, setByok } = useWorkspace();
+  const { theme, toggleTheme, byok, setByok } = useWorkspace();
 
   const [user, setUser] = useState<UserInfo | null>(null);
   const [llmReady, setLlmReady] = useState(true);
@@ -238,29 +239,29 @@ export function Navbar() {
     setShowModelModal(false);
   };
 
+  // 4 个极致聚焦的高频主工作区（彻底砍掉站内玩具代码编辑器）
   const navItems = [
     { href: '/', label: '简历工坊', icon: FileText },
     { href: '/defense', label: '防穿帮账本', icon: ShieldAlert },
-    { href: '/learn', label: '扫盲与八股', icon: BookOpen },
+    { href: '/learn', label: '备考清单', icon: BookOpen },
     { href: '/apply', label: '投递作战台', icon: Briefcase },
-    { href: '/sandbox', label: '手撕 / ACM', icon: Code2 },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-[#09090b]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-5">
-            <Link href="/" className="flex shrink-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-xs font-black tracking-tighter text-zinc-950">
+      <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-7">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-sm font-black tracking-tight text-white shadow-sm">
                 OP
               </div>
-              <span className="hidden whitespace-nowrap text-sm font-semibold tracking-tight text-zinc-100 sm:inline">
+              <span className="hidden whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:inline dark:text-white">
                 OfferPilot
               </span>
             </Link>
 
-            <nav className="flex items-center gap-0.5 overflow-x-auto no-scrollbar sm:gap-1">
+            <nav className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:gap-1.5">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -271,13 +272,13 @@ export function Navbar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition sm:px-3 ${
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-3.5 ${
                       active
-                        ? 'bg-zinc-800 text-white shadow-sm'
-                        : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <Icon className="h-4 w-4 shrink-0" />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -285,8 +286,21 @@ export function Navbar() {
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* 模型设置按钮 */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* 浅色 / 深色一键切换（默认明亮浅色） */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="minimal-btn-secondary flex h-9 w-9 items-center justify-center rounded-xl"
+              title={theme === 'light' ? '切换深色护眼模式' : '切换明亮浅色模式'}
+            >
+              {theme === 'light' ? (
+                <Moon className="h-4 w-4 text-slate-600" />
+              ) : (
+                <Sun className="h-4 w-4 text-amber-400" />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -294,20 +308,19 @@ export function Navbar() {
                 setTestMsg(null);
                 setShowModelModal(true);
               }}
-              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-medium transition sm:px-2.5 ${
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition sm:text-sm ${
                 byok.enabled && byok.apiKey
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:border-zinc-700 hover:text-white'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
               }`}
-              title="全站默认驱动：DeepSeek-Flash，也可随时填入自己的 DeepSeek / Claude / GPT 密钥"
+              title="全站默认驱动：DeepSeek-Flash，也可填入自己的 DeepSeek / Claude / GPT 密钥"
             >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <KeyRound className="h-4 w-4 shrink-0" />
               <span className="hidden md:inline">
                 {byok.enabled && byok.apiKey ? '自有模型' : llmReady ? 'DeepSeek-Flash' : '模型设置'}
               </span>
             </button>
 
-            {/* 隐私空间 & 档案备份按钮 */}
             <button
               type="button"
               onClick={() => {
@@ -316,15 +329,15 @@ export function Navbar() {
                 setAuthError('');
                 setAuthNotice('');
               }}
-              className="minimal-btn-secondary flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium sm:px-2.5"
+              className="minimal-btn-secondary flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold sm:text-sm"
               title="独立隐私空间 · 备份档案 · 绑定账号"
             >
               {isGuest ? (
-                <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <Lock className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <User className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
+                <User className="h-4 w-4 shrink-0 text-slate-600 dark:text-slate-300" />
               )}
-              <span className="hidden max-w-[84px] truncate sm:inline">
+              <span className="hidden max-w-[96px] truncate sm:inline">
                 {isGuest ? '隐私与备份' : user?.name || '我的账号'}
               </span>
             </button>
@@ -335,7 +348,7 @@ export function Navbar() {
       {/* 自带模型设置弹窗 */}
       {showModelModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
           onClick={() => setShowModelModal(false)}
         >
           <div
@@ -344,44 +357,45 @@ export function Navbar() {
           >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4.5 w-4.5 text-emerald-400" />
-                <h3 className="text-sm font-semibold text-white">AI 模型引擎设置</h3>
+                <KeyRound className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">AI 模型引擎设置</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowModelModal(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mb-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-xs leading-relaxed text-zinc-300">
-              默认已升级为 <strong>DeepSeek 最新高速引擎（deepseek-flash）</strong>，开箱直接可用。如果你有自己的{' '}
-              <strong>DeepSeek (v4-pro / flash) / 硅基流动 / 通义千问 / Claude / GPT</strong> 密钥，可在下方开启：
-              <span className="text-emerald-300">密钥仅存在你当前浏览器本地，绝不写入服务器数据库</span>
-              ，且不受全站公共限额限制。
+            <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-sm leading-relaxed text-slate-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-slate-200">
+              默认已接入 <strong>DeepSeek 最新高速引擎（deepseek-flash）</strong>，开箱免费可用。如有自己的{' '}
+              <strong>DeepSeek / 硅基流动 / 通义千问 / Claude / GPT</strong> 密钥，可在下方开启：
+              <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                密钥仅存你当前浏览器本地，绝不写入服务器数据库
+              </span>。
             </div>
 
-            <label className="mb-4 flex cursor-pointer items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5">
+            <label className="mb-4 flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60">
               <div>
-                <div className="text-xs font-semibold text-white">使用我自己的模型 API 密钥</div>
-                <div className="text-[11px] text-zinc-400">关闭后立刻切回全站默认 deepseek-flash</div>
+                <div className="text-sm font-semibold text-slate-900 dark:text-white">使用我自己的模型 API 密钥</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">关闭后立刻切回全站默认 deepseek-flash</div>
               </div>
               <input
                 type="checkbox"
                 checked={draftByok.enabled}
                 onChange={(e) => setDraftByok({ ...draftByok, enabled: e.target.checked })}
-                className="h-4 w-4 accent-emerald-500"
+                className="h-4.5 w-4.5 accent-blue-600"
               />
             </label>
 
-            <div className={`space-y-3 ${draftByok.enabled ? '' : 'pointer-events-none opacity-45'}`}>
+            <div className={`space-y-3.5 ${draftByok.enabled ? '' : 'pointer-events-none opacity-45'}`}>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   快捷厂商预设（推荐国内直连）
                 </label>
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {CLIENT_PROVIDER_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -395,22 +409,22 @@ export function Navbar() {
                           model: preset.defaultModel,
                         })
                       }
-                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                      className={`rounded-xl border px-3 py-2.5 text-left transition ${
                         draftByok.presetId === preset.id
-                          ? 'border-emerald-500/50 bg-emerald-500/10 text-white'
-                          : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700'
+                          ? 'border-blue-500 bg-blue-50 text-blue-950 dark:bg-blue-500/15 dark:text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
                       }`}
                     >
-                      <div className="text-[11.5px] font-semibold">{preset.name}</div>
-                      <div className="mt-0.5 text-[10px] text-zinc-400">{preset.note}</div>
+                      <div className="text-xs font-bold">{preset.name}</div>
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{preset.note}</div>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">协议格式</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">协议格式</label>
                   <select
                     value={draftByok.provider}
                     onChange={(e) =>
@@ -419,26 +433,26 @@ export function Navbar() {
                         provider: e.target.value === 'anthropic' ? 'anthropic' : 'openai',
                       })
                     }
-                    className="minimal-input w-full rounded-lg px-3 py-2 text-xs"
+                    className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
                   >
-                    <option value="openai">OpenAI 兼容格式（DeepSeek/Qwen/GPT）</option>
-                    <option value="anthropic">Anthropic 原生格式（Claude）</option>
+                    <option value="openai">OpenAI 兼容（DeepSeek/Qwen/GPT）</option>
+                    <option value="anthropic">Anthropic 原生（Claude）</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-400">模型名称</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">模型名称</label>
                   <input
                     type="text"
                     value={draftByok.model}
                     onChange={(e) => setDraftByok({ ...draftByok, model: e.target.value })}
-                    placeholder="如 deepseek-flash / deepseek-v4-pro / claude-sonnet-4-20250514"
-                    className="minimal-input w-full rounded-lg px-3 py-2 text-xs"
+                    placeholder="如 deepseek-flash / deepseek-v4-pro"
+                    className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                   接口 Base URL（仅允许公网 HTTPS）
                 </label>
                 <input
@@ -446,12 +460,12 @@ export function Navbar() {
                   value={draftByok.baseUrl}
                   onChange={(e) => setDraftByok({ ...draftByok, baseUrl: e.target.value })}
                   placeholder="https://api.deepseek.com/v1"
-                  className="minimal-input w-full rounded-lg px-3 py-2 text-xs"
+                  className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] text-zinc-400">
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
                   API Key（仅保存在当前浏览器）
                 </label>
                 <input
@@ -459,17 +473,17 @@ export function Navbar() {
                   value={draftByok.apiKey}
                   onChange={(e) => setDraftByok({ ...draftByok, apiKey: e.target.value })}
                   placeholder="sk-..."
-                  className="minimal-input w-full rounded-lg px-3 py-2 text-xs"
+                  className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
                 />
               </div>
             </div>
 
             {testMsg && (
               <div
-                className={`mt-3 rounded-lg border px-3 py-2 text-xs ${
+                className={`mt-3 rounded-xl border px-3.5 py-2.5 text-sm ${
                   testMsg.ok
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                    : 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300'
                 }`}
               >
                 {testMsg.text}
@@ -481,19 +495,19 @@ export function Navbar() {
                 type="button"
                 onClick={handleTestByok}
                 disabled={testLoading || !draftByok.enabled}
-                className="minimal-btn-secondary flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium disabled:opacity-40"
+                className="minimal-btn-secondary flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-40"
               >
                 {testLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 )}
                 测试连通性
               </button>
               <button
                 type="button"
                 onClick={handleSaveByok}
-                className="minimal-btn-primary rounded-xl px-4 py-2 text-xs font-semibold"
+                className="minimal-btn-primary rounded-xl px-5 py-2 text-sm font-semibold"
               >
                 保存设置
               </button>
@@ -505,7 +519,7 @@ export function Navbar() {
       {/* 隐私空间、整包档案备份与账号同步弹窗 */}
       {showAuthModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
           onClick={() => setShowAuthModal(false)}
         >
           <div
@@ -514,37 +528,37 @@ export function Navbar() {
           >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4.5 w-4.5 text-emerald-400" />
-                <h3 className="text-sm font-semibold text-white">独立隐私空间 · 备份与账号</h3>
+                <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">独立隐私空间 · 备份与账号</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAuthModal(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="mb-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs leading-relaxed text-zinc-300">
-              当前浏览器已自动分配<strong>独立匿名加密空间</strong>，其他同学绝对看不到你的简历、投递和面试记录。你可以随时导出整包档案 JSON 到自己电脑，或绑定邮箱跨设备同步。
+            <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm leading-relaxed text-slate-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-slate-200">
+              当前浏览器已自动分配<strong>独立匿名加密空间</strong>，其他同学绝对看不到你的简历和面试记录。可随时导出整包档案 JSON 到自己电脑，或绑定邮箱换设备同步。
             </p>
 
-            <div className="mb-4 grid grid-cols-2 gap-2">
+            <div className="mb-4 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={handleExportArchive}
-                className="minimal-btn-secondary flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium"
+                className="minimal-btn-secondary flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold"
               >
-                <Download className="h-3.5 w-3.5 text-emerald-400" />
+                <Download className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 导出整包档案 JSON
               </button>
               <button
                 type="button"
                 onClick={() => importInputRef.current?.click()}
-                className="minimal-btn-secondary flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium"
+                className="minimal-btn-secondary flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold"
               >
-                <Upload className="h-3.5 w-3.5 text-zinc-300" />
+                <Upload className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 导入恢复档案
               </button>
               <input
@@ -556,17 +570,17 @@ export function Navbar() {
               />
             </div>
 
-            <div className="mb-3 flex rounded-lg bg-zinc-900 p-1 text-xs font-medium">
+            <div className="mb-3 flex rounded-xl bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-900">
               <button
                 type="button"
                 onClick={() => {
                   setAuthMode('register');
                   setAuthError('');
                 }}
-                className={`flex-1 rounded-md py-1.5 transition ${
+                className={`flex-1 rounded-lg py-2 transition ${
                   authMode === 'register'
-                    ? 'bg-zinc-800 text-white'
-                    : 'text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                 }`}
               >
                 {isGuest ? '绑定邮箱跨设备同步' : '注册新账号'}
@@ -577,24 +591,24 @@ export function Navbar() {
                   setAuthMode('login');
                   setAuthError('');
                 }}
-                className={`flex-1 rounded-md py-1.5 transition ${
+                className={`flex-1 rounded-lg py-2 transition ${
                   authMode === 'login'
-                    ? 'bg-zinc-800 text-white'
-                    : 'text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                 }`}
               >
                 已有账号登录
               </button>
             </div>
 
-            <form onSubmit={handleAuthSubmit} className="space-y-2.5">
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
               {authMode === 'register' && (
                 <input
                   type="text"
                   placeholder="称呼（选填，如：林同学）"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="minimal-input w-full rounded-xl px-3.5 py-2 text-sm"
+                  className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 />
               )}
               <input
@@ -602,7 +616,7 @@ export function Navbar() {
                 placeholder="常用邮箱"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="minimal-input w-full rounded-xl px-3.5 py-2 text-sm"
+                className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 required
               />
               <input
@@ -610,16 +624,16 @@ export function Navbar() {
                 placeholder="设置密码（至少 4 位）"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="minimal-input w-full rounded-xl px-3.5 py-2 text-sm"
+                className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 required
               />
               {authError && (
-                <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                <p className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                   {authError}
                 </p>
               )}
               {authNotice && (
-                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                   {authNotice}
                 </p>
               )}
@@ -633,15 +647,15 @@ export function Navbar() {
               </button>
             </form>
 
-            <div className="mt-4 space-y-2 border-t border-zinc-800 pt-3">
+            <div className="mt-4 space-y-2 border-t border-slate-200 pt-3.5 dark:border-slate-800">
               <button
                 type="button"
                 onClick={handleClearMyData}
                 disabled={authLoading}
-                className={`flex w-full items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-medium transition ${
+                className={`flex w-full items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition ${
                   confirmClearAll
-                    ? 'border-rose-500/60 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                    : 'border-zinc-800 bg-zinc-900/70 text-rose-300/90 hover:border-rose-500/40 hover:bg-rose-500/10'
+                    ? 'border-rose-400 bg-rose-600 text-white hover:bg-rose-700'
+                    : 'border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
                 }`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -654,9 +668,9 @@ export function Navbar() {
                 type="button"
                 onClick={handleNewGuestSpace}
                 disabled={authLoading}
-                className="minimal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium"
+                className="minimal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-zinc-400" />
+                <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
                 退出并开启全新空白隐私空间
               </button>
             </div>

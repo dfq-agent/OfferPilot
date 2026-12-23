@@ -26,6 +26,12 @@ import {
   evaluateAndFilterInterviewPosts,
   type RawJuejinArticleItem,
 } from '../company-intel';
+import {
+  buildDynamicAlgoChecklist,
+  CURATED_ALGO_PROBLEMS,
+} from '../../data/algo-checklists';
+import fs from 'node:fs';
+import path from 'node:path';
 
 describe('OfferPilot 2.0 核心引擎单元测试', () => {
   it('双栏 PDF 坐标解析器：应自动识别左右分栏并按“顶部→左栏从上到下→右栏从上到下”还原，绝不跨栏串行', () => {
@@ -318,5 +324,57 @@ describe('OfferPilot 2.0 核心引擎单元测试', () => {
     expect(res.posts[0].freshnessLevel).toBe('fresh_3m');
     expect(res.posts[0].postTypeLabel).toBe('一手面经复盘');
     expect(res.posts[1].postTypeLabel).toBe('近期面经整理');
+  });
+
+  it('OfferPilot 3.0：42 张知识卡（12+ Android 2026 核心卡）、动态刷题打卡清单与 AGENTS.md 工作区规则完整可用', () => {
+    // 1. Android 2026 深度扩展验证（>= 42 张知识卡）
+    expect(KNOWLEDGE_CARDS.length).toBeGreaterThanOrEqual(42);
+    const androidNewIds = [
+      'android-view-dispatch',
+      'android-recyclerview-cache',
+      'android-launch-mode',
+      'android-cold-start',
+      'android-compose-recompose',
+      'android-gradle-crossplatform',
+    ];
+    for (const id of androidNewIds) {
+      expect(KNOWLEDGE_CARDS.some((c) => c.id === id)).toBe(true);
+    }
+
+    const androidTrack = detectRoleTrack('Android 客户端开发工程师', 'Kotlin Jetpack Compose');
+    expect(androidTrack.coreCardIds).toContain('android-view-dispatch');
+    expect(androidTrack.coreCardIds).toContain('android-cold-start');
+    expect(androidTrack.coreCardIds).toContain('android-compose-recompose');
+
+    // 2. 动态力扣 / 牛客刷题打卡清单验证（全量真题 URL 合法且按公司差异化排序）
+    expect(CURATED_ALGO_PROBLEMS.length).toBeGreaterThanOrEqual(36);
+    for (const p of CURATED_ALGO_PROBLEMS) {
+      expect(p.url.startsWith('https://')).toBe(true);
+      expect(p.whyAsk.length).toBeGreaterThan(10);
+      expect(p.keyPattern.length).toBeGreaterThan(5);
+    }
+
+    const bdProfile = resolveCompanyOrSmallStartup('字节跳动');
+    const aiTrack = detectRoleTrack('大模型 Agent 实习生', 'RAG Tool Calling');
+    const bdList = buildDynamicAlgoChecklist(bdProfile, aiTrack);
+    expect(bdList.problems.length).toBe(20);
+    expect(bdList.problems.some((p) => p.id === 'lc-146')).toBe(true);
+    expect(bdList.problems.some((p) => p.id === 'lc-207')).toBe(true);
+
+    const hwProfile = resolveCompanyOrSmallStartup('华为');
+    const hwList = buildDynamicAlgoChecklist(hwProfile, androidTrack);
+    expect(hwList.problems.some((p) => p.id === 'nc-acm-io')).toBe(true);
+    expect(hwList.problems.some((p) => p.id === 'nc-hj1')).toBe(true);
+
+    const startupList = buildDynamicAlgoChecklist(null, null);
+    expect(startupList.problems.length).toBe(14);
+    expect(startupList.problems.every((p) => p.difficulty !== '困难')).toBe(true);
+
+    // 3. /learn 持久化规则 AGENTS.md 存在且体量规范 (< 24 KB)
+    const agentsPath = path.resolve(process.cwd(), 'AGENTS.md');
+    expect(fs.existsSync(agentsPath)).toBe(true);
+    const stat = fs.statSync(agentsPath);
+    expect(stat.size).toBeGreaterThan(500);
+    expect(stat.size).toBeLessThan(24 * 1024);
   });
 });
