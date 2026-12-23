@@ -22,6 +22,10 @@ import {
   matchChinaCompany,
   resolveCompanyOrSmallStartup,
 } from '../../data/china-companies';
+import {
+  evaluateAndFilterInterviewPosts,
+  type RawJuejinArticleItem,
+} from '../company-intel';
 
 describe('OfferPilot 2.0 核心引擎单元测试', () => {
   it('双栏 PDF 坐标解析器：应自动识别左右分栏并按“顶部→左栏从上到下→右栏从上到下”还原，绝不跨栏串行', () => {
@@ -230,5 +234,89 @@ describe('OfferPilot 2.0 核心引擎单元测试', () => {
     expect(KNOWLEDGE_CARDS.length).toBeGreaterThanOrEqual(36);
     expect(KNOWLEDGE_CARDS.some((c) => c.id === 'internship-jump-story')).toBe(true);
     expect(KNOWLEDGE_CARDS.some((c) => c.id === 'android-binder-ipc')).toBe(true);
+  });
+
+  it('面经时效与真实度四重清洗引擎：彻底拦截 2019 旧帖、搬运旧年份、引流集锦与竞品串台帖', () => {
+    const nowMs = Date.parse('2026-12-23T08:00:00Z');
+    const sec = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+    const bd = resolveCompanyOrSmallStartup('字节跳动');
+    const aiTrack = detectRoleTrack('大模型 Agent 开发实习生', 'RAG MCP Tool Calling');
+
+    const rawMock: RawJuejinArticleItem[] = [
+      // 1. 2019 年老古董 -> 必须拦截
+      {
+        articleId: 'old-2019',
+        title: '字节跳动、腾讯后台开发面经分享(2019.5)',
+        brief: '1. 字节跳动头条技术面共三面',
+        ctimeSec: sec('2019-06-05T00:00:00Z'),
+        views: 24470,
+        diggs: 253,
+        author: 'old',
+      },
+      // 2. 2026 年搬运的 2021 旧年份标题 -> 必须拦截
+      {
+        articleId: 'repost-2021',
+        title: '2021字节跳动AI面经完整版',
+        brief: '一面二面三面',
+        ctimeSec: sec('2026-10-01T00:00:00Z'),
+        views: 500,
+        diggs: 2,
+        author: 'bot',
+      },
+      // 3. 100篇集锦/扫码引流广告 -> 必须拦截
+      {
+        articleId: 'spam-100',
+        title: '纯干货！字节跳动 100 篇精选面经集锦（建议收藏分享）',
+        brief: '扫码领资料加微信获取字节内推码',
+        ctimeSec: sec('2026-11-10T00:00:00Z'),
+        views: 11367,
+        diggs: 26,
+        author: 'ad',
+      },
+      // 4. 竞品公司串台（搜字节却标题主打拼多多）-> 必须拦截
+      {
+        articleId: 'rival-pdd',
+        title: '拼多多AI Agent面经分享（纯干货）',
+        brief: '最近去面了拼多多和字节的AI Agent岗位',
+        ctimeSec: sec('2026-11-15T00:00:00Z'),
+        views: 138,
+        diggs: 1,
+        author: 'other',
+      },
+      // 5. 真正高质量 2026 字节 AI Agent 一手真题 -> 必须保留且标对日期与类型
+      {
+        articleId: 'fresh-2026-agent',
+        title: '分享一道字节AI硬核真题：Agent调了三个工具就死循环了，异常处理在哪写的？',
+        brief: '字节跳动AI Agent一面复盘：面试官连续追问工具调用死循环与MCP超时兜底',
+        ctimeSec: sec('2026-11-20T00:00:00Z'),
+        views: 890,
+        diggs: 18,
+        author: 'real_dev',
+      },
+      // 6. 2026-11 字节近期面经周度整理 -> 保留但诚实标为「近期面经整理」
+      {
+        articleId: 'fresh-2026-weekly',
+        title: '字节面经收集-26.11.23-11.29',
+        brief: '收录本周字节跳动秋招与实习面试真题汇总',
+        ctimeSec: sec('2026-11-29T00:00:00Z'),
+        views: 200,
+        diggs: 3,
+        author: 'collector',
+      },
+    ];
+
+    const res = evaluateAndFilterInterviewPosts(rawMock, {
+      companyProfile: bd,
+      track: aiTrack,
+      nowMs,
+    });
+
+    expect(res.maxAgeMonths).toBe(12);
+    expect(res.filteredOutCount).toBe(4);
+    expect(res.posts.length).toBe(2);
+    expect(res.posts[0].publishedAt).toBe('2026-11-20');
+    expect(res.posts[0].freshnessLevel).toBe('fresh_3m');
+    expect(res.posts[0].postTypeLabel).toBe('一手面经复盘');
+    expect(res.posts[1].postTypeLabel).toBe('近期面经整理');
   });
 });

@@ -29,7 +29,26 @@ export interface LiveInterviewPost {
   url: string;
   brief: string;
   source: string;
+  publishedAt: string; // YYYY-MM-DD
+  freshnessLevel: 'fresh_3m' | 'recent_12m' | 'older_18m';
+  freshnessLabel: string;
+  postTypeLabel: '一手面经复盘' | '硬核真题解析' | '近期面经整理';
+  matchLabel: string;
+  author?: string;
   views?: number;
+  diggs?: number;
+}
+
+export interface ParsedExternalPost {
+  id: string;
+  sourceHint: string;
+  authenticityLevel: 'high' | 'medium' | 'low';
+  authenticityBadge: string;
+  authenticityReason: string;
+  freshnessAssessment: string;
+  extractedQuestions: string[];
+  actionableTakeaways: string[];
+  parsedAt: string;
 }
 
 export interface TargetBattlePlan {
@@ -48,6 +67,9 @@ export interface TargetBattlePlan {
   typicalRounds: string;
   resumeFocus: string[];
   livePosts: LiveInterviewPost[];
+  filteredOutCount?: number;
+  maxAgeMonths?: number;
+  userImportedPosts?: ParsedExternalPost[];
   searchedLive: boolean;
   liveSearchNote: string;
   baguTopics: Array<{ topic: string; priority: '必考' | '高频' | '加分'; why: string }>;

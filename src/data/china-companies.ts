@@ -30,6 +30,7 @@ export interface ChinaCompanySeed {
 export interface ResolvedCompanyProfile {
   id: string;
   canonicalName: string;
+  aliases: string[];
   tier: CompanyTier;
   tierLabel: string;
   isKnownCompany: boolean;
@@ -1204,6 +1205,7 @@ function hydrateCompany(seed: ChinaCompanySeed): ResolvedCompanyProfile {
   return {
     id: seed.id,
     canonicalName: seed.canonicalName,
+    aliases: seed.aliases,
     tier: seed.tier,
     tierLabel: def.tierLabel,
     isKnownCompany: true,
@@ -1250,6 +1252,7 @@ export function resolveCompanyOrSmallStartup(companyInput: string, fallbackConte
   return {
     id: 'small-startup',
     canonicalName: companyInput.trim() || '目标中小厂/团队',
+    aliases: companyInput.trim() ? [companyInput.trim().toLowerCase()] : [],
     tier: 'small_startup',
     tierLabel: def.tierLabel,
     isKnownCompany: false,
@@ -1500,13 +1503,23 @@ export function buildExternalBaguLinks(
   const links: ExternalResourceLink[] = [];
   const cleanRole = roleInput.trim() || track.searchKeyword;
 
+  const currentYear = new Date().getFullYear();
+
   if (profile.isKnownCompany) {
-    const ncQuery = encodeURIComponent(`${profile.canonicalName} ${cleanRole} 面经`);
+    const ncQuery = encodeURIComponent(`${currentYear} ${profile.canonicalName} ${cleanRole} 面经`);
     links.push({
-      title: `牛客网 · 「${profile.canonicalName} ${cleanRole}」最新面经直达`,
+      title: `牛客网 · 「${currentYear} ${profile.canonicalName} ${cleanRole}」最新面经`,
       url: `https://www.nowcoder.com/search/all?query=${ncQuery}`,
       platform: '牛客网',
-      reason: '看最近 1–3 个月同岗位真实面试原题、几面挂点与薪资/难度参考',
+      reason: '直达牛客搜索今年最新一手面经，看最近 30 天真实面试原题与挂点（可复制贴回本面板拆题）',
+    });
+
+    const xhsQuery = encodeURIComponent(`${currentYear} ${profile.canonicalName} ${cleanRole} 面经`);
+    links.push({
+      title: `小红书 · 「${currentYear} ${profile.canonicalName}」近期一手面经`,
+      url: `https://www.xiaohongshu.com/search_result?keyword=${xhsQuery}`,
+      platform: '小红书',
+      reason: '看最近几天刚面完同学的一手速记与避坑提醒（复制正文贴进下方即可 1 秒辨真伪拆题）',
     });
   }
 
