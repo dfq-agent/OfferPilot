@@ -24,13 +24,6 @@ import { useWorkspace } from '@/components/WorkspaceProvider';
 import { matchChinaCompany } from '@/data/china-companies';
 import { saveStudioUiState } from '@/lib/client-settings';
 
-const QUICK_TARGETS = [
-  { company: '字节跳动', role: '大模型 Agent 开发实习生' },
-  { company: '小米', role: 'Android 客户端开发工程师' },
-  { company: '美团', role: 'Java 后端开发实习生' },
-  { company: '华为', role: '软件开发工程师（ACM 机试）' },
-];
-
 export function ActiveTargetBar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -208,25 +201,6 @@ export function ActiveTargetBar() {
                   <Sparkles className="h-3.5 w-3.5" />
                   设定目标公司与 JD（全站面经 / 面试 / 八股 / 刷题立刻活起来）
                 </button>
-                <div className="hidden items-center gap-1.5 xl:flex">
-                  <span className="text-[11px] text-zinc-500">快试：</span>
-                  {QUICK_TARGETS.slice(0, 3).map((qt) => (
-                    <button
-                      key={qt.company}
-                      type="button"
-                      onClick={() =>
-                        generateTargetIntel({
-                          company: qt.company,
-                          role: qt.role,
-                          openPanel: true,
-                        })
-                      }
-                      className="rounded-md border border-zinc-800 bg-zinc-900/70 px-2 py-0.5 text-[10.5px] text-zinc-300 hover:border-zinc-600 hover:text-white"
-                    >
-                      {qt.company}·{qt.role.split(' ')[0]}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
           </div>
@@ -360,23 +334,6 @@ export function ActiveTargetBar() {
             {/* 设定/切换目标表单 */}
             {showEditForm && (
               <form onSubmit={handleGenerate} className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="text-zinc-500">常见目标快填：</span>
-                  {QUICK_TARGETS.map((qt) => (
-                    <button
-                      key={qt.company}
-                      type="button"
-                      onClick={() => {
-                        setCompanyInput(qt.company);
-                        setRoleInput(qt.role);
-                      }}
-                      className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300 hover:border-zinc-600 hover:text-white"
-                    >
-                      {qt.company} · {qt.role}
-                    </button>
-                  ))}
-                </div>
-
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-[11px] text-zinc-400">
