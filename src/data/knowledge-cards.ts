@@ -1045,6 +1045,210 @@ export const KNOWLEDGE_CARDS: KnowledgeCard[] = [
       ],
     },
   },
+  {
+    id: 'android-handler-looper',
+    term: 'Android Handler / Looper / MessageQueue 通信机制',
+    aliases: ['Handler', 'Looper', 'MessageQueue', 'ThreadLocal', '主线程切线程'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '主线程像餐厅里唯一负责上菜的服务员，厨房子线程炒完菜不能自己冲进大厅改桌子（改 UI），只能把小票（Message）塞进传菜口队列（MessageQueue），Looper 像传送带一直盯着传菜口，拿到票就交给对应 Handler 端上桌。',
+    threeStepFlow: [
+      '子线程通过 Handler.sendMessage() 把任务按触发时间插进主线程的 MessageQueue（单向链表）',
+      '主线程里的 Looper.loop() 循环取消息；没消息时在底层 Linux epoll_wait 休眠不耗 CPU',
+      '新消息到来或定时的时间一到，epoll 唤醒主线程，把消息回调给 Handler.handleMessage() 刷新 UI',
+    ],
+    withoutItPain: '没有这套队列机制，子线程并发乱改同一个界面控件直接崩溃；而如果不用 epoll 阻塞而是死循环空转，手机 10 分钟就发烫掉电！',
+    miniQuiz: {
+      question: 'Android 主线程里的 Looper.loop() 是一个死循环，为什么它不会把手机主线程卡死（ANR）？',
+      options: [
+        '因为没消息时底层通过 Linux pipe/epoll 阻塞休眠释放 CPU，有点击或绘制事件才立刻唤醒',
+        '因为 loop() 运行在 GPU 上',
+        '因为每循环 10 次会自动退出重启 App',
+      ],
+      answerIndex: 0,
+      explanation: '真正引发 ANR 的不是死循环本身，而是某一条消息在主线程里执行太久（超过 5 秒）堵死了后续输入和绘制事件！',
+    },
+    feynmanPrompt: '用一句话讲清楚：Looper.loop() 死循环为什么不会卡死主线程？',
+    plainOneLiner: '没消息时主线程会在 Linux epoll 处安静休眠不占 CPU，只有某条任务在主线程耗时太长堵住队列才会触发 ANR。',
+    advancedProbe: {
+      question: 'Android 同步屏障（SyncBarrier）和异步消息（Asynchronous Message）在页面绘制（VSYNC）中起什么作用？',
+      keyPoints: [
+        'Choreographer 收到 VSYNC 信号前会往 MessageQueue 插入一个 target==null 的同步屏障消息',
+        'MessageQueue.next() 遇到同步屏障时会跳过所有普通同步消息，优先取出带异步标志的 UI 绘制消息，确保 60/120Hz 渲染不被普通业务消息拖慢，绘制完立刻移除屏障',
+      ],
+    },
+  },
+  {
+    id: 'android-binder-ipc',
+    term: 'Android Binder 跨进程通信（IPC）',
+    aliases: ['Binder', 'AIDL', 'IPC', '跨进程', 'mmap'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '每个 App 都是锁着门的独立房间（独立进程），传统传东西要先搬进走廊再搬进对方屋里（拷贝 2 次）；而 Binder 在内核里开了块「双向共享玻璃窗」（mmap），发送方放进去一次，接收方直接隔窗读取，既安全又省一半搬运成本！',
+    threeStepFlow: [
+      'Client 拿到远端服务的代理对象（Proxy），把参数打包成 Parcel 交给内核 Binder 驱动',
+      'Binder 驱动通过 mmap 内存映射把数据拷贝 1 次直接映射到目标 Server 进程空间',
+      'Server 端线程池取出请求执行，再把结果写回给 Client',
+    ],
+    withoutItPain: '系统服务（AMS 启动页面、位置、相机）全在独立进程里，没有 Binder 的高效一次拷贝和 UID 权限校验，App 既慢又不安全。',
+    miniQuiz: {
+      question: '相比传统的 Linux 管道/Socket 通信，Android 选择 Binder 的核心优势是什么？',
+      options: [
+        '只需 1 次内存拷贝（借助 mmap）性能高，且内核原生携带调用方 UID/PID 便于权限校验',
+        'Binder 不经过操作系统内核',
+        'Binder 可以传输无限大小（如 1GB）的视频文件',
+      ],
+      answerIndex: 0,
+      explanation: 'Binder 单进程缓冲区默认上限约 1MB（异步更小），传大图/大文件会报 TransactionTooLargeException，需改用文件/ContentProvider 共享！',
+    },
+    feynmanPrompt: '试着讲清 Binder 为什么比传统管道快，以及它一次最多能传多大数据？',
+    plainOneLiner: 'Binder 靠内核 mmap 实现 1 次拷贝（传统要 2 次）且自带进程身份鉴权，但单次传输有 ~1MB 上限，不能直接塞大图。',
+    advancedProbe: {
+      question: '为什么 Intent 传递大 Bitmap 会抛 TransactionTooLargeException？ServiceManager 在 Binder 架构里扮演什么角色？',
+      keyPoints: [
+        'Intent 底层走 Binder IPC，进程 Binder mmap 缓冲区总大小通常仅 ~1MB（且所有并发事务共享），大 Bitmap 必须先落盘/缓存传 URI 或 Key',
+        'ServiceManager 相当于 Binder 世界的 DNS（句柄固定为 0）：Server 向它注册实名服务，Client 向它查询拿到对应 Proxy 代理引用',
+      ],
+    },
+  },
+  {
+    id: 'android-anr-oom',
+    term: 'Android ANR、OOM 与卡顿线上排查实战',
+    aliases: ['ANR', 'OOM', 'LeakCanary', 'Profiler', '内存泄漏', '卡顿', '冷启动'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      'ANR 是收银员（主线程）被一笔巨复杂的账单堵住超过 5 秒，排队的顾客直接投诉；OOM 是桌面太小，旧碗筷（无用对象/未压缩大图）堆满还不扔，新菜一端上来桌子直接塌了！',
+    threeStepFlow: [
+      'ANR 看 traces.txt 堆栈：定位主线程是在等锁（死锁/慢锁）、做磁盘/SQLite IO，还是在做耗时计算',
+      'OOM / 内存泄漏用 LeakCanary（线下）+ Android Studio Profiler / MAT 找 GC Roots 引用链',
+      '卡顿看主线程 16.6ms（60fps）丢帧：用 Perfetto / Systrace 查布局嵌套过深、主线程频繁 GC 或图片解码',
+    ],
+    withoutItPain: '面试小米/OPPO/vivo/字节客户端时，只要写过实习经历，面试官 90% 会问「你在线上怎么排查 ANR、OOM 或页面卡顿的？」',
+    miniQuiz: {
+      question: '线下调试 Android 页面反复进出后内存只升不降，最先用什么工具抓泄漏引用链？',
+      options: [
+        'LeakCanary 自动告警 + Android Studio Memory Profiler 导出 hprof 找 GC Roots',
+        '直接把手机重启',
+        '把所有变量改成 static 静态变量',
+      ],
+      answerIndex: 0,
+      explanation: '把 Activity 或 Context 错放进 static 静态变量反而正是导致内存泄漏的头号元凶！',
+    },
+    feynmanPrompt: '讲出你在排查 Android 内存泄漏或 ANR 时的「工具 → 定位 → 修复」三步思路。',
+    plainOneLiner: 'ANR 看 traces 查主线程阻塞（IO/等锁），内存泄漏用 LeakCanary+Profiler 追 GC Roots，常见罪魁是静态引用、非静态 Handler 和未解绑监听/WebView。',
+    advancedProbe: {
+      question: '线上用户触发 ANR 但线下复现不了，怎么设计监控定位？Bitmap 加载如何系统防 OOM？',
+      keyPoints: [
+        '线上通过 WatchDog 或 SigQuit 信号抓取主线程堆栈 + 消息队列历史耗时（BlockCanary/Matrix 思路）上报归因',
+        'Bitmap 防 OOM：按目标 View 尺寸计算 inSampleSize 降采样、合理选 RGB_565/WebP、接入 Glide 随生命周期取消与 LruCache/BitmapPool 复用',
+      ],
+    },
+  },
+  {
+    id: 'android-okhttp-webview',
+    term: 'OkHttp 拦截器链、弱网重试与 WebView 混合通信',
+    aliases: ['OkHttp', 'Retrofit', 'WebView', 'JSBridge', '弱网', '拦截器'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      'OkHttp 的拦截器链就像快递安检流水线：包裹发出去前依次盖鉴权章（加 Token）、看本地有没有现成货（缓存）、走高速通道（连接池复用）；而 WebView + JSBridge 就像在原生 App 里嵌了一扇网页窗，通过约定好的对讲机频道互相传指令。',
+    threeStepFlow: [
+      'OkHttp 用责任链模式把应用拦截器、重试重定向、缓存、连接池与真实网络请求串成管道',
+      '弱网优化靠连接池复用（Keep-Alive / HTTP2 多路复用）、合理超时、幂等重试与本地 SQLite/Cache 兜底',
+      'WebView 通信通过 addJavascriptInterface（注意防注入安全）或自定义 Scheme/MessageChannel 双向回调，退出页面必须先从父容器移除再 destroy 防泄漏',
+    ],
+    withoutItPain: '不懂 OkHttp 连接池和拦截器，客户端一面高频必考题答不上来；WebView 用完不释放或把整个 Activity Context 传进去极易内存泄漏。',
+    miniQuiz: {
+      question: '为什么 OkHttp 默认性能比每次手写原生 HttpURLConnection 高得多？',
+      options: [
+        '内置连接池复用 TCP/TLS 连接、支持 HTTP/2 多路复用、透明 Gzip 压缩与响应缓存',
+        'OkHttp 可以绕过手机飞行模式',
+        'OkHttp 不使用 TCP 协议',
+      ],
+      answerIndex: 0,
+      explanation: '复用连接省去了反复三次握手与 TLS 协商开销，在移动弱网环境下延迟降低极明显。',
+    },
+    feynmanPrompt: '用大白话说清 OkHttp 拦截器链是怎么一层层干活的？',
+    plainOneLiner: 'OkHttp 用责任链把加鉴权、重试、查缓存、复用连接和发请求串成流水线，既方便统一扩展又能显著降低弱网延迟。',
+    advancedProbe: {
+      question: 'OkHttp 的 Application Interceptor 和 Network Interceptor 有什么本质区别？WebView 独立进程与首屏秒开怎么做？',
+      keyPoints: [
+        '应用拦截器位于重试与缓存之前（只执行一次，拿原始请求与最终响应，适合统一加公共 Header/埋点）；网络拦截器位于连接建立之后（每次重定向/重试都会触发，能拿到真实压缩头与底层连接状态）',
+        'WebView 秒开：预初始化 WebView 池、提前建连/预加载 HTML 模板、拦截静态资源走本地离线包，独立进程防止 WebView 崩溃拖垮主 App',
+      ],
+    },
+  },
+  {
+    id: 'android-mvvm-coroutine',
+    term: 'Kotlin 协程、MVVM 架构与数据一致性',
+    aliases: ['Kotlin', '协程', 'Coroutine', 'MVVM', 'ViewModel', 'LiveData', 'Flow'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '传统回调嵌套像“先买菜，买完再通知洗菜，洗完再通知炒菜”绕晕人；Kotlin 协程让你像写普通顺序代码一样，遇到耗时网络请求自动“挂起让出主线程”，结果回来了再无缝切回主线程更新界面，而且页面一关自动取消绝不乱发回调！',
+    threeStepFlow: [
+      'UI 层（Activity/Compose）只观察 ViewModel 暴露的 StateFlow/LiveData 状态',
+      'ViewModel 在 viewModelScope 里启动协程，切到 Dispatchers.IO 查网络或 SQLite',
+      '结果返回后自动切回 Dispatchers.Main 更新不可变状态，页面销毁时结构化并发自动取消未完任务',
+    ],
+    withoutItPain: '把业务和网络代码全堆在 Activity 里既难测又容易在横竖屏切换或退出页面时闪退崩溃。',
+    miniQuiz: {
+      question: 'Kotlin 协程中「挂起（suspend）」和传统线程「阻塞（Thread.sleep）」最本质的区别是什么？',
+      options: [
+        '挂起会释放当前线程去干别的事（不卡 UI），等异步结果回来再恢复；阻塞会死占着线程干等',
+        '挂起会直接杀死当前线程',
+        '两者没有任何区别，只是名字不同',
+      ],
+      answerIndex: 0,
+      explanation: '挂起是非阻塞的状态机切换（编译器生成 Continuation），所以可以在主线程安全地写异步顺序逻辑。',
+    },
+    feynmanPrompt: '用一句话向面试官解释：为什么用 ViewModel + Kotlin 协程比在 Activity 里直接开线程回调更好？',
+    plainOneLiner: '协程挂起不阻塞主线程，配合 viewModelScope 随页面生命周期自动取消任务，既消除了回调地狱又天然防内存泄漏。',
+    advancedProbe: {
+      question: 'Kotlin 协程挂起函数（suspend）的底层编译原理是什么？StateFlow 和 LiveData 在生命周期感知上有什么差异？',
+      keyPoints: [
+        'CPS（Continuation-Passing Style）变换：编译器为 suspend 函数多传一个 Continuation 参数，把函数内部拆成基于 label 的状态机，挂起点返回 COROUTINE_SUSPENDED 让出线程',
+        'LiveData 原生绑定 LifecycleOwner 自动在非活跃态停止分发；StateFlow 需配合 repeatOnLifecycle(Lifecycle.State.STARTED) 才能在退后台时安全停止上游收集省电省流',
+      ],
+    },
+  },
+  {
+    id: 'internship-jump-story',
+    term: '有实习未转正 / 实习跳槽：面试高频追问应对策略',
+    aliases: ['转正', '未转正', '离职原因', '跳槽', '实习经历', '为什么离开'],
+    category: 'os-mobile',
+    categoryLabel: 'OS 与 Java / Android',
+    beginnerAnalogy:
+      '面试官问“你上一段实习干了快一年，为什么没转正/想换一家？”，不是在挑你毛病，而是在排雷：怕你是能力不行、人际不好相处，或者来我们这儿干两周又跑路。只要答得客观、不吐槽前司、重点亮出成长和匹配度，立刻就过关！',
+    threeStepFlow: [
+      '客观归因（1 句带过，绝不抱怨前司）：如「原团队今年校招 HC 缩减/业务调整暂无转正名额」或「希望往更核心的业务/技术深度发展」',
+      '亮出硬核产出（核心得分点）：「但我在这段实习里完整负责了 XX 核心模块、独立排查过 XX 线上问题，形成了扎实的工程习惯」',
+      '落脚目标公司匹配度：「看到贵司这个岗位正好需要 XX 方向能力，我希望把已有实战经验快速落地并长期稳定发展」',
+    ],
+    withoutItPain: '很多有实习但没转正的同学一被问这题就心虚支吾，或者忍不住吐槽前司加班/领导差，直接把原本稳过的面试聊崩！',
+    miniQuiz: {
+      question: '面试官问“你之前实习了大半年，为什么没留下来转正？”时，最稳妥加分的回答结构是？',
+      options: [
+        '客观说明客观背景（如 HC 限制/方向规划）+ 立刻转回你在实习中拿到的真实工程产出 + 表达对目标岗位的高度契合',
+        '详细吐槽前司领导画大饼、流程混乱',
+        '只说“我也不知道，反正没给过”然后沉默',
+      ],
+      answerIndex: 0,
+      explanation: '不卑不亢、不抱怨前司、把注意力迅速拉回到“我能为你们立刻创造什么价值”是校招和跳槽面试的黄金法则。',
+    },
+    feynmanPrompt: '提前练顺你的 3 句话版本：面对「为什么上一家实习没转正/想换平台」，你会怎么自然回应？',
+    plainOneLiner: '原团队今年编制/HC 调整暂无转正名额（非常坦诚不抱怨），但这近一年我完整扛过真实业务迭代和线上排查，特别匹配贵司当前岗位，希望能长期稳定投入。',
+    advancedProbe: {
+      question: '如果面试官进一步追问：「你在上一段实习里，哪件事如果重来一次你会做得更好？你觉得自己和正式工程师还差在哪？」',
+      keyPoints: [
+        '展示真实工程复盘力：举一个“需求初期没做足边界压测/监控埋点，导致上线后多花半天排查”的真实例子，讲清后来补齐的规范动作',
+        '体现成长视角：承认在大规模架构权衡或跨团队推进上还有提升空间，但强调自己在独立排障、代码规范和交付可靠性上已按正式员工标准要求自己',
+      ],
+    },
+  },
 ];
 
 /**

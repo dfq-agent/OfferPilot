@@ -14,6 +14,14 @@ import {
   CODING_LANGUAGE_OPTIONS,
   type CodingLanguage,
 } from '../coding-languages';
+import {
+  buildExternalAlgoLinks,
+  buildExternalBaguLinks,
+  CHINA_COMPANIES,
+  detectRoleTrack,
+  matchChinaCompany,
+  resolveCompanyOrSmallStartup,
+} from '../../data/china-companies';
 
 describe('OfferPilot 2.0 核心引擎单元测试', () => {
   it('双栏 PDF 坐标解析器：应自动识别左右分栏并按“顶部→左栏从上到下→右栏从上到下”还原，绝不跨栏串行', () => {
@@ -170,5 +178,57 @@ describe('OfferPilot 2.0 核心引擎单元测试', () => {
       expect(plain).not.toContain('诗擂');
       expect(preset.resume.experiences.length).toBeGreaterThan(0);
     }
+  });
+
+  it('100+ 中国热门计算机企业考情库：精准识别字节/小米/华为/DeepSeek，未知小厂诚实归为中小厂务实', () => {
+    expect(CHINA_COMPANIES.length).toBeGreaterThanOrEqual(100);
+
+    const bytedance = matchChinaCompany('字节跳动 · 抖音电商');
+    expect(bytedance?.canonicalName).toBe('字节跳动');
+    expect(bytedance?.tier).toBe('big_tech');
+    expect(bytedance?.interviewStyle).toBe('strict');
+
+    const xiaomi = matchChinaCompany('小米科技');
+    expect(xiaomi?.canonicalName).toBe('小米');
+    expect(xiaomi?.tier).toBe('device_mobile');
+
+    const kimi = matchChinaCompany('Kimi 研发');
+    expect(kimi?.canonicalName).toBe('月之暗面 (Kimi)');
+    expect(kimi?.tier).toBe('ai_unicorn');
+
+    const huawei = matchChinaCompany('华为终端');
+    expect(huawei?.canonicalName).toBe('华为');
+    expect(huawei?.codingFormat).toBe('acm');
+
+    const tiny = matchChinaCompany('石家庄三人极客小作坊');
+    expect(tiny).toBeNull();
+
+    const tinyResolved = resolveCompanyOrSmallStartup('石家庄三人极客小作坊');
+    expect(tinyResolved.isKnownCompany).toBe(false);
+    expect(tinyResolved.interviewStyle).toBe('pragmatic');
+  });
+
+  it('动态外链生成器：按企业体量与岗位赛道精准推荐力扣 Hot 100 / CodeTop / 牛客 ACM / 小林 coding', () => {
+    const bd = resolveCompanyOrSmallStartup('字节跳动');
+    const aiTrack = detectRoleTrack('大模型 Agent 工程师', 'LangGraph RAG SSE');
+    const bdAlgo = buildExternalAlgoLinks(bd, aiTrack);
+    expect(bdAlgo.some((l) => l.url.includes('codetop.cc'))).toBe(true);
+    expect(bdAlgo.some((l) => l.url.includes('top-100-liked'))).toBe(true);
+
+    const bdBagu = buildExternalBaguLinks(bd, aiTrack, '大模型 Agent 工程师');
+    expect(bdBagu.some((l) => l.url.includes('nowcoder.com'))).toBe(true);
+    expect(bdBagu.some((l) => l.url.includes('xiaolincoding.com'))).toBe(true);
+
+    const xm = resolveCompanyOrSmallStartup('小米');
+    const androidTrack = detectRoleTrack('Android 客户端开发工程师', 'Kotlin Handler WebView');
+    expect(androidTrack.id).toBe('android-mobile');
+    expect(androidTrack.coreCardIds).toContain('android-handler-looper');
+    const xmAlgo = buildExternalAlgoLinks(xm, androidTrack);
+    expect(xmAlgo.some((l) => l.url.includes('ac.nowcoder.com/acm/contest/5657'))).toBe(true);
+
+    // 36 张知识卡完整性（含新增 Android 端侧与实习未转正卡）
+    expect(KNOWLEDGE_CARDS.length).toBeGreaterThanOrEqual(36);
+    expect(KNOWLEDGE_CARDS.some((c) => c.id === 'internship-jump-story')).toBe(true);
+    expect(KNOWLEDGE_CARDS.some((c) => c.id === 'android-binder-ipc')).toBe(true);
   });
 });

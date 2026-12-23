@@ -16,11 +16,13 @@ import {
   Plus,
   ShieldAlert,
   Sparkles,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { getByokHeaders } from '@/lib/client-settings';
+import { resolveCompanyOrSmallStartup } from '@/data/china-companies';
 
 interface ApplicationItem {
   id: string;
@@ -56,13 +58,13 @@ const CHANNELS = ['Boss直聘', '牛客实习', '官网直投', 'V2EX / 掘金',
 
 export default function ApplyWarRoomPage() {
   const router = useRouter();
-  const { userMode, byok } = useWorkspace();
+  const { byok, activeTarget, generateTargetIntel, refreshRecentSessions } = useWorkspace();
 
   const [apps, setApps] = useState<ApplicationItem[]>([]);
   const [todayAppliedCount, setTodayAppliedCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [showGuide, setShowGuide] = useState(userMode === 'beginner');
+  const [showGuide, setShowGuide] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [copiedId, setCopiedId] = useState('');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -184,13 +186,15 @@ export default function ApplyWarRoomPage() {
         body: JSON.stringify({
           applicationId: app.id,
           variantId: app.variantId || undefined,
-          targetRole: `${app.company} · ${app.role}`,
+          companyName: app.company,
+          targetRole: app.role,
           targetJd: app.jdText || undefined,
-          interviewStyle: userMode === 'beginner' ? 'pragmatic' : 'strict',
+          interviewStyle: 'auto',
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '启动失败');
+      await refreshRecentSessions();
       router.push(`/interview/${data.sessionId}`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '启动模拟面失败');
@@ -583,7 +587,29 @@ export default function ApplyWarRoomPage() {
                   ) : (
                     <Play className="h-3.5 w-3.5" />
                   )}
-                  针对此司开模拟面
+                  按「{resolveCompanyOrSmallStartup(app.company, app.role).tierLabel}」开模拟面
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    generateTargetIntel({
+                      company: app.company,
+                      role: app.role,
+                      jd: app.jdText,
+                      openPanel: true,
+                    })
+                  }
+                  className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                    activeTarget?.company === app.company && activeTarget?.role === app.role
+                      ? 'border-indigo-400/60 bg-indigo-500/20 text-indigo-200'
+                      : 'border-zinc-800 bg-zinc-900/70 text-indigo-300 hover:border-indigo-500/50'
+                  }`}
+                >
+                  <Target className="h-3.5 w-3.5" />
+                  {activeTarget?.company === app.company && activeTarget?.role === app.role
+                    ? '当前备战目标 · 看攻略'
+                    : '设为全站备战目标'}
                 </button>
 
                 {app.sessionId && (

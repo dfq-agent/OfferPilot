@@ -5,6 +5,10 @@ import { getOrCreateSessionUser } from '@/lib/auth';
 import { applyAcceptedSuggestions } from '@/lib/resume-merge';
 import { structuredResumeToPlainText, type StructuredResume } from '@/lib/resume-schema';
 import { detectTrackHeuristic } from '@/lib/agents/interview-graph';
+import {
+  detectRoleTrack,
+  resolveCompanyOrSmallStartup,
+} from '@/data/china-companies';
 
 export const maxDuration = 60;
 
@@ -14,9 +18,11 @@ const CreateSessionSchema = z.object({
   variantId: z.string().optional(),
   claimId: z.string().optional(),
   applicationId: z.string().optional(),
+  companyName: z.string().max(80).optional(),
   targetRole: z.string().optional(),
   targetJd: z.string().max(6000).optional(),
-  interviewStyle: z.enum(['pragmatic', 'strict']).optional().default('strict'),
+  companyIntelBrief: z.string().max(2500).optional(),
+  interviewStyle: z.enum(['auto', 'pragmatic', 'balanced', 'strict']).optional().default('auto'),
   recommendedProblemSlug: z.string().optional(),
 });
 
@@ -27,6 +33,8 @@ export async function POST(req: Request) {
 
     let resumeSnapshot = '应聘计算机软件开发工程师';
     let effectiveRole = body.targetRole?.trim() || '';
+    let effectiveCompany = body.companyName?.trim() || '';
+    let effectiveJd = body.targetJd?.trim() || '';
     let githubUrl: string | null = null;
     let repoContextRaw: Record<string, unknown> | null = null;
     let outline: Array<{
@@ -48,6 +56,9 @@ export async function POST(req: Request) {
       if (claim) {
         focusClaimText = claim.claimText;
         maxRounds = 3;
+        if (!effectiveCompany && claim.sourceCompany) {
+          effectiveCompany = claim.sourceCompany;
+        }
         const probes = JSON.parse(claim.probeLadderJson) as string[];
         outline = probes.map((p, idx) => ({
           id: `claim-${idx + 1}`,
@@ -77,10 +88,11 @@ export async function POST(req: Request) {
       if (variant) {
         const parsedVar = JSON.parse(variant.tailoredDataJson) as StructuredResume;
         resumeSnapshot = structuredResumeToPlainText(parsedVar);
-        effectiveRole = effectiveRole || `${variant.companyName ? `${variant.companyName} · ` : ''}${variant.targetRole}`;
+        effectiveCompany = effectiveCompany || variant.companyName || '';
+        effectiveRole = effectiveRole || variant.targetRole;
+        effectiveJd = effectiveJd || variant.targetJd || '';
       }
     } else if (body.documentId) {
-      // 3. 支持直接从「简历工坊母版 ResumeDocument」启动
       const doc = await prisma.resumeDocument.findFirst({
         where: { id: body.documentId, userId: user.id },
       });
@@ -91,7 +103,6 @@ export async function POST(req: Request) {
         githubUrl = doc.githubUrl || parsedDoc.profile.github || null;
       }
     } else if (body.analysisId) {
-      // 4. 兼容旧版 ResumeAnalysis 启动
       const analysis = await prisma.resumeAnalysis.findFirst({
         where: { id: body.analysisId, userId: user.id },
         include: { suggestions: true },
@@ -107,7 +118,6 @@ export async function POST(req: Request) {
         }
       }
     } else if (!body.claimId) {
-      // 自动拉取当前用户最新一份简历作为背景
       const latestDoc = await prisma.resumeDocument.findFirst({
         where: { userId: user.id },
         orderBy: { updatedAt: 'desc' },
@@ -123,39 +133,91 @@ export async function POST(req: Request) {
       effectiveRole = detectTrackHeuristic(resumeSnapshot).role;
     }
 
+    // 核心升级：按目标公司与岗位自动识别真实厂级与面风（例如「字节跳动」绝不再误判成「中小厂务实一面」！）
+    const companyProfile = resolveCompanyOrSmallStartup(
+      effectiveCompany,
+      `${effectiveRole}\n${effectiveJd.slice(0, 400)}`
+    );
+    const resolvedStyle: 'pragmatic' | 'balanced' | 'strict' =
+      body.interviewStyle === 'auto' ? companyProfile.interviewStyle : body.interviewStyle;
+
+    const companyDisplay = companyProfile.isKnownCompany
+      ? companyProfile.canonicalName
+      : effectiveCompany;
+
+    const styleLabel =
+      resolvedStyle === 'strict'
+        ? companyProfile.isKnownCompany
+          ? `${companyProfile.tierLabel} · 高压深挖面`
+          : '高强度压力深挖面'
+        : resolvedStyle === 'balanced'
+        ? `${companyProfile.tierLabel} · 均衡深挖面`
+        : '中小厂务实一面';
+
+    // 构建注入给面试官的真实企业考情简报
+    const autoIntelBrief = [
+      `目标企业：${companyProfile.canonicalName}（${companyProfile.tierLabel}）`,
+      `典型面试节奏：${companyProfile.typicalRounds}`,
+      `企业高频考察特征：${companyProfile.traits.join('；')}`,
+      `算法与编程风格：${companyProfile.algoBar}`,
+      body.companyIntelBrief?.trim() ? `补充面经与 JD 情报：\n${body.companyIntelBrief.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const track = detectRoleTrack(effectiveRole, effectiveJd);
     if (!problemSlugCandidate) {
-      problemSlugCandidate = detectTrackHeuristic(`${effectiveRole}\n${resumeSnapshot}`).defaultSlug;
+      problemSlugCandidate =
+        track.recommendedSlugs[0] ||
+        detectTrackHeuristic(`${effectiveRole}\n${resumeSnapshot}`).defaultSlug;
     }
 
-    // 校验推荐手撕题是否存在
     const problemRow = await prisma.codeProblem.findUnique({
       where: { slug: problemSlugCandidate },
     });
     const activeProblemSlug = problemRow ? problemRow.slug : 'two-sum';
 
-    const styleLabel = body.interviewStyle === 'strict' ? '大厂压力拷打' : '中小厂务实一面';
+    const roleHeadline =
+      companyDisplay && !effectiveRole.includes(companyDisplay)
+        ? `${companyDisplay} · ${effectiveRole}`
+        : effectiveRole;
+
     const firstQuestion = focusClaimText
       ? `我看你简历上写了这一句：「${focusClaimText}」。我们先死磕这一块，不用背术语——请直接用大白话告诉我：当时为什么要做这个功能，你具体是怎么实现的？`
       : outline[0]?.question ||
-        (body.interviewStyle === 'strict'
-          ? `我看过你应聘「${effectiveRole}」的简历了，我们直接进入正题：挑你简历里最有把握的一个项目，花 1 分钟讲清楚它的核心架构和你踩过最棘手的一个工程边界问题。`
-          : `你好，欢迎参加今天「${effectiveRole}」的务实一面！不用紧张，想到哪说到哪就行：先用三四句大白话简单介绍一下自己，顺便聊聊你简历上主打的项目是干嘛的？`);
+        (resolvedStyle === 'strict'
+          ? `我看过你应聘「${roleHeadline}」的简历了，我们直接进入正题：挑你简历里最核心的一段项目或实习经历，1 分钟讲清楚它的核心架构、你的真实分工，以及遇到过最棘手的一次边界故障怎么排查解决的。`
+          : resolvedStyle === 'balanced'
+          ? `你好，欢迎参加今天「${roleHeadline}」的技术一面。我们先从你的简历切入：挑一个你最熟悉、投入最多的项目或实习模块，讲讲它解决了什么实际问题，你负责的核心实现和踩过的坑。`
+          : `你好，欢迎参加今天「${roleHeadline}」的务实一面！不用紧张，想到哪说到哪就行：先简单介绍一下自己，再重点讲讲你简历上主打的项目是干嘛的、哪一块是你亲手写通的？`);
+
+    const openingIntro =
+      resolvedStyle === 'strict'
+        ? `你好，今天按「${companyDisplay || '一线大厂'}」的真实技术一面标准来面（${styleLabel}），我会顺着你的回答往底层和边界连续深挖，不会客套。`
+        : resolvedStyle === 'balanced'
+        ? `你好，今天按「${companyDisplay || companyProfile.tierLabel}」的技术一面节奏来聊（${styleLabel}），重点看基本功扎实度、项目真实性与问题排查思路。`
+        : `你好，今天按中小厂务实一面节奏来聊，重点看项目真实动手能力、基本功和上手速度。`;
 
     const openingMessage = {
       role: 'assistant' as const,
       content: focusClaimText
         ? `【5 分钟单点防穿帮突击 · ${styleLabel}】\n\n${firstQuestion}`
-        : `${body.interviewStyle === 'strict' ? '你好，今天这场是模拟技术深挖面，我会顺着你的回答往下追问细节，不会客套。' : '你好，今天我们按中小厂务实一面节奏来聊，重点看项目真实性和基本功。'}${githubUrl ? '我也看到了你附上的项目仓库链接。' : ''}\n\n第 1 个问题：${firstQuestion}`,
+        : `${openingIntro}${githubUrl ? '我也看到了你附上的项目仓库链接。' : ''}\n\n第 1 个问题：${firstQuestion}`,
       timestamp: new Date().toISOString(),
     };
 
     const metaEnvelope = {
       ...(repoContextRaw || {}),
       __sessionMeta: {
-        interviewStyle: body.interviewStyle,
+        companyName: companyDisplay || '',
+        companyTier: companyProfile.tier,
+        companyTierLabel: companyProfile.tierLabel,
+        interviewStyle: resolvedStyle,
+        interviewStyleLabel: styleLabel,
+        companyIntelBrief: autoIntelBrief.slice(0, 2200),
         claimId: body.claimId || null,
         focusClaimText: focusClaimText || null,
-        targetJd: body.targetJd?.slice(0, 2000) || null,
+        targetJd: effectiveJd.slice(0, 2000) || null,
       },
     };
 
@@ -165,8 +227,8 @@ export async function POST(req: Request) {
         analysisId: body.analysisId || null,
         title: focusClaimText
           ? `单点防穿帮 · ${focusClaimText.slice(0, 18)}`
-          : `${effectiveRole} · ${styleLabel}`,
-        targetRole: effectiveRole,
+          : `${roleHeadline} · ${styleLabel}`,
+        targetRole: roleHeadline,
         stage: 'project_deep_dive',
         roundCount: 0,
         maxRounds,
@@ -187,7 +249,7 @@ export async function POST(req: Request) {
             roleLabel: '考场初始化',
             status: 'ok',
             durationMs: 10,
-            detail: `模式：${styleLabel}，预设手撕题：${activeProblemSlug}`,
+            detail: `目标：${roleHeadline}｜模式：${styleLabel}｜预设手撕题：${activeProblemSlug}`,
             timestamp: new Date().toISOString(),
           },
         ]),
@@ -195,7 +257,6 @@ export async function POST(req: Request) {
       },
     });
 
-    // 若从投递作战台启动，自动回写关联 sessionId
     if (body.applicationId) {
       await prisma.jobApplication.updateMany({
         where: { id: body.applicationId, userId: user.id },
@@ -203,7 +264,12 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({ sessionId: session.id });
+    return NextResponse.json({
+      sessionId: session.id,
+      companyName: companyDisplay,
+      interviewStyle: resolvedStyle,
+      interviewStyleLabel: styleLabel,
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : '创建面试会话失败' },

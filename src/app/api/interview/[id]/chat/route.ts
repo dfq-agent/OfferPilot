@@ -101,8 +101,13 @@ export async function POST(
           ? JSON.parse(session.repoContextJson)
           : null;
         const sessionMeta = repoContext?.__sessionMeta || {};
-        const interviewStyle: 'pragmatic' | 'strict' =
-          sessionMeta.interviewStyle === 'pragmatic' ? 'pragmatic' : 'strict';
+        const interviewStyle: 'pragmatic' | 'balanced' | 'strict' =
+          sessionMeta.interviewStyle === 'pragmatic'
+            ? 'pragmatic'
+            : sessionMeta.interviewStyle === 'balanced'
+            ? 'balanced'
+            : 'strict';
+        const companyIntelBrief: string = sessionMeta.companyIntelBrief || '';
         const claimId: string | null = sessionMeta.claimId || null;
         const focusClaimText: string = sessionMeta.focusClaimText || '';
         const repoSummary =
@@ -133,6 +138,7 @@ export async function POST(
           latestUserMessage: body.message,
           codeContext: body.codeContext,
           interviewStyle,
+          companyIntelBrief,
           focusClaimText,
           llmOverride: override,
         });

@@ -50,7 +50,11 @@ interface SessionDetail {
   maxRounds: number;
   repoContext?: {
     __sessionMeta?: {
-      interviewStyle?: 'pragmatic' | 'strict';
+      companyName?: string;
+      companyTier?: string;
+      companyTierLabel?: string;
+      interviewStyle?: 'pragmatic' | 'balanced' | 'strict';
+      interviewStyleLabel?: string;
       claimId?: string | null;
       focusClaimText?: string | null;
       targetJd?: string | null;
@@ -105,7 +109,7 @@ function formatTimer(sec: number): string {
 export default function InterviewRoomPage() {
   const params = useParams();
   const sessionId = String(params.id || '');
-  const { userMode, byok } = useWorkspace();
+  const { byok, refreshRecentSessions } = useWorkspace();
 
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [problems, setProblems] = useState<ProblemDTO[]>([]);
@@ -396,6 +400,7 @@ export default function InterviewRoomPage() {
               );
             }
             if (finalAssistantText) speakTextIfEnabled(finalAssistantText);
+            refreshRecentSessions();
           } else if (eventName === 'error') {
             setError(payload.message || '面试官回复异常');
           }
@@ -453,6 +458,7 @@ export default function InterviewRoomPage() {
               }
             : prev
         );
+        refreshRecentSessions();
       }
     } finally {
       setFinishing(false);
@@ -521,6 +527,13 @@ export default function InterviewRoomPage() {
 
   const meta = session.repoContext?.__sessionMeta;
   const interviewStyle = meta?.interviewStyle || 'strict';
+  const interviewStyleLabel =
+    meta?.interviewStyleLabel ||
+    (interviewStyle === 'strict'
+      ? '大厂高压深挖面'
+      : interviewStyle === 'balanced'
+      ? '均衡技术深挖面'
+      : '中小厂务实一面');
   const focusClaimText = meta?.focusClaimText || '';
 
   const avgScore = Math.round(
@@ -600,11 +613,13 @@ export default function InterviewRoomPage() {
             <span
               className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
                 interviewStyle === 'strict'
-                  ? 'bg-amber-500/15 text-amber-300'
+                  ? 'bg-rose-500/15 text-rose-300'
+                  : interviewStyle === 'balanced'
+                  ? 'bg-indigo-500/20 text-indigo-200'
                   : 'bg-emerald-500/15 text-emerald-300'
               }`}
             >
-              {interviewStyle === 'strict' ? '大厂压力拷打 · 零客套' : '中小厂务实一面'}
+              {interviewStyleLabel}
             </span>
           </div>
           {focusClaimText && (
@@ -676,7 +691,7 @@ export default function InterviewRoomPage() {
                 ? '正在组织下一个追问...'
                 : ''}
             </div>
-            {m.role === 'assistant' && m.content && userMode === 'beginner' && (
+            {m.role === 'assistant' && m.content && (
               <div className="mt-1 max-w-[90%] px-1">
                 <TermChipsBar
                   text={m.content}

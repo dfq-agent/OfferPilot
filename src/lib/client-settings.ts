@@ -1,7 +1,5 @@
 'use client';
 
-export type UserMode = 'beginner' | 'advanced';
-
 export interface ByokSettings {
   enabled: boolean;
   presetId: string;
@@ -19,9 +17,75 @@ export interface CardMasteryRecord {
   feynmanNote: string;
 }
 
-const MODE_KEY = 'offerpilot_user_mode_v2';
-const BYOK_KEY = 'offerpilot_byok_config_v2';
-const LEARN_KEY = 'offerpilot_learn_progress_v2';
+export interface ExternalResourceLink {
+  title: string;
+  url: string;
+  platform: string;
+  reason: string;
+}
+
+export interface LiveInterviewPost {
+  title: string;
+  url: string;
+  brief: string;
+  source: string;
+  views?: number;
+}
+
+export interface TargetBattlePlan {
+  companyName: string;
+  canonicalCompany: string;
+  role: string;
+  trackLabel: string;
+  tier: string;
+  tierLabel: string;
+  isKnownCompany: boolean;
+  recommendedInterviewStyle: 'strict' | 'balanced' | 'pragmatic';
+  interviewStyleLabel: string;
+  codingFormat: 'leetcode' | 'acm' | 'practical';
+  companyProfileSummary: string;
+  interviewTraits: string[];
+  typicalRounds: string;
+  resumeFocus: string[];
+  livePosts: LiveInterviewPost[];
+  searchedLive: boolean;
+  liveSearchNote: string;
+  baguTopics: Array<{ topic: string; priority: '必考' | '高频' | '加分'; why: string }>;
+  matchedCardIds: string[];
+  baguLinks: ExternalResourceLink[];
+  algoStrategy: string;
+  algoLinks: ExternalResourceLink[];
+  recommendedProblemSlugs: string[];
+  predictedQuestions: string[];
+  generatedAt: string;
+}
+
+export interface ActiveTargetState {
+  company: string;
+  role: string;
+  jd: string;
+  intel: TargetBattlePlan | null;
+  updatedAt: string;
+}
+
+export interface StudioUiState {
+  leftTab: 'edit' | 'audit' | 'tailor';
+  activeVariantId: string | null;
+  jdCompany: string;
+  jdRole: string;
+  jdText: string;
+}
+
+export interface SandboxUiState {
+  activeSlug: string;
+  language: string;
+  codingMode: 'core' | 'acm';
+}
+
+export interface LearnUiState {
+  category: string;
+  activeCardId: string;
+}
 
 export interface ClientProviderPreset {
   id: string;
@@ -37,13 +101,13 @@ export interface ClientProviderPreset {
 export const CLIENT_PROVIDER_PRESETS: ClientProviderPreset[] = [
   {
     id: 'deepseek',
-    name: 'DeepSeek 官方（国内直连）',
+    name: 'DeepSeek 官方（国内直连 · 最新推荐）',
     region: 'cn',
     protocol: 'openai',
     baseUrl: 'https://api.deepseek.com/v1',
-    defaultModel: 'deepseek-chat',
-    placeholderModel: 'deepseek-chat / deepseek-reasoner',
-    note: '国内直连低延迟，性价比极高',
+    defaultModel: 'deepseek-flash',
+    placeholderModel: 'deepseek-flash / deepseek-v4-pro',
+    note: '国内直连 400ms 极速响应，可选 deepseek-flash 或旗舰 deepseek-v4-pro',
   },
   {
     id: 'siliconflow',
@@ -107,32 +171,32 @@ export const CLIENT_PROVIDER_PRESETS: ClientProviderPreset[] = [
   },
 ];
 
+const BYOK_KEY = 'offerpilot_byok_config_v2';
+const LEARN_KEY = 'offerpilot_learn_progress_v2';
+const ACTIVE_TARGET_KEY = 'offerpilot_active_target_v21';
+const STUDIO_UI_KEY = 'offerpilot_studio_ui_v21';
+const SANDBOX_UI_KEY = 'offerpilot_sandbox_ui_v21';
+const LEARN_UI_KEY = 'offerpilot_learn_ui_v21';
+
 export const DEFAULT_BYOK: ByokSettings = {
   enabled: false,
   presetId: 'deepseek',
   provider: 'openai',
   baseUrl: 'https://api.deepseek.com/v1',
-  model: 'deepseek-chat',
+  model: 'deepseek-flash',
   apiKey: '',
 };
-
-export function loadUserMode(): UserMode {
-  if (typeof window === 'undefined') return 'beginner';
-  const raw = window.localStorage.getItem(MODE_KEY);
-  return raw === 'advanced' ? 'advanced' : 'beginner';
-}
-
-export function saveUserMode(mode: UserMode) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(MODE_KEY, mode);
-}
 
 export function loadByokSettings(): ByokSettings {
   if (typeof window === 'undefined') return DEFAULT_BYOK;
   try {
     const raw = window.localStorage.getItem(BYOK_KEY);
     if (!raw) return DEFAULT_BYOK;
-    return { ...DEFAULT_BYOK, ...JSON.parse(raw) };
+    const parsed = { ...DEFAULT_BYOK, ...JSON.parse(raw) };
+    if (parsed.presetId === 'deepseek' && parsed.model === 'deepseek-chat') {
+      parsed.model = 'deepseek-flash';
+    }
+    return parsed;
   } catch {
     return DEFAULT_BYOK;
   }
@@ -143,9 +207,6 @@ export function saveByokSettings(cfg: ByokSettings) {
   window.localStorage.setItem(BYOK_KEY, JSON.stringify(cfg));
 }
 
-/**
- * 若用户开启了自带模型 Key，则在请求头中临时透传到后端（绝不落库）
- */
 export function getByokHeaders(cfg?: ByokSettings): Record<string, string> {
   const effective = cfg || loadByokSettings();
   if (!effective.enabled || !effective.apiKey.trim()) return {};
@@ -175,4 +236,71 @@ export function saveLearnProgress(map: Record<string, CardMasteryRecord>) {
 export function computeNextReviewIso(nextLevel: number): string {
   const days = nextLevel <= 1 ? 1 : nextLevel === 2 ? 3 : 7;
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+export function loadActiveTarget(): ActiveTargetState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_TARGET_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveTarget(target: ActiveTargetState | null) {
+  if (typeof window === 'undefined') return;
+  if (!target) {
+    window.localStorage.removeItem(ACTIVE_TARGET_KEY);
+  } else {
+    window.localStorage.setItem(ACTIVE_TARGET_KEY, JSON.stringify(target));
+  }
+}
+
+export function loadStudioUiState(): Partial<StudioUiState> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(STUDIO_UI_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveStudioUiState(patch: Partial<StudioUiState>) {
+  if (typeof window === 'undefined') return;
+  const next = { ...loadStudioUiState(), ...patch };
+  window.localStorage.setItem(STUDIO_UI_KEY, JSON.stringify(next));
+}
+
+export function loadSandboxUiState(): Partial<SandboxUiState> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SANDBOX_UI_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveSandboxUiState(patch: Partial<SandboxUiState>) {
+  if (typeof window === 'undefined') return;
+  const next = { ...loadSandboxUiState(), ...patch };
+  window.localStorage.setItem(SANDBOX_UI_KEY, JSON.stringify(next));
+}
+
+export function loadLearnUiState(): Partial<LearnUiState> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LEARN_UI_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveLearnUiState(patch: Partial<LearnUiState>) {
+  if (typeof window === 'undefined') return;
+  const next = { ...loadLearnUiState(), ...patch };
+  window.localStorage.setItem(LEARN_UI_KEY, JSON.stringify(next));
 }

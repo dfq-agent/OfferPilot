@@ -26,6 +26,7 @@ import {
   runPythonAcmInBrowser,
   runPythonTestsInBrowser,
 } from '@/lib/sandbox/pyodide-runner';
+import { loadSandboxUiState, saveSandboxUiState } from '@/lib/client-settings';
 import {
   buildAcmStarterCode,
   buildSampleAcmStdin,
@@ -66,6 +67,7 @@ interface CodeSandboxPanelProps {
   activeSlug: string;
   onSelectSlug: (slug: string) => void;
   targetRole?: string;
+  defaultCodingMode?: CodingMode;
   sessionId?: string;
   onSendResultToInterviewer?: (summaryPrompt: string, codeContext: string) => void;
   compact?: boolean;
@@ -82,6 +84,7 @@ export function CodeSandboxPanel({
   activeSlug,
   onSelectSlug,
   targetRole,
+  defaultCodingMode,
   sessionId,
   onSendResultToInterviewer,
   compact = false,
@@ -89,10 +92,16 @@ export function CodeSandboxPanel({
   const currentProblem =
     problems.find((p) => p.slug === activeSlug) || problems[0] || null;
 
-  const [codingMode, setCodingMode] = useState<CodingMode>('core');
-  const [language, setLanguage] = useState<CodingLanguage>(() =>
-    inferDefaultCodingLanguage(targetRole)
-  );
+  const [codingMode, setCodingMode] = useState<CodingMode>(() => {
+    const saved = loadSandboxUiState().codingMode;
+    if (saved === 'core' || saved === 'acm') return saved;
+    return defaultCodingMode || 'core';
+  });
+  const [language, setLanguage] = useState<CodingLanguage>(() => {
+    const saved = loadSandboxUiState().language as CodingLanguage | undefined;
+    if (saved && CODING_LANGUAGE_OPTIONS.some((o) => o.id === saved)) return saved;
+    return inferDefaultCodingLanguage(targetRole);
+  });
   const [code, setCode] = useState('');
   const [acmStdin, setAcmStdin] = useState('2 7 11 15\n9');
   const [acmOutput, setAcmOutput] = useState<{
@@ -354,7 +363,10 @@ export function CodeSandboxPanel({
           <div className="flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-[10.5px]">
             <button
               type="button"
-              onClick={() => setCodingMode('core')}
+              onClick={() => {
+                setCodingMode('core');
+                saveSandboxUiState({ codingMode: 'core' });
+              }}
               className={`rounded-md px-2 py-0.5 font-medium transition ${
                 codingMode === 'core' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'
               }`}
@@ -363,7 +375,10 @@ export function CodeSandboxPanel({
             </button>
             <button
               type="button"
-              onClick={() => setCodingMode('acm')}
+              onClick={() => {
+                setCodingMode('acm');
+                saveSandboxUiState({ codingMode: 'acm' });
+              }}
               className={`rounded-md px-2 py-0.5 font-medium transition ${
                 codingMode === 'acm' ? 'bg-emerald-500/20 text-emerald-300' : 'text-zinc-400 hover:text-zinc-200'
               }`}
@@ -376,7 +391,11 @@ export function CodeSandboxPanel({
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={language}
-            onChange={(e) => setLanguage(e.target.value as CodingLanguage)}
+            onChange={(e) => {
+              const nextLang = e.target.value as CodingLanguage;
+              setLanguage(nextLang);
+              saveSandboxUiState({ language: nextLang });
+            }}
             aria-label="选择编程语言"
             className="minimal-input rounded-lg px-2.5 py-1 text-xs"
           >

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Lightbulb,
@@ -12,25 +12,55 @@ import type { KnowledgeCard } from '@/data/knowledge-cards';
 import {
   computeNextReviewIso,
   DEFAULT_BYOK,
+  getByokHeaders,
+  loadActiveTarget,
   loadByokSettings,
   loadLearnProgress,
-  loadUserMode,
+  saveActiveTarget,
   saveByokSettings,
   saveLearnProgress,
-  saveUserMode,
+  type ActiveTargetState,
   type ByokSettings,
   type CardMasteryRecord,
-  type UserMode,
+  type TargetBattlePlan,
 } from '@/lib/client-settings';
 
+export interface RecentInterviewItem {
+  id: string;
+  title: string;
+  targetRole: string;
+  stage: 'project_deep_dive' | 'coding' | 'completed';
+  roundCount: number;
+  maxRounds: number;
+  companyName: string;
+  companyTierLabel: string;
+  interviewStyle: string;
+  interviewStyleLabel: string;
+  isSingleClaimDrill: boolean;
+  overallScore: number | null;
+  updatedAt: string;
+}
+
 interface WorkspaceContextValue {
-  userMode: UserMode;
-  setUserMode: (m: UserMode) => void;
   byok: ByokSettings;
   setByok: (next: ByokSettings) => void;
   learnProgress: Record<string, CardMasteryRecord>;
   markCardMastered: (cardId: string, feynmanNote?: string) => void;
   openTermCard: (card: KnowledgeCard) => void;
+  activeTarget: ActiveTargetState | null;
+  setActiveTarget: (next: ActiveTargetState | null) => void;
+  intelLoading: boolean;
+  intelError: string;
+  generateTargetIntel: (params: {
+    company: string;
+    role: string;
+    jd?: string;
+    openPanel?: boolean;
+  }) => Promise<TargetBattlePlan | null>;
+  battlePanelOpen: boolean;
+  setBattlePanelOpen: (open: boolean) => void;
+  recentSessions: RecentInterviewItem[];
+  refreshRecentSessions: () => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -44,27 +74,101 @@ export function useWorkspace() {
 }
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [userMode, setUserModeState] = useState<UserMode>('beginner');
   const [byok, setByokState] = useState<ByokSettings>(DEFAULT_BYOK);
   const [learnProgress, setLearnProgress] = useState<Record<string, CardMasteryRecord>>({});
+  const [activeTarget, setActiveTargetState] = useState<ActiveTargetState | null>(null);
+  const [intelLoading, setIntelLoading] = useState(false);
+  const [intelError, setIntelError] = useState('');
+  const [battlePanelOpen, setBattlePanelOpen] = useState(false);
+  const [recentSessions, setRecentSessions] = useState<RecentInterviewItem[]>([]);
+
+  // 全局 15 秒术语秒懂弹窗
   const [activeCard, setActiveCard] = useState<KnowledgeCard | null>(null);
   const [selectedQuizIdx, setSelectedQuizIdx] = useState<number | null>(null);
 
-  useEffect(() => {
-    setUserModeState(loadUserMode());
-    setByokState(loadByokSettings());
-    setLearnProgress(loadLearnProgress());
+  const refreshRecentSessions = useCallback(async () => {
+    try {
+      const res = await fetch('/api/interview');
+      if (res.ok) {
+        const data = await res.json();
+        setRecentSessions(Array.isArray(data.sessions) ? data.sessions : []);
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
-  const setUserMode = (m: UserMode) => {
-    setUserModeState(m);
-    saveUserMode(m);
-  };
+  useEffect(() => {
+    setByokState(loadByokSettings());
+    setLearnProgress(loadLearnProgress());
+    setActiveTargetState(loadActiveTarget());
+    refreshRecentSessions();
+  }, [refreshRecentSessions]);
 
   const setByok = (next: ByokSettings) => {
     setByokState(next);
     saveByokSettings(next);
   };
+
+  const setActiveTarget = useCallback((next: ActiveTargetState | null) => {
+    setActiveTargetState(next);
+    saveActiveTarget(next);
+  }, []);
+
+  const generateTargetIntel = useCallback(
+    async (params: {
+      company: string;
+      role: string;
+      jd?: string;
+      openPanel?: boolean;
+    }): Promise<TargetBattlePlan | null> => {
+      const company = params.company.trim();
+      const role = params.role.trim() || '软件开发工程师';
+      const jd = (params.jd || '').trim();
+
+      setIntelLoading(true);
+      setIntelError('');
+      if (params.openPanel) setBattlePanelOpen(true);
+
+      // 先立刻保存文字目标，保证切页绝不丢失
+      const optimistic: ActiveTargetState = {
+        company,
+        role,
+        jd,
+        intel: activeTarget?.company === company && activeTarget?.role === role ? activeTarget.intel : null,
+        updatedAt: new Date().toISOString(),
+      };
+      setActiveTargetState(optimistic);
+      saveActiveTarget(optimistic);
+
+      try {
+        const res = await fetch('/api/target/intel', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...getByokHeaders() },
+          body: JSON.stringify({ company, role, jd }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || '生成目标公司备战情报失败');
+
+        const full: ActiveTargetState = {
+          company: company || data.plan.canonicalCompany,
+          role,
+          jd,
+          intel: data.plan,
+          updatedAt: new Date().toISOString(),
+        };
+        setActiveTargetState(full);
+        saveActiveTarget(full);
+        return data.plan as TargetBattlePlan;
+      } catch (err) {
+        setIntelError(err instanceof Error ? err.message : '情报生成失败，请稍后重试');
+        return null;
+      } finally {
+        setIntelLoading(false);
+      }
+    },
+    [activeTarget]
+  );
 
   const markCardMastered = (cardId: string, feynmanNote = '') => {
     setLearnProgress((prev) => {
@@ -93,13 +197,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   return (
     <WorkspaceContext.Provider
       value={{
-        userMode,
-        setUserMode,
         byok,
         setByok,
         learnProgress,
         markCardMastered,
         openTermCard,
+        activeTarget,
+        setActiveTarget,
+        intelLoading,
+        intelError,
+        generateTargetIntel,
+        battlePanelOpen,
+        setBattlePanelOpen,
+        recentSessions,
+        refreshRecentSessions,
       }}
     >
       {children}

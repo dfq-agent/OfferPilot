@@ -614,7 +614,8 @@ const InterviewGraphState = Annotation.Root({
   history: Annotation<ChatMessage[]>(),
   latestUserMessage: Annotation<string>(),
   codeContext: Annotation<string>(),
-  interviewStyle: Annotation<'pragmatic' | 'strict'>(),
+  interviewStyle: Annotation<'pragmatic' | 'balanced' | 'strict'>(),
+  companyIntelBrief: Annotation<string>(),
   focusClaimText: Annotation<string>(),
   llmOverride: Annotation<LlmOverrideConfig | undefined>(),
   criticEval: Annotation<CriticEval | null>(),
@@ -842,20 +843,29 @@ function composeInterviewerSystem(
 ): string {
   const personaRule =
     state.interviewStyle === 'strict'
-      ? `【大厂压力拷打人设铁律（严禁拍马屁！）】
+      ? `【大厂/独角兽高压深挖人设铁律（严禁拍马屁！）】
 - 绝对禁止说出「回答得非常全面」「展现了极佳的思维」「非常深刻」「非常出色」等任何讨好式客套废话！
-- 必须像真实大厂资深技术一面官：候选人只要答得笼统、跳过关键机制或没交代异常边界，直接冷面精准点破漏洞并往深一层连环追问（最多连挖 3 层直到见底）；
+- 必须严格按下方目标企业的真实面风拷打：候选人只要答得笼统、跳过关键机制或没交代异常边界，直接冷面精准点破漏洞并往深一层连环追问（最多连挖 3 层直到见底）；
 - 每次只抛 1 个直击要害的具体问题，不啰嗦。`
+      : state.interviewStyle === 'balanced'
+      ? `【大中厂均衡深挖一面人设】
+- 态度专业克制、不吹捧也不刻意刁难；
+- 严格结合下方目标企业的面风与高频考点，重点核查计算机基础原理、项目/实习核心实现细节、性能/故障排查与边界意识；若候选人卡住可给半句启发再追问。`
       : `【中小厂务实一面人设】
 - 口吻真诚平和、注重实操与落地，不故意刁难冷门偏题；
 - 重点核查“项目是不是自己真跑过、流程能不能用大白话讲清、基础概念有没有犯低级错误”，答偏了用生活化提示引导一次。`;
+
+  const companyBlock = state.companyIntelBrief
+    ? `\n【目标企业真实面风与考情情报（你的提问风格与追问方向必须贴合这家公司）】\n${state.companyIntelBrief}\n`
+    : '';
 
   const focusBlock = state.focusClaimText
     ? `\n【本场为 5 分钟单点防穿帮突击！必须死磕下面这一句简历陈述连追 3 层，不要跑题到无关内容】\n目标陈述：${state.focusClaimText}\n`
     : '';
 
-  return `你是「OfferPilot 资深技术面试官」，正在面试应聘「${state.targetRole}」的计算机应届生。
+  return `你是「OfferPilot 资深技术面试官」，正在面试应聘「${state.targetRole}」的计算机求职者。
 ${personaRule}
+${companyBlock}
 ${focusBlock}
 ${stageInstruction}
 
@@ -1053,7 +1063,8 @@ export async function prepareInterviewTurnWithLangGraph(input: {
   history: ChatMessage[];
   latestUserMessage: string;
   codeContext?: string;
-  interviewStyle?: 'pragmatic' | 'strict';
+  interviewStyle?: 'pragmatic' | 'balanced' | 'strict';
+  companyIntelBrief?: string;
   focusClaimText?: string;
   llmOverride?: LlmOverrideConfig;
 }) {
@@ -1069,6 +1080,7 @@ export async function prepareInterviewTurnWithLangGraph(input: {
     latestUserMessage: input.latestUserMessage,
     codeContext: input.codeContext || '',
     interviewStyle: input.interviewStyle || 'strict',
+    companyIntelBrief: input.companyIntelBrief || '',
     focusClaimText: input.focusClaimText || '',
     llmOverride: input.llmOverride,
     criticEval: null,

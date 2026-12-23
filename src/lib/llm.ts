@@ -36,13 +36,13 @@ export interface ProviderPreset {
 export const BYOK_PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: 'deepseek',
-    name: 'DeepSeek 官方（国内直连）',
+    name: 'DeepSeek 官方（国内直连 · 最新推荐）',
     region: 'cn',
     protocol: 'openai',
     baseUrl: 'https://api.deepseek.com/v1',
-    defaultModel: 'deepseek-chat',
-    placeholderModel: 'deepseek-chat / deepseek-reasoner',
-    note: '国内直连低延迟，性价比极高',
+    defaultModel: 'deepseek-flash',
+    placeholderModel: 'deepseek-flash / deepseek-v4-pro',
+    note: '国内直连 400ms 极速响应，支持 deepseek-flash 与旗舰 deepseek-v4-pro',
   },
   {
     id: 'siliconflow',
@@ -158,7 +158,7 @@ export function extractLlmOverrideFromRequest(req: Request): LlmOverrideConfig |
     (provider === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.deepseek.com/v1');
   const model =
     req.headers.get('x-op-model')?.trim() ||
-    (provider === 'anthropic' ? 'claude-sonnet-4-20250514' : 'deepseek-chat');
+    (provider === 'anthropic' ? 'claude-sonnet-4-20250514' : 'deepseek-flash');
 
   const safeBaseUrl = validateSafeHttpsBaseUrl(rawBaseUrl);
   return {
@@ -191,7 +191,7 @@ function getLlmConfig(override?: LlmOverrideConfig) {
   const openaiBase = (
     process.env.OPENAI_BASE_URL?.trim() || 'https://api.deepseek.com/v1'
   ).replace(/\/$/, '');
-  const model = process.env.MODEL_ID?.trim() || 'deepseek-chat';
+  const model = process.env.MODEL_ID?.trim() || 'deepseek-flash';
 
   if (anthropicKey) {
     return {

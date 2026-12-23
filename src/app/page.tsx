@@ -27,11 +27,9 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Sprout,
   Target,
   Trash2,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   STRUCTURED_PRESETS,
@@ -42,7 +40,12 @@ import {
 import { A4ResumeCanvas, buildA4ResumeHtml } from '@/components/A4ResumeCanvas';
 import { TermChipsBar } from '@/components/TermChipsBar';
 import { useWorkspace } from '@/components/WorkspaceProvider';
-import { getByokHeaders } from '@/lib/client-settings';
+import {
+  getByokHeaders,
+  loadStudioUiState,
+  saveStudioUiState,
+} from '@/lib/client-settings';
+import { resolveCompanyOrSmallStartup } from '@/data/china-companies';
 
 interface AuditFlag {
   expId: string;
@@ -125,7 +128,7 @@ const TEMPLATES: Array<{ id: ResumeTemplateId; label: string; desc: string }> = 
 
 export default function ResumeStudioPage() {
   const router = useRouter();
-  const { userMode, byok } = useWorkspace();
+  const { byok, activeTarget, generateTargetIntel, refreshRecentSessions } = useWorkspace();
 
   const [loadingInit, setLoadingInit] = useState(true);
   const [doc, setDoc] = useState<ResumeDocumentRecord | null>(null);
@@ -151,7 +154,7 @@ export default function ResumeStudioPage() {
   // 一键压回 1 页
   const [compacting, setCompacting] = useState(false);
 
-  // 按 JD 派生定制状态
+  // 按 JD 派生定制状态（跨页自动记忆草稿）
   const [jdCompany, setJdCompany] = useState('');
   const [jdRole, setJdRole] = useState('');
   const [jdText, setJdText] = useState('');
@@ -159,7 +162,7 @@ export default function ResumeStudioPage() {
   const [addingApp, setAddingApp] = useState(false);
 
   // 启动模拟面试
-  const [launchingStyle, setLaunchingStyle] = useState<'pragmatic' | 'strict' | null>(null);
+  const [launchingStyle, setLaunchingStyle] = useState<'auto' | 'pragmatic' | null>(null);
 
   // 「师兄 3 问挖细节」弹窗状态
   const [digTarget, setDigTarget] = useState<{
@@ -192,15 +195,28 @@ export default function ResumeStudioPage() {
     }
   };
 
-  // 初始化加载用户的最新简历文档
+  // 初始化加载用户的最新简历文档，并自动恢复上次停留的 Tab、定制版与 JD 草稿
   useEffect(() => {
+    const savedUi = loadStudioUiState();
+    if (savedUi.leftTab) setLeftTab(savedUi.leftTab);
+    if (savedUi.jdCompany) setJdCompany(savedUi.jdCompany);
+    if (savedUi.jdRole) setJdRole(savedUi.jdRole);
+    if (savedUi.jdText) setJdText(savedUi.jdText);
+
     const loadDocs = async () => {
       try {
         const res = await fetch('/api/resume/documents');
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.documents) && data.documents.length > 0) {
-            setDoc(data.documents[0]);
+            const firstDoc = data.documents[0] as ResumeDocumentRecord;
+            setDoc(firstDoc);
+            if (
+              savedUi.activeVariantId &&
+              firstDoc.variants.some((v) => v.id === savedUi.activeVariantId)
+            ) {
+              setActiveVariantId(savedUi.activeVariantId);
+            }
           }
         }
       } catch {
@@ -211,6 +227,18 @@ export default function ResumeStudioPage() {
     };
     loadDocs();
   }, []);
+
+  // 实时记忆当前 Tab、选中定制版和 JD 草稿，切走再退回原位不丢！
+  useEffect(() => {
+    if (loadingInit) return;
+    saveStudioUiState({
+      leftTab,
+      activeVariantId,
+      jdCompany,
+      jdRole,
+      jdText,
+    });
+  }, [loadingInit, leftTab, activeVariantId, jdCompany, jdRole, jdText]);
 
   // 自动防抖保存母版简历
   const scheduleSave = useCallback(
@@ -405,7 +433,7 @@ export default function ResumeStudioPage() {
         body: JSON.stringify({
           data: doc.data,
           githubUrl: doc.githubUrl || doc.data.profile.github,
-          userLevel: userMode,
+          userLevel: 'beginner',
         }),
       });
       const data = await res.json();
@@ -435,7 +463,7 @@ export default function ResumeStudioPage() {
         body: JSON.stringify({
           action: 'extract_from_document',
           documentId: doc.id,
-          userLevel: userMode,
+          userLevel: 'beginner',
         }),
       });
       const data = await res.json();
@@ -471,7 +499,7 @@ export default function ResumeStudioPage() {
           projectTitle: projectTitle || '个人项目',
           bulletText,
           targetRole: doc.data.profile.targetRole || '软件开发实习生',
-          userLevel: userMode,
+          userLevel: 'beginner',
         }),
       });
       const data = await res.json();
@@ -501,7 +529,7 @@ export default function ResumeStudioPage() {
           projectTitle: digTarget.projectTitle,
           bulletText: digTarget.bulletText,
           targetRole: doc.data.profile.targetRole || '软件开发实习生',
-          userLevel: userMode,
+          userLevel: 'beginner',
           answers,
         }),
       });
@@ -539,9 +567,16 @@ export default function ResumeStudioPage() {
       const nextVariants = [data.variant, ...doc.variants];
       setDoc({ ...doc, variants: nextVariants });
       setActiveVariantId(data.variant.id);
+      // 自动同步为全站「当前备战目标」，让面试/八股/刷题立刻围绕该公司活起来！
+      generateTargetIntel({
+        company: jdCompany.trim() || data.variant.companyName,
+        role: jdRole.trim(),
+        jd: jdText.trim(),
+        openPanel: false,
+      });
       flash(
         'ok',
-        `已为「${data.variant.companyName}」生成专属定制版（匹配度 ${data.variant.matchScore} 分，母版未改动）`
+        `已为「${data.variant.companyName}」生成专属定制版（匹配度 ${data.variant.matchScore} 分），并已同步激活全站备战目标！`
       );
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '按 JD 派生定制失败');
@@ -578,8 +613,19 @@ export default function ResumeStudioPage() {
     }
   };
 
-  // 一键带当前简历进入模拟面试
-  const handleStartInterview = async (style: 'pragmatic' | 'strict') => {
+  // 一键带当前简历 + 目标公司真实面风进入模拟面试
+  const currentInterviewCompany =
+    activeVariant?.companyName || activeTarget?.company || '';
+  const currentCompanyProfile = useMemo(
+    () =>
+      resolveCompanyOrSmallStartup(
+        currentInterviewCompany,
+        activeVariant?.targetRole || activeTarget?.role || ''
+      ),
+    [currentInterviewCompany, activeVariant?.targetRole, activeTarget?.role]
+  );
+
+  const handleStartInterview = async (style: 'auto' | 'pragmatic') => {
     if (!doc) return;
     setLaunchingStyle(style);
     try {
@@ -589,13 +635,17 @@ export default function ResumeStudioPage() {
         body: JSON.stringify({
           documentId: activeVariant ? undefined : doc.id,
           variantId: activeVariant ? activeVariant.id : undefined,
-          targetRole: activeVariant?.targetRole || doc.data.profile.targetRole,
-          targetJd: activeVariant?.targetJd || undefined,
+          companyName: currentInterviewCompany || undefined,
+          targetRole: activeVariant?.targetRole || activeTarget?.role || doc.data.profile.targetRole,
+          targetJd: activeVariant?.targetJd || activeTarget?.jd || undefined,
+          companyIntelBrief: activeTarget?.intel?.companyProfileSummary || undefined,
           interviewStyle: style,
+          recommendedProblemSlug: activeTarget?.intel?.recommendedProblemSlugs?.[0],
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '创建模拟面试失败');
+      await refreshRecentSessions();
       router.push(`/interview/${data.sessionId}`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '启动模拟面试失败');
@@ -630,17 +680,8 @@ export default function ResumeStudioPage() {
 
         <div className="minimal-card rounded-3xl p-7 sm:p-9">
           <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 text-[11px] text-zinc-300">
-            {userMode === 'beginner' ? (
-              <>
-                <Sprout className="h-3.5 w-3.5 text-emerald-400" />
-                新手启蒙模式 · 零基础也能先懂原理、再改简历、再真投递
-              </>
-            ) : (
-              <>
-                <Zap className="h-3.5 w-3.5 text-indigo-400" />
-                进阶冲刺模式 · 1:1 A4 实时排版 + 反 AI 味源码核验 + 按 JD 派生定制
-              </>
-            )}
+            <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+            1:1 A4 实时简历工坊 · 100+ 热门企业考情联动 · 零基础到冲大厂一套全搞定
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -758,9 +799,8 @@ export default function ResumeStudioPage() {
           )}
         </div>
 
-        {/* 给纯小白的 3 步不迷路导航卡 */}
-        {userMode === 'beginner' && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* 全链路 3 步不迷路导航卡 */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Link
               href="/learn"
               className="minimal-card group rounded-2xl p-4 transition hover:border-emerald-500/40"
@@ -798,7 +838,6 @@ export default function ResumeStudioPage() {
               </p>
             </Link>
           </div>
-        )}
       </div>
     );
   }
@@ -914,23 +953,26 @@ export default function ResumeStudioPage() {
           <button
             type="button"
             disabled={launchingStyle !== null}
-            onClick={() => handleStartInterview(userMode === 'beginner' ? 'pragmatic' : 'strict')}
+            onClick={() => handleStartInterview('auto')}
             className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            title={`自动按「${currentCompanyProfile.canonicalName}」真实面风开面（${currentCompanyProfile.interviewStyleLabel}）`}
           >
-            {launchingStyle ? (
+            {launchingStyle === 'auto' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Play className="h-3.5 w-3.5" />
             )}
-            {userMode === 'beginner' ? '务实模拟一面' : '大厂压力拷打'}
+            {currentCompanyProfile.isKnownCompany
+              ? `${currentCompanyProfile.canonicalName}模拟面`
+              : '一键开模拟面'}
           </button>
           <button
             type="button"
             disabled={launchingStyle !== null}
-            onClick={() => handleStartInterview(userMode === 'beginner' ? 'strict' : 'pragmatic')}
+            onClick={() => handleStartInterview('pragmatic')}
             className="minimal-btn-secondary hidden items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs xl:flex"
           >
-            {userMode === 'beginner' ? '切换大厂压力面' : '切换中小厂务实面'}
+            友好热身面
           </button>
         </div>
       </div>
@@ -1353,7 +1395,7 @@ export default function ResumeStudioPage() {
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    {userMode === 'beginner' && <TermChipsBar text={skill.items} limit={3} />}
+                    <TermChipsBar text={skill.items} limit={3} />
                   </div>
                 ))}
               </div>
@@ -1576,7 +1618,7 @@ export default function ResumeStudioPage() {
                               删这句
                             </button>
                           </div>
-                          {userMode === 'beginner' && <TermChipsBar text={bullet} limit={3} />}
+                          <TermChipsBar text={bullet} limit={3} />
                         </div>
                       ))}
 
@@ -1805,7 +1847,7 @@ export default function ResumeStudioPage() {
                       <p className="text-[11px] text-zinc-400">
                         ⚠ 写完后必防追问：{flag.interviewTrap}
                       </p>
-                      {userMode === 'beginner' && <TermChipsBar text={flag.honestRewrite} limit={3} />}
+                      <TermChipsBar text={flag.honestRewrite} limit={3} />
                     </div>
                   ))}
 
@@ -1887,16 +1929,29 @@ export default function ResumeStudioPage() {
                 <input
                   value={jdCompany}
                   onChange={(e) => setJdCompany(e.target.value)}
-                  placeholder="目标公司名（如：字节跳动 / 某杭州 AI 团队）"
+                  placeholder="目标公司名（如：字节跳动 / 小米 / 华为 / 某 AI 团队）"
                   className="minimal-input rounded-xl px-3 py-2 text-xs"
                 />
                 <input
                   value={jdRole}
                   onChange={(e) => setJdRole(e.target.value)}
-                  placeholder="目标岗位名（如：AI 应用开发实习生）"
+                  placeholder="目标岗位名（如：AI 应用开发实习生 / Android 开发）"
                   className="minimal-input rounded-xl px-3 py-2 text-xs"
                 />
               </div>
+
+              {activeTarget?.intel && activeTarget.intel.resumeFocus.length > 0 && (
+                <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/[0.06] p-3 text-xs space-y-1">
+                  <div className="font-semibold text-indigo-200">
+                    🎯 「{activeTarget.intel.canonicalCompany}」简历筛选重点参考：
+                  </div>
+                  {activeTarget.intel.resumeFocus.slice(0, 3).map((tip, i) => (
+                    <div key={i} className="text-[11px] text-zinc-300">
+                      • {tip}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <textarea
                 rows={7}

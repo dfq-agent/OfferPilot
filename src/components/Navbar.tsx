@@ -17,12 +17,10 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Sprout,
   Trash2,
   Upload,
   User,
   X,
-  Zap,
 } from 'lucide-react';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import {
@@ -40,12 +38,11 @@ interface UserInfo {
 
 export function Navbar() {
   const pathname = usePathname();
-  const { userMode, setUserMode, byok, setByok } = useWorkspace();
+  const { byok, setByok } = useWorkspace();
 
   const [user, setUser] = useState<UserInfo | null>(null);
   const [llmReady, setLlmReady] = useState(true);
 
-  // 隐私与账号弹窗
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [email, setEmail] = useState('');
@@ -57,7 +54,6 @@ export function Navbar() {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  // 自带模型设置弹窗
   const [showModelModal, setShowModelModal] = useState(false);
   const [draftByok, setDraftByok] = useState<ByokSettings>(byok);
   const [testLoading, setTestLoading] = useState(false);
@@ -275,7 +271,7 @@ export function Navbar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition sm:px-2.5 ${
+                    className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition sm:px-3 ${
                       active
                         ? 'bg-zinc-800 text-white shadow-sm'
                         : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
@@ -290,38 +286,7 @@ export function Navbar() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* 新手 / 进阶双模式切换 */}
-            <div
-              className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900/90 p-0.5 text-[11px]"
-              title="随时切换：新手模式自带名词秒懂和大白话引导；进阶模式直出大厂严苛追问"
-            >
-              <button
-                type="button"
-                onClick={() => setUserMode('beginner')}
-                className={`flex items-center gap-1 rounded-md px-2 py-1 font-medium transition ${
-                  userMode === 'beginner'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Sprout className="h-3 w-3" />
-                <span className="hidden md:inline">新手</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setUserMode('advanced')}
-                className={`flex items-center gap-1 rounded-md px-2 py-1 font-medium transition ${
-                  userMode === 'advanced'
-                    ? 'bg-indigo-500/25 text-indigo-300'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Zap className="h-3 w-3" />
-                <span className="hidden md:inline">进阶</span>
-              </button>
-            </div>
-
-            {/* 模型设置按钮（自带 Key / 免费引擎） */}
+            {/* 模型设置按钮 */}
             <button
               type="button"
               onClick={() => {
@@ -334,11 +299,11 @@ export function Navbar() {
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
                   : 'border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:border-zinc-700 hover:text-white'
               }`}
-              title="默认免费直接用，也可以填入自己的 DeepSeek / Claude / GPT 密钥"
+              title="全站默认驱动：DeepSeek-Flash，也可随时填入自己的 DeepSeek / Claude / GPT 密钥"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden lg:inline">
-                {byok.enabled && byok.apiKey ? `自有模型` : llmReady ? '免费模型' : '模型设置'}
+              <span className="hidden md:inline">
+                {byok.enabled && byok.apiKey ? '自有模型' : llmReady ? 'DeepSeek-Flash' : '模型设置'}
               </span>
             </button>
 
@@ -392,8 +357,8 @@ export function Navbar() {
             </div>
 
             <div className="mb-4 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-xs leading-relaxed text-zinc-300">
-              默认已内置<strong>免费公共模型</strong>，开箱直接可用。如果你有自己的{' '}
-              <strong>DeepSeek / 硅基流动 / 通义千问 / Claude / GPT</strong> 密钥，可在下方开启：
+              默认已升级为 <strong>DeepSeek 最新高速引擎（deepseek-flash）</strong>，开箱直接可用。如果你有自己的{' '}
+              <strong>DeepSeek (v4-pro / flash) / 硅基流动 / 通义千问 / Claude / GPT</strong> 密钥，可在下方开启：
               <span className="text-emerald-300">密钥仅存在你当前浏览器本地，绝不写入服务器数据库</span>
               ，且不受全站公共限额限制。
             </div>
@@ -401,7 +366,7 @@ export function Navbar() {
             <label className="mb-4 flex cursor-pointer items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5">
               <div>
                 <div className="text-xs font-semibold text-white">使用我自己的模型 API 密钥</div>
-                <div className="text-[11px] text-zinc-400">关闭后立刻切回全站默认免费模型</div>
+                <div className="text-[11px] text-zinc-400">关闭后立刻切回全站默认 deepseek-flash</div>
               </div>
               <input
                 type="checkbox"
@@ -466,7 +431,7 @@ export function Navbar() {
                     type="text"
                     value={draftByok.model}
                     onChange={(e) => setDraftByok({ ...draftByok, model: e.target.value })}
-                    placeholder="如 deepseek-chat / claude-sonnet-4-20250514"
+                    placeholder="如 deepseek-flash / deepseek-v4-pro / claude-sonnet-4-20250514"
                     className="minimal-input w-full rounded-lg px-3 py-2 text-xs"
                   />
                 </div>
@@ -565,7 +530,6 @@ export function Navbar() {
               当前浏览器已自动分配<strong>独立匿名加密空间</strong>，其他同学绝对看不到你的简历、投递和面试记录。你可以随时导出整包档案 JSON 到自己电脑，或绑定邮箱跨设备同步。
             </p>
 
-            {/* 档案迁移导出 / 导入 */}
             <div className="mb-4 grid grid-cols-2 gap-2">
               <button
                 type="button"

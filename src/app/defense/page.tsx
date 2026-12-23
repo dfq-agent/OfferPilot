@@ -55,7 +55,7 @@ const STATUS_CFG = {
 
 export default function DefenseLedgerPage() {
   const router = useRouter();
-  const { userMode, byok } = useWorkspace();
+  const { byok, activeTarget, refreshRecentSessions } = useWorkspace();
 
   const [claims, setClaims] = useState<DefenseClaimItem[]>([]);
   const [latestDocId, setLatestDocId] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export default function DefenseLedgerPage() {
         body: JSON.stringify({
           action: 'extract_from_document',
           documentId: latestDocId,
-          userLevel: userMode,
+          userLevel: 'beginner',
         }),
       });
       const data = await res.json();
@@ -217,11 +217,13 @@ export default function DefenseLedgerPage() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           claimId: claim.id,
-          interviewStyle: userMode === 'beginner' ? 'pragmatic' : 'strict',
+          companyName: claim.sourceCompany || activeTarget?.company || undefined,
+          interviewStyle: 'auto',
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '启动单点拷打失败');
+      await refreshRecentSessions();
       router.push(`/interview/${data.sessionId}`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '启动失败');
@@ -513,7 +515,7 @@ export default function DefenseLedgerPage() {
                   {claim.claimText}
                 </div>
 
-                {userMode === 'beginner' && <TermChipsBar text={claim.claimText} limit={3} />}
+                <TermChipsBar text={claim.claimText} limit={3} />
 
                 {/* 3 层追问阶梯 */}
                 {claim.probeLadder.length > 0 && (
