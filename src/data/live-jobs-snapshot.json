@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T17:19:34.924Z",
+  "generatedAt": "2026-12-23T23:57:00.186Z",
   "syncDate": "2026-12-24",
   "totalJobs": 420,
   "directJobCount": 405,
@@ -16,140 +16,140 @@
       "ok": true,
       "fetchedCount": 81,
       "keptCount": 81,
-      "durationMs": 3953
+      "durationMs": 8290
     },
     {
       "source": "小米(飞书ATS)",
       "ok": true,
       "fetchedCount": 50,
       "keptCount": 50,
-      "durationMs": 2862
+      "durationMs": 4903
     },
     {
       "source": "小鹏汽车(飞书ATS)",
       "ok": true,
       "fetchedCount": 39,
       "keptCount": 39,
-      "durationMs": 3001
+      "durationMs": 5859
     },
     {
       "source": "蔚来(飞书ATS)",
       "ok": true,
       "fetchedCount": 41,
       "keptCount": 41,
-      "durationMs": 3251
+      "durationMs": 6564
     },
     {
       "source": "理想汽车(飞书ATS)",
       "ok": true,
       "fetchedCount": 3,
       "keptCount": 3,
-      "durationMs": 2427
+      "durationMs": 5256
     },
     {
       "source": "拓竹科技(飞书ATS)",
       "ok": true,
       "fetchedCount": 21,
       "keptCount": 21,
-      "durationMs": 2483
+      "durationMs": 5329
     },
     {
       "source": "影石创新(飞书ATS)",
       "ok": true,
       "fetchedCount": 26,
       "keptCount": 26,
-      "durationMs": 2532
+      "durationMs": 5509
     },
     {
       "source": "德赛西威(飞书ATS)",
       "ok": true,
       "fetchedCount": 27,
       "keptCount": 27,
-      "durationMs": 2351
+      "durationMs": 5440
     },
     {
       "source": "智元机器人(飞书ATS)",
       "ok": true,
       "fetchedCount": 34,
       "keptCount": 34,
-      "durationMs": 2368
+      "durationMs": 5789
     },
     {
       "source": "零一万物(飞书ATS)",
       "ok": true,
       "fetchedCount": 17,
       "keptCount": 17,
-      "durationMs": 1895
+      "durationMs": 4553
     },
     {
       "source": "莉莉丝游戏(飞书ATS)",
       "ok": true,
       "fetchedCount": 13,
       "keptCount": 13,
-      "durationMs": 2337
+      "durationMs": 5490
     },
     {
       "source": "去哪儿(飞书ATS)",
       "ok": true,
       "fetchedCount": 0,
       "keptCount": 0,
-      "durationMs": 2080
+      "durationMs": 4863
     },
     {
       "source": "腾讯(join.qq.com)",
       "ok": true,
       "fetchedCount": 114,
       "keptCount": 114,
-      "durationMs": 1469
+      "durationMs": 4350
     },
     {
       "source": "美团(zhaopin.meituan.com)",
       "ok": true,
       "fetchedCount": 63,
       "keptCount": 63,
-      "durationMs": 1122
+      "durationMs": 6670
     },
     {
       "source": "快手(campus.kuaishou.cn)",
       "ok": true,
       "fetchedCount": 360,
       "keptCount": 360,
-      "durationMs": 1559
+      "durationMs": 5381
     },
     {
       "source": "金山云(北森ATS)",
       "ok": true,
       "fetchedCount": 47,
       "keptCount": 47,
-      "durationMs": 951
+      "durationMs": 4493
     },
     {
       "source": "360集团(北森ATS)",
       "ok": true,
       "fetchedCount": 32,
       "keptCount": 32,
-      "durationMs": 1076
+      "durationMs": 4342
     },
     {
       "source": "石头科技(北森ATS)",
       "ok": true,
       "fetchedCount": 31,
       "keptCount": 31,
-      "durationMs": 1229
+      "durationMs": 5363
     },
     {
       "source": "越疆科技(北森ATS)",
       "ok": true,
       "fetchedCount": 41,
       "keptCount": 41,
-      "durationMs": 1202
+      "durationMs": 4529
     },
     {
       "source": "康冠科技(北森ATS)",
       "ok": true,
       "fetchedCount": 19,
       "keptCount": 19,
-      "durationMs": 945
+      "durationMs": 4180
     },
     {
       "source": "定向高价值校招直达库",
@@ -163,7 +163,7 @@
       "ok": true,
       "fetchedCount": 619,
       "keptCount": 619,
-      "durationMs": 905
+      "durationMs": 1697
     }
   ],
   "jobs": [
@@ -1755,45 +1755,6 @@
       "relevanceScore": 104
     },
     {
-      "id": "feishu:bytedance:7678277276987312437",
-      "company": "字节跳动",
-      "companyCategory": "一线大厂",
-      "title": "AI应用全栈（应用研究方向）实习生 - 集团信息系统",
-      "directApplyUrl": "https://jobs.bytedance.com/campus/position/7678277276987312437/detail",
-      "linkKind": "direct_job",
-      "recruitType": "intern",
-      "tracks": [
-        "ai-agent",
-        "backend-fullstack"
-      ],
-      "cities": [
-        "上海"
-      ],
-      "department": "客户端",
-      "jdSummary": "团队介绍：集团信息系统部（Corporate Information System） 负责字节跳动企业内信息系统、工具与AI创新应用的整体规划与建设，我们服务全球所有员工与业务单元，覆盖通用办公、人事、财务、法务、采购、审批、职场等核心领域。在AI时代下，我们致力于推动公司组织效率跃升与业务流程变革，我们正用AI重构企业运作的毛细血管：通...",
-      "jdFull": "【岗位职责】\n团队介绍：集团信息系统部（Corporate Information System） 负责字节跳动企业内信息系统、工具与AI创新应用的整体规划与建设，我们服务全球所有员工与业务单元，覆盖通用办公、人事、财务、法务、采购、审批、职场等核心领域。在AI时代下，我们致力于推动公司组织效率跃升与业务流程变革，我们正用AI重构企业运作的毛细血管：通过系统工具 AI 化与构建企业级 Agent 体系，让系统进化为 “智能助手”，提升全球团队的协同协作与业务运转效率；通过深耕企业上下文建设，实现从端到端业务流的智能化升级与流程再造。在持续激发AI 生产力的同时，部门加强安全、隐私与合规的治理，为公司长远发展保驾护航。\n\n日常实习：面向全体在校生，为符合岗位要求的同学提供为期3个月及以上的项目实践机会。\n\n1、负责集团信息系统AI方向的相关客户端研发工作；\n2、负责搭建客户端的应用架构、Agent框架，突破技术难点，优化产品体验和性能，保障质量、控制风险等，高效高质量地完成技术研发工作；\n3、负责大模型应用落地全流程工作，包括但不限于数据、训练、评测、推理部署，以及工程链路的建设；\n4、深度参与产品研发项目，和产品经理、业务研发、质量等同学密切配合，提高项目整体收益。\n\n【任职要求】\n1、本科及以上学历在读，计算机、通信等相关专业者优先；\n2、了解LLM基础知识，熟练使用各类AI工具，理解LLM的基础概念；能够熟练使用Agent工具链，搭建多Agent架构、多模型的工作流，优先考虑；\n3、熟悉iOS/Android/HMOS原生开发，熟悉React等跨端技术，有良好的架构设计能力、性能优化能力；\n4、具备良好的产品思维和业务理解力，能够深刻理解电商导购、短视频、内容创作的价值，并将其转化为技术实现；\n5、具备创业精神，沟通能力强，对AI有热情，积极乐观；积极接受挑战，与团队共同在AI赛道上快速成长。",
-      "techTags": [
-        "AI Agent",
-        "Workflow",
-        "Agent评测",
-        "Android",
-        "性能优化",
-        "跨端/鸿蒙"
-      ],
-      "beginnerFriendly": true,
-      "beginnerReason": "偏向 Agent 工作流与 AI 应用落地，不要求发顶会论文，适合零实习切入",
-      "isResearchHeavy": false,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "27届测评参考：Seed 2027届大模型人才校招（大模型、机器学习、视觉智能、语音智能等）",
-      "publishedAt": "2026-08-26",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "字节跳动校招官网（单岗直投）",
-      "relevanceScore": 104
-    },
-    {
       "id": "feishu:bytedance:7673007990174009605",
       "company": "字节跳动",
       "companyCategory": "一线大厂",
@@ -2044,6 +2005,45 @@
       "noWrittenTest": false,
       "writtenTestHint": "27届测评参考：Seed 2027届大模型人才校招（大模型、机器学习、视觉智能、语音智能等）",
       "publishedAt": "2026-06-15",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "字节跳动校招官网（单岗直投）",
+      "relevanceScore": 104
+    },
+    {
+      "id": "feishu:bytedance:7644179232320391429",
+      "company": "字节跳动",
+      "companyCategory": "一线大厂",
+      "title": "AI应用开发实习生（即梦）-剪映CapCut",
+      "directApplyUrl": "https://jobs.bytedance.com/campus/position/7644179232320391429/detail",
+      "linkKind": "direct_job",
+      "recruitType": "intern",
+      "tracks": [
+        "ai-agent",
+        "backend-fullstack"
+      ],
+      "cities": [
+        "深圳"
+      ],
+      "department": "客户端",
+      "jdSummary": "日常实习：面向全体在校生，为符合岗位要求的同学提供为期3个月及以上的项目实践机会。 团队介绍：剪映研发团队，主要支持剪映、CapCut、醒图、Hypic、即梦、Dreamina、小云雀、Pippit等多款国内外产品的研发工作，业务覆盖多元化影像创作场景，并孵化了多款AIGC明星产品，相关产品多次登顶国内外App Store 免费应用榜第一...",
+      "jdFull": "【岗位职责】\n日常实习：面向全体在校生，为符合岗位要求的同学提供为期3个月及以上的项目实践机会。\n团队介绍：剪映研发团队，主要支持剪映、CapCut、醒图、Hypic、即梦、Dreamina、小云雀、Pippit等多款国内外产品的研发工作，业务覆盖多元化影像创作场景，并孵化了多款AIGC明星产品，相关产品多次登顶国内外App Store 免费应用榜第一，并继续保持高速增长。加入我们，一起打造全球最受用户欢迎的影像创作和GenAI产品。\n\n1、负责即梦App核心功能研发工作、架构设计以及体验优化；\n2、通过调研、评估和引入前沿AI能力，与产品、设计团队紧密协作，将前沿的AIGC技术转化为实际应用；\n3、研究AI生成领域技术研究与应用，包括但不限于生成模型优化、多模态内容合成、实时交互体验提升等方向；\n4、持续关注行业动态和用户反馈，通过技术手段迭代产品AI应用能力，为用户创造全新体验。\n\n【任职要求】\n1、本科及以上学历在读，计算机、软件工程、人工智能等相关专业优先；\n2、精通至少一门编程语言，包括但不仅限于：C/C++、Python、Go、Java，有一定工程能力；\n3、熟悉算法基础和AI原理，包括但不限于：机器学习、深度学习、LLM、多模态、CV等；\n4、对AIGC相关技术感兴趣，有Agent搭建、Pre-training、SFT、RL经验优先；\n5、每周出勤至少4天，实习4个月及以上。",
+      "techTags": [
+        "AI Agent",
+        "Python",
+        "NDK / C++",
+        "Java",
+        "Go",
+        "大模型"
+      ],
+      "beginnerFriendly": true,
+      "beginnerReason": "偏向 Agent 工作流与 AI 应用落地，不要求发顶会论文，适合零实习切入",
+      "isResearchHeavy": false,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "27届测评参考：Seed 2027届大模型人才校招（大模型、机器学习、视觉智能、语音智能等）",
+      "publishedAt": "2026-05-26",
       "firstSeenDate": "2026-12-24",
       "isNewToday": true,
       "sourceLabel": "字节跳动校招官网（单岗直投）",
@@ -3328,20 +3328,20 @@
       "relevanceScore": 102
     },
     {
-      "id": "feishu:bytedance:7592125577534540037",
+      "id": "feishu:bytedance:7592125905347774725",
       "company": "字节跳动",
       "companyCategory": "一线大厂",
       "title": "客户端开发实习生-Cross Platform",
-      "directApplyUrl": "https://jobs.bytedance.com/campus/position/7592125577534540037/detail",
+      "directApplyUrl": "https://jobs.bytedance.com/campus/position/7592125905347774725/detail",
       "linkKind": "direct_job",
       "recruitType": "intern",
       "tracks": [
         "android"
       ],
       "cities": [
-        "上海",
         "杭州",
-        "深圳"
+        "深圳",
+        "上海"
       ],
       "department": "客户端",
       "jdSummary": "ByteIntern：面向2027届毕业生（2026年9月-2027年8月期间毕业），为符合岗位要求的同学提供转正机会。 团队介绍：字节跳动Cross Platform致力于开发Lynx等业界前沿的应用框架，构建LLM驱动的前沿系统和基础设施，提升开发者和用户体验。 1、参与跨平台技术方案在客户端（Android/iOS）的设计与研发； ...",
@@ -4535,11 +4535,11 @@
       "relevanceScore": 96
     },
     {
-      "id": "feishu:desaysv:7675265929202354459",
+      "id": "feishu:desaysv:7675263789693176115",
       "company": "德赛西威",
       "companyCategory": "车企与智驾",
-      "title": "车载应用软件开发工程师（2027届成都）",
-      "directApplyUrl": "https://yesv-desaysv.jobs.feishu.cn/campus/position/7675265929202354459/detail",
+      "title": "车载应用软件开发工程师（2027届-惠州）",
+      "directApplyUrl": "https://yesv-desaysv.jobs.feishu.cn/campus/position/7675263789693176115/detail",
       "linkKind": "direct_job",
       "recruitType": "campus_2027",
       "tracks": [
@@ -4547,7 +4547,7 @@
         "backend-fullstack"
       ],
       "cities": [
-        "成都"
+        "惠州"
       ],
       "department": "2027届校园招聘",
       "jdSummary": "1、负责智能座舱/车载娱乐/ADAS应用/域控基础软件相关功能模块的设计与开发，涵盖车机应用、行车辅助、OTA、诊断、电源管理等主流车载功能。 2、参与项目需求评审、方案讨论，配合完成需求澄清与技术可行性评估。 3、负责软件模块方案设计、接口定义与代码框架搭建，输出规范的软件设计文档。 4、按照开发规范完成编码开发、功能集成与跨模块联调，...",
@@ -4574,11 +4574,11 @@
       "relevanceScore": 96
     },
     {
-      "id": "feishu:desaysv:7675263789693176115",
+      "id": "feishu:desaysv:7675265929202354459",
       "company": "德赛西威",
       "companyCategory": "车企与智驾",
-      "title": "车载应用软件开发工程师（2027届-惠州）",
-      "directApplyUrl": "https://yesv-desaysv.jobs.feishu.cn/campus/position/7675263789693176115/detail",
+      "title": "车载应用软件开发工程师（2027届成都）",
+      "directApplyUrl": "https://yesv-desaysv.jobs.feishu.cn/campus/position/7675265929202354459/detail",
       "linkKind": "direct_job",
       "recruitType": "campus_2027",
       "tracks": [
@@ -4586,7 +4586,7 @@
         "backend-fullstack"
       ],
       "cities": [
-        "惠州"
+        "成都"
       ],
       "department": "2027届校园招聘",
       "jdSummary": "1、负责智能座舱/车载娱乐/ADAS应用/域控基础软件相关功能模块的设计与开发，涵盖车机应用、行车辅助、OTA、诊断、电源管理等主流车载功能。 2、参与项目需求评审、方案讨论，配合完成需求澄清与技术可行性评估。 3、负责软件模块方案设计、接口定义与代码框架搭建，输出规范的软件设计文档。 4、按照开发规范完成编码开发、功能集成与跨模块联调，...",
@@ -9499,45 +9499,6 @@
       "relevanceScore": 86
     },
     {
-      "id": "feishu:xiaomi:7670923368716011830",
-      "company": "小米",
-      "companyCategory": "手机与端侧",
-      "title": "大模型算法工程师-Data Agent方向",
-      "directApplyUrl": "https://xiaomi.jobs.f.mioffice.cn/campus/position/7670923368716011830/detail",
-      "linkKind": "direct_job",
-      "recruitType": "campus_2027",
-      "tracks": [
-        "ai-agent",
-        "algorithm"
-      ],
-      "cities": [
-        "武汉"
-      ],
-      "department": "2027届校园招聘计划",
-      "jdSummary": "岗位职责： 1. 参与分析 Agent（Text-to-SQL / Data Agent）核心能力的研究与研发，探索大模型在企业数据分析场景下规模化、生产级落地的技术路径； 2. 负责 NL2SQL 相关算法的设计、实现与优化，包括多路生成、执行结果投票、置信度选择等机制，提升 SQL 生成的准确率与稳定性； 3. 探索基于数据血缘、日志...",
-      "jdFull": "【岗位职责】\n岗位职责：\n1. 参与分析 Agent（Text-to-SQL / Data Agent）核心能力的研究与研发，探索大模型在企业数据分析场景下规模化、生产级落地的技术路径；\n2. 负责 NL2SQL 相关算法的设计、实现与优化，包括多路生成、执行结果投票、置信度选择等机制，提升 SQL 生成的准确率与稳定性；\n3. 探索基于数据血缘、日志与 schema 的语义质量诊断与自动增强，提升面向大模型的语义可用性；\n4. 参与领域评测集构建（含基于 BI 看板的自动挖掘）与\"评测—归因—优化—回测\"自动化闭环的建设，支撑效果持续迭代；\n5. 参与数字溯源、异常根因诊断、报告生成与可视化等分析能力的算法研发，保障结果可信、可解释；\n6. 跟踪 NL2SQL、LLM Agent、多模态与大模型工程化等相关领域的前沿技术动态，并推动在业务中的应用落地。\n\n【任职要求】\n任职要求：\n1. 计算机科学、人工智能、数学、统计或相关专业 硕士及以上研究生，有 NL2SQL / LLM Agent / 数据智能方向项目、竞赛或研究经历者优先；\n2. 熟悉深度学习与大语言模型基本原理，掌握至少一种主流深度学习框架（如 PyTorch、TensorFlow）；\n3. 对自然语言处理（NLP）、大模型应用（如 Prompt、RAG、微调、Agent）有深入理解，有相关项目经验者优先；\n4. 熟悉 SQL，了解数据库与数据仓库基本概念，具备扎实的编程能力（Python 优先）和算法基础；\n5. 对数据智能、Data Agent 方向有浓厚兴趣，具备良好的中英文文献阅读能力；\n6. 具备较强的分析与解决问题的能力，良好的沟通与团队协作精神。",
-      "techTags": [
-        "AI Agent",
-        "RAG",
-        "Prompt工程",
-        "Agent评测",
-        "Python",
-        "性能优化"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "",
-      "isResearchHeavy": false,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "27届测评参考：27届校招（技术研发 / 算法 / 产品经理 / 运营 / 商业分析）",
-      "publishedAt": "2026-08-06",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "小米校招官网（单岗直投）",
-      "relevanceScore": 86
-    },
-    {
       "id": "feishu:xiaomi:7670930357030865193",
       "company": "小米",
       "companyCategory": "手机与端侧",
@@ -9564,6 +9525,45 @@
         "Prompt工程",
         "Workflow",
         "Agent评测"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "",
+      "isResearchHeavy": false,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "27届测评参考：27届校招（技术研发 / 算法 / 产品经理 / 运营 / 商业分析）",
+      "publishedAt": "2026-08-06",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "小米校招官网（单岗直投）",
+      "relevanceScore": 86
+    },
+    {
+      "id": "feishu:xiaomi:7670923368716011830",
+      "company": "小米",
+      "companyCategory": "手机与端侧",
+      "title": "大模型算法工程师-Data Agent方向",
+      "directApplyUrl": "https://xiaomi.jobs.f.mioffice.cn/campus/position/7670923368716011830/detail",
+      "linkKind": "direct_job",
+      "recruitType": "campus_2027",
+      "tracks": [
+        "ai-agent",
+        "algorithm"
+      ],
+      "cities": [
+        "武汉"
+      ],
+      "department": "2027届校园招聘计划",
+      "jdSummary": "岗位职责： 1. 参与分析 Agent（Text-to-SQL / Data Agent）核心能力的研究与研发，探索大模型在企业数据分析场景下规模化、生产级落地的技术路径； 2. 负责 NL2SQL 相关算法的设计、实现与优化，包括多路生成、执行结果投票、置信度选择等机制，提升 SQL 生成的准确率与稳定性； 3. 探索基于数据血缘、日志...",
+      "jdFull": "【岗位职责】\n岗位职责：\n1. 参与分析 Agent（Text-to-SQL / Data Agent）核心能力的研究与研发，探索大模型在企业数据分析场景下规模化、生产级落地的技术路径；\n2. 负责 NL2SQL 相关算法的设计、实现与优化，包括多路生成、执行结果投票、置信度选择等机制，提升 SQL 生成的准确率与稳定性；\n3. 探索基于数据血缘、日志与 schema 的语义质量诊断与自动增强，提升面向大模型的语义可用性；\n4. 参与领域评测集构建（含基于 BI 看板的自动挖掘）与\"评测—归因—优化—回测\"自动化闭环的建设，支撑效果持续迭代；\n5. 参与数字溯源、异常根因诊断、报告生成与可视化等分析能力的算法研发，保障结果可信、可解释；\n6. 跟踪 NL2SQL、LLM Agent、多模态与大模型工程化等相关领域的前沿技术动态，并推动在业务中的应用落地。\n\n【任职要求】\n任职要求：\n1. 计算机科学、人工智能、数学、统计或相关专业 硕士及以上研究生，有 NL2SQL / LLM Agent / 数据智能方向项目、竞赛或研究经历者优先；\n2. 熟悉深度学习与大语言模型基本原理，掌握至少一种主流深度学习框架（如 PyTorch、TensorFlow）；\n3. 对自然语言处理（NLP）、大模型应用（如 Prompt、RAG、微调、Agent）有深入理解，有相关项目经验者优先；\n4. 熟悉 SQL，了解数据库与数据仓库基本概念，具备扎实的编程能力（Python 优先）和算法基础；\n5. 对数据智能、Data Agent 方向有浓厚兴趣，具备良好的中英文文献阅读能力；\n6. 具备较强的分析与解决问题的能力，良好的沟通与团队协作精神。",
+      "techTags": [
+        "AI Agent",
+        "RAG",
+        "Prompt工程",
+        "Agent评测",
+        "Python",
+        "性能优化"
       ],
       "beginnerFriendly": false,
       "beginnerReason": "",
@@ -9798,19 +9798,19 @@
       "relevanceScore": 86
     },
     {
-      "id": "feishu:xiaomi:7670893035149052211",
+      "id": "feishu:xiaomi:7670893160553335094",
       "company": "小米",
       "companyCategory": "手机与端侧",
       "title": "嵌入式软件研发工程师",
-      "directApplyUrl": "https://xiaomi.jobs.f.mioffice.cn/campus/position/7670893035149052211/detail",
+      "directApplyUrl": "https://xiaomi.jobs.f.mioffice.cn/campus/position/7670893160553335094/detail",
       "linkKind": "direct_job",
       "recruitType": "campus_2027",
       "tracks": [
         "backend-fullstack"
       ],
       "cities": [
-        "北京",
         "西安",
+        "北京",
         "上海"
       ],
       "department": "2027届校园招聘计划",
@@ -9956,6 +9956,46 @@
       "relevanceScore": 86
     },
     {
+      "id": "feishu:bytedance:7667534821039982853",
+      "company": "字节跳动",
+      "companyCategory": "一线大厂",
+      "title": "Agent研发工程师 - 抖音",
+      "directApplyUrl": "https://jobs.bytedance.com/campus/position/7667534821039982853/detail",
+      "linkKind": "direct_job",
+      "recruitType": "campus_2027",
+      "tracks": [
+        "ai-agent",
+        "backend-fullstack"
+      ],
+      "cities": [
+        "上海",
+        "北京"
+      ],
+      "department": "后端",
+      "jdSummary": "团队介绍：抖音致力于打造一个开放、积极、多元、友善的平台，鼓励表达、沟通和记录，激发创造，丰富人们的精神世界，让现实生活更美好。我们通过AI算法驱动的个性化推荐与智能创作工具，满足用户表达、学习、娱乐、社交、消费等需求。回顾抖音一路走来的历程，我们在帮助亿万用户记录美好生活的过程中，努力变得更好。 1、参与面向业务场景的Agent系统设计...",
+      "jdFull": "【岗位职责】\n团队介绍：抖音致力于打造一个开放、积极、多元、友善的平台，鼓励表达、沟通和记录，激发创造，丰富人们的精神世界，让现实生活更美好。我们通过AI算法驱动的个性化推荐与智能创作工具，满足用户表达、学习、娱乐、社交、消费等需求。回顾抖音一路走来的历程，我们在帮助亿万用户记录美好生活的过程中，努力变得更好。\n\n1、参与面向业务场景的Agent系统设计与研发，构建覆盖需求理解、测试生成、代码评审、缺陷发现等核心场景的端到端Agent工作流；持续跟进前沿技术，推动新技术在质量场景中的落地应用，形成可验证的业务价值；\n2、参与Agent核心链路建设，包括任务规划、上下文构建、多工具调用编排、结果汇总验证等关键环节，持续提升Agent的分析深度、稳定性与可靠性；\n3、参与可复用Agent框架的设计与沉淀，包括通用任务模板、工具协议规范、执行管控机制、调试与评测能力，提升多场景下的复用效率与工程化水平。\n\n【任职要求】\n1、2027届获得本科及以上学历，计算机、软件工程等相关专业优先；\n2、熟练掌握Python/Java/Go至少一门编程语言；\n3、熟悉主流Agent编排框架与开源生态，熟悉Agent范式并有实际的项目经验；\n4、良好的结构化表达能力与独立思考能力，能够在快速变化的AI领域中主动探索、持续学习与落地。\n\n加分项\n1、有开源项目贡献、技术博客或优秀的AI Agent个人项目；\n2、有程序分析、质量保障相关领域的研究经验；\n3、发表过AI或软件工程领域顶级会议/期刊论文。",
+      "techTags": [
+        "AI Agent",
+        "MCP / Tool Use",
+        "Workflow",
+        "Agent评测",
+        "Python",
+        "性能优化"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "",
+      "isResearchHeavy": false,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "27届测评参考：Seed 2027届大模型人才校招（大模型、机器学习、视觉智能、语音智能等）",
+      "publishedAt": "2026-07-28",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "字节跳动校招官网（单岗直投）",
+      "relevanceScore": 86
+    },
+    {
       "id": "feishu:bytedance:7667474829412944133",
       "company": "字节跳动",
       "companyCategory": "一线大厂",
@@ -9987,45 +10027,6 @@
       "noWrittenTest": false,
       "writtenTestHint": "27届测评参考：Seed 2027届大模型人才校招（大模型、机器学习、视觉智能、语音智能等）",
       "publishedAt": "2026-07-28",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "字节跳动校招官网（单岗直投）",
-      "relevanceScore": 86
-    },
-    {
-      "id": "feishu:bytedance:7667174318011484469",
-      "company": "字节跳动",
-      "companyCategory": "一线大厂",
-      "title": "Agent研发工程师 - 抖音",
-      "directApplyUrl": "https://jobs.bytedance.com/campus/position/7667174318011484469/detail",
-      "linkKind": "direct_job",
-      "recruitType": "campus_2027",
-      "tracks": [
-        "ai-agent",
-        "backend-fullstack"
-      ],
-      "cities": [
-        "北京"
-      ],
-      "department": "后端",
-      "jdSummary": "团队介绍：抖音致力于打造一个开放、积极、多元、友善的平台，鼓励表达、沟通和记录，激发创造，丰富人们的精神世界，让现实生活更美好。我们通过AI算法驱动的个性化推荐与智能创作工具，满足用户表达、学习、娱乐、社交、消费等需求。回顾抖音一路走来的历程，我们在帮助亿万用户记录美好生活的过程中，努力变得更好。 1、参与面向业务场景的Agent系统设计...",
-      "jdFull": "【岗位职责】\n团队介绍：抖音致力于打造一个开放、积极、多元、友善的平台，鼓励表达、沟通和记录，激发创造，丰富人们的精神世界，让现实生活更美好。我们通过AI算法驱动的个性化推荐与智能创作工具，满足用户表达、学习、娱乐、社交、消费等需求。回顾抖音一路走来的历程，我们在帮助亿万用户记录美好生活的过程中，努力变得更好。\n\n1、参与面向业务场景的Agent系统设计与研发，构建覆盖需求理解、测试生成、代码评审、缺陷发现等核心场景的端到端Agent工作流；持续跟进前沿技术，推动新技术在质量场景中的落地应用，形成可验证的业务价值；\n2、参与Agent核心链路建设，包括任务规划、上下文构建、多工具调用编排、结果汇总验证等关键环节，持续提升Agent的分析深度、稳定性与可靠性；\n3、参与可复用Agent框架的设计与沉淀，包括通用任务模板、工具协议规范、执行管控机制、调试与评测能力，提升多场景下的复用效率与工程化水平。\n\n【任职要求】\n1、2027届获得本科及以上学历，计算机、软件工程等相关专业优先；\n2、熟练掌握Python/Java/Go至少一门编程语言；\n3、熟悉主流Agent编排框架与开源生态，熟悉Agent范式并有实际的项目经验；\n4、良好的结构化表达能力与独立思考能力，能够在快速变化的AI领域中主动探索、持续学习与落地。\n\n加分项\n1、有开源项目贡献、技术博客或优秀的AI Agent个人项目；\n2、有程序分析、质量保障相关领域的研究经验；\n3、发表过AI或软件工程领域顶级会议/期刊论文。",
-      "techTags": [
-        "AI Agent",
-        "MCP / Tool Use",
-        "Workflow",
-        "Agent评测",
-        "Python",
-        "性能优化"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "",
-      "isResearchHeavy": false,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "27届测评参考：Seed 2027届大模型人才校招（大模型、机器学习、视觉智能、语音智能等）",
-      "publishedAt": "2026-07-27",
       "firstSeenDate": "2026-12-24",
       "isNewToday": true,
       "sourceLabel": "字节跳动校招官网（单岗直投）",
@@ -11730,48 +11731,6 @@
       "relevanceScore": 80
     },
     {
-      "id": "feishu:nio:7673027365040294153",
-      "company": "蔚来",
-      "companyCategory": "车企与智驾",
-      "title": "校招-AI测试开发工程师",
-      "directApplyUrl": "https://nio.jobs.feishu.cn/campus/position/7673027365040294153/detail",
-      "linkKind": "direct_job",
-      "recruitType": "campus_2027",
-      "tracks": [
-        "ai-agent",
-        "backend-fullstack"
-      ],
-      "cities": [
-        "合肥",
-        "武汉",
-        "上海",
-        "北京"
-      ],
-      "department": "2027届校园招聘-正式批",
-      "jdSummary": "AI专项评测： 参与AI应用、Agent、业务Skill等智能化产品的测试与评测。基于业务场景设计评测方案、评测集和评估维度，全面覆盖意图理解、结果准确性、工具调用（Tool Use）、上下文理解、多轮对话及边界场景等能力。 质量保障闭环： 参与功能、接口、自动化测试及数据构造。负责建立评测数据沉淀与回归验证机制，深入进行日志分析与Bad...",
-      "jdFull": "【岗位职责】\nAI专项评测： 参与AI应用、Agent、业务Skill等智能化产品的测试与评测。基于业务场景设计评测方案、评测集和评估维度，全面覆盖意图理解、结果准确性、工具调用（Tool Use）、上下文理解、多轮对话及边界场景等能力。\n质量保障闭环： 参与功能、接口、自动化测试及数据构造。负责建立评测数据沉淀与回归验证机制，深入进行日志分析与Badcase归因，输出质量报告，并推动复杂问题的复现与闭环解决。\n探索AI赋能测试： 探索AI技术（大模型）在QA日常工作中的应用落地，包括但不限于测试用例生成、自动化脚本编写、测试结果智能评估及测试资产沉淀\n\n【任职要求】\n2027届本科及以上学历，计算机、软件工程、人工智能、数据科学、自动化等相关专业优先。\n具备基础的软件工程和测试理论知识，了解功能、接口、自动化、性能测试等基本概念。\n至少掌握一门编程语言（如Python、Java、JavaScript等），能够独立完成基础脚本开发、数据处理或自动化测试任务。\n对AI、大模型、Agent应用有浓厚兴趣，拥有强烈的好奇心和探索未知领域的内驱力，愿意主动学习新技术。\n具备优秀的逻辑拆解能力，能够适应大模型输出的不确定性（Non-deterministic），具备耐心和问题钻研精神，能高效与产研团队协作推进问题解决。\n优先条件：\n有接口测试、自动化测试、Web/App测试、性能测试相关实践经验者优先；熟悉Playwright、Selenium、Pytest、JMeter、Postman等工具者优先。\n了解大模型基础概念，深度使用过ChatGPT、Claude、通义、豆包、Coze、Dify等AI平台者优先。\n有AI评测、Prompt调优、RAG、Agent、文本分类等相关项目经验，或了解LangChain、LlamaIndex、AutoGen等主流大模型开发框架者优先。\n熟练掌握SQL，有日志分析、数据处理经验，能够通过数据辅助排查定位问题者优先。\n在GitHub有开源项目贡献、拥有技术博客，或在相关竞赛、课程项目中取得优异成绩者优先。\n团队培养与支持：\n前沿场景： 直接参与核心大模型落地业务，提供真实且丰富的业务场景与算力资源。\n导师辅导： 资深AI测试 1v1 Mentor 辅导，帮助平稳完成从校园到职场的过渡。\n稀缺赛道： 支持在“AI+质量保障”这一高潜力领域深耕，致力于培养行业稀缺的复合型AI工程人才。",
-      "techTags": [
-        "AI Agent",
-        "RAG",
-        "MCP / Tool Use",
-        "Prompt工程",
-        "Workflow",
-        "Agent评测"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "",
-      "isResearchHeavy": false,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "27届测评参考：27届校招（技术研发 / 算法 / 产品经理 / 运营 / 商业分析）",
-      "publishedAt": "2026-08-12",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "蔚来校招官网（单岗直投）",
-      "relevanceScore": 80
-    },
-    {
       "id": "feishu:nio:7673027329026754867",
       "company": "蔚来",
       "companyCategory": "车企与智驾",
@@ -11829,6 +11788,48 @@
         "Python",
         "性能优化",
         "Java"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "",
+      "isResearchHeavy": false,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "27届测评参考：27届校招（技术研发 / 算法 / 产品经理 / 运营 / 商业分析）",
+      "publishedAt": "2026-08-12",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "蔚来校招官网（单岗直投）",
+      "relevanceScore": 80
+    },
+    {
+      "id": "feishu:nio:7673027365040294153",
+      "company": "蔚来",
+      "companyCategory": "车企与智驾",
+      "title": "校招-AI测试开发工程师",
+      "directApplyUrl": "https://nio.jobs.feishu.cn/campus/position/7673027365040294153/detail",
+      "linkKind": "direct_job",
+      "recruitType": "campus_2027",
+      "tracks": [
+        "ai-agent",
+        "backend-fullstack"
+      ],
+      "cities": [
+        "合肥",
+        "武汉",
+        "上海",
+        "北京"
+      ],
+      "department": "2027届校园招聘-正式批",
+      "jdSummary": "AI专项评测： 参与AI应用、Agent、业务Skill等智能化产品的测试与评测。基于业务场景设计评测方案、评测集和评估维度，全面覆盖意图理解、结果准确性、工具调用（Tool Use）、上下文理解、多轮对话及边界场景等能力。 质量保障闭环： 参与功能、接口、自动化测试及数据构造。负责建立评测数据沉淀与回归验证机制，深入进行日志分析与Bad...",
+      "jdFull": "【岗位职责】\nAI专项评测： 参与AI应用、Agent、业务Skill等智能化产品的测试与评测。基于业务场景设计评测方案、评测集和评估维度，全面覆盖意图理解、结果准确性、工具调用（Tool Use）、上下文理解、多轮对话及边界场景等能力。\n质量保障闭环： 参与功能、接口、自动化测试及数据构造。负责建立评测数据沉淀与回归验证机制，深入进行日志分析与Badcase归因，输出质量报告，并推动复杂问题的复现与闭环解决。\n探索AI赋能测试： 探索AI技术（大模型）在QA日常工作中的应用落地，包括但不限于测试用例生成、自动化脚本编写、测试结果智能评估及测试资产沉淀\n\n【任职要求】\n2027届本科及以上学历，计算机、软件工程、人工智能、数据科学、自动化等相关专业优先。\n具备基础的软件工程和测试理论知识，了解功能、接口、自动化、性能测试等基本概念。\n至少掌握一门编程语言（如Python、Java、JavaScript等），能够独立完成基础脚本开发、数据处理或自动化测试任务。\n对AI、大模型、Agent应用有浓厚兴趣，拥有强烈的好奇心和探索未知领域的内驱力，愿意主动学习新技术。\n具备优秀的逻辑拆解能力，能够适应大模型输出的不确定性（Non-deterministic），具备耐心和问题钻研精神，能高效与产研团队协作推进问题解决。\n优先条件：\n有接口测试、自动化测试、Web/App测试、性能测试相关实践经验者优先；熟悉Playwright、Selenium、Pytest、JMeter、Postman等工具者优先。\n了解大模型基础概念，深度使用过ChatGPT、Claude、通义、豆包、Coze、Dify等AI平台者优先。\n有AI评测、Prompt调优、RAG、Agent、文本分类等相关项目经验，或了解LangChain、LlamaIndex、AutoGen等主流大模型开发框架者优先。\n熟练掌握SQL，有日志分析、数据处理经验，能够通过数据辅助排查定位问题者优先。\n在GitHub有开源项目贡献、拥有技术博客，或在相关竞赛、课程项目中取得优异成绩者优先。\n团队培养与支持：\n前沿场景： 直接参与核心大模型落地业务，提供真实且丰富的业务场景与算力资源。\n导师辅导： 资深AI测试 1v1 Mentor 辅导，帮助平稳完成从校园到职场的过渡。\n稀缺赛道： 支持在“AI+质量保障”这一高潜力领域深耕，致力于培养行业稀缺的复合型AI工程人才。",
+      "techTags": [
+        "AI Agent",
+        "RAG",
+        "MCP / Tool Use",
+        "Prompt工程",
+        "Workflow",
+        "Agent评测"
       ],
       "beginnerFriendly": false,
       "beginnerReason": "",
@@ -13736,6 +13737,42 @@
       "relevanceScore": 74
     },
     {
+      "id": "meituan:4348858121",
+      "company": "美团",
+      "companyCategory": "一线大厂",
+      "title": "【基座大模型北斗实习】下一代Agent前沿技术研究",
+      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4348858121&highlightType=campus",
+      "linkKind": "direct_job",
+      "recruitType": "intern",
+      "tracks": [
+        "ai-agent"
+      ],
+      "cities": [
+        "北京",
+        "上海"
+      ],
+      "department": "",
+      "jdSummary": "简介：参与下一代 Agent 方向的前沿研究，可根据个人背景和研究兴趣选择以下方向之一深入推进： 1、更聪明：模型训练与推理，通过 Agentic RL、自适应推理等技术，让 Agent 真正具备复杂任务的长程规划、动态工具调用与自我纠错能力——不只是执行，而是思考。 2、好复用：Skill 体系建设，探索 Skill 的表示、组织与调度...",
+      "jdFull": "【岗位职责】\n简介：参与下一代 Agent 方向的前沿研究，可根据个人背景和研究兴趣选择以下方向之一深入推进：\n1、更聪明：模型训练与推理，通过 Agentic RL、自适应推理等技术，让 Agent 真正具备复杂任务的长程规划、动态工具调用与自我纠错能力——不只是执行，而是思考。\n2、好复用：Skill 体系建设，探索 Skill 的表示、组织与调度机制，让能力像积木一样可组合、可进化，面对新任务不从零开始。\n3、低成本：Agent 框架优化，攻克推理成本控制、上下文治理与长期记忆等核心难题，让Agent 也能低成本规模化落地。\n4、能应用：C 端 Agent 产品，用 Agent 重新定义人与信息的连接方式，从 0 到 1 探索 C 端 Agent 社区等产品。\n\n【任职要求】\n1、有好奇心，敢想敢做，学习能力强，能在复杂问题的深度思考与拆解能力；\n2、顶会论文（ACL/EMNLP/NeurIPS/ICLR/KDD 等）、开源贡献或算法竞赛成果突出者优先；\n3、有OpenClaw、Claude Code深度使用经验与产出优先；\n4、熟悉Agentic RL者优先。\n（base北京或上海）",
+      "techTags": [
+        "AI Agent",
+        "MCP / Tool Use",
+        "大模型"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
+      "isResearchHeavy": true,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
+      "publishedAt": "2026-12-24",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "美团校招官网（单岗直投）",
+      "relevanceScore": 74
+    },
+    {
       "id": "meituan:4347512368",
       "company": "美团",
       "companyCategory": "一线大厂",
@@ -13757,42 +13794,6 @@
         "AI Agent",
         "RAG",
         "Python",
-        "大模型"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
-      "isResearchHeavy": true,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
-      "publishedAt": "2026-12-24",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "美团校招官网（单岗直投）",
-      "relevanceScore": 74
-    },
-    {
-      "id": "meituan:4348858121",
-      "company": "美团",
-      "companyCategory": "一线大厂",
-      "title": "【基座大模型北斗实习】下一代Agent前沿技术研究",
-      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4348858121&highlightType=campus",
-      "linkKind": "direct_job",
-      "recruitType": "intern",
-      "tracks": [
-        "ai-agent"
-      ],
-      "cities": [
-        "北京",
-        "上海"
-      ],
-      "department": "",
-      "jdSummary": "简介：参与下一代 Agent 方向的前沿研究，可根据个人背景和研究兴趣选择以下方向之一深入推进： 1、更聪明：模型训练与推理，通过 Agentic RL、自适应推理等技术，让 Agent 真正具备复杂任务的长程规划、动态工具调用与自我纠错能力——不只是执行，而是思考。 2、好复用：Skill 体系建设，探索 Skill 的表示、组织与调度...",
-      "jdFull": "【岗位职责】\n简介：参与下一代 Agent 方向的前沿研究，可根据个人背景和研究兴趣选择以下方向之一深入推进：\n1、更聪明：模型训练与推理，通过 Agentic RL、自适应推理等技术，让 Agent 真正具备复杂任务的长程规划、动态工具调用与自我纠错能力——不只是执行，而是思考。\n2、好复用：Skill 体系建设，探索 Skill 的表示、组织与调度机制，让能力像积木一样可组合、可进化，面对新任务不从零开始。\n3、低成本：Agent 框架优化，攻克推理成本控制、上下文治理与长期记忆等核心难题，让Agent 也能低成本规模化落地。\n4、能应用：C 端 Agent 产品，用 Agent 重新定义人与信息的连接方式，从 0 到 1 探索 C 端 Agent 社区等产品。\n\n【任职要求】\n1、有好奇心，敢想敢做，学习能力强，能在复杂问题的深度思考与拆解能力；\n2、顶会论文（ACL/EMNLP/NeurIPS/ICLR/KDD 等）、开源贡献或算法竞赛成果突出者优先；\n3、有OpenClaw、Claude Code深度使用经验与产出优先；\n4、熟悉Agentic RL者优先。\n（base北京或上海）",
-      "techTags": [
-        "AI Agent",
-        "MCP / Tool Use",
         "大模型"
       ],
       "beginnerFriendly": false,
@@ -14133,42 +14134,6 @@
       "relevanceScore": 74
     },
     {
-      "id": "meituan:4348833221",
-      "company": "美团",
-      "companyCategory": "一线大厂",
-      "title": "【基座大模型北斗实习】大模型训练研究",
-      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4348833221&highlightType=campus",
-      "linkKind": "direct_job",
-      "recruitType": "intern",
-      "tracks": [
-        "ai-agent",
-        "algorithm"
-      ],
-      "cities": [
-        "北京",
-        "上海"
-      ],
-      "department": "",
-      "jdSummary": "简介：大模型的能力上限，很大程度取决于训练系统的天花板。我们在做的事：让千亿参数的模型在万卡集群上跑得更快、更稳、更省——把每一张GPU的算力榨干，把每一次训练崩溃的损失降到最低，把工程师等待结果的时间从“几天”压到“几小时”。 1、分布式训练框架优化 ①深入源码，针对美团训练场景做定制化改造。 ②设计和实现更高效的张量并行、流水线并行、...",
-      "jdFull": "【岗位职责】\n简介：大模型的能力上限，很大程度取决于训练系统的天花板。我们在做的事：让千亿参数的模型在万卡集群上跑得更快、更稳、更省——把每一张GPU的算力榨干，把每一次训练崩溃的损失降到最低，把工程师等待结果的时间从“几天”压到“几小时”。\n\n1、分布式训练框架优化\n①深入源码，针对美团训练场景做定制化改造。\n②设计和实现更高效的张量并行、流水线并行、数据并行混合策略。\n③探索 MoE（混合专家） 模型的并行训练方案，解决专家负载均衡、通信爆炸等硬问题。\n2、计算效率优化\n①基于 CUDA / Triton 编写和优化高性能算子（FlashAttention、FusedMLP等）。\n②分析训练 profiling 数据，定位计算/通信/内存的瓶颈并针对性优化。\n③推进混合精度训练、梯度压缩等技术落地。\n\n【任职要求】\n1、GPU编程：写过CUDA kernel，理解warp/SM/显存层次结构；\n2、训练框架：用过或改过Megatron/DeepSpeed/FSDP，不只是跑过demo；\n3、通信系统：了解NCCL原理，或有网络协议栈/RDMA相关经验；\n4、编译优化：接触过 XLA/TorchInductor/TVM 等编译器，或做过IR优化；\n5、顶会论文：MLSys/OSDI/SOSP/ATC/ISCA 等系统顶会在手。",
-      "techTags": [
-        "性能优化",
-        "大模型"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
-      "isResearchHeavy": true,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
-      "publishedAt": "2026-12-24",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "美团校招官网（单岗直投）",
-      "relevanceScore": 74
-    },
-    {
       "id": "meituan:4346554693",
       "company": "美团",
       "companyCategory": "一线大厂",
@@ -14189,6 +14154,42 @@
       "techTags": [
         "AI Agent",
         "Framework",
+        "性能优化",
+        "大模型"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
+      "isResearchHeavy": true,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
+      "publishedAt": "2026-12-24",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "美团校招官网（单岗直投）",
+      "relevanceScore": 74
+    },
+    {
+      "id": "meituan:4348833221",
+      "company": "美团",
+      "companyCategory": "一线大厂",
+      "title": "【基座大模型北斗实习】大模型训练研究",
+      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4348833221&highlightType=campus",
+      "linkKind": "direct_job",
+      "recruitType": "intern",
+      "tracks": [
+        "ai-agent",
+        "algorithm"
+      ],
+      "cities": [
+        "北京",
+        "上海"
+      ],
+      "department": "",
+      "jdSummary": "简介：大模型的能力上限，很大程度取决于训练系统的天花板。我们在做的事：让千亿参数的模型在万卡集群上跑得更快、更稳、更省——把每一张GPU的算力榨干，把每一次训练崩溃的损失降到最低，把工程师等待结果的时间从“几天”压到“几小时”。 1、分布式训练框架优化 ①深入源码，针对美团训练场景做定制化改造。 ②设计和实现更高效的张量并行、流水线并行、...",
+      "jdFull": "【岗位职责】\n简介：大模型的能力上限，很大程度取决于训练系统的天花板。我们在做的事：让千亿参数的模型在万卡集群上跑得更快、更稳、更省——把每一张GPU的算力榨干，把每一次训练崩溃的损失降到最低，把工程师等待结果的时间从“几天”压到“几小时”。\n\n1、分布式训练框架优化\n①深入源码，针对美团训练场景做定制化改造。\n②设计和实现更高效的张量并行、流水线并行、数据并行混合策略。\n③探索 MoE（混合专家） 模型的并行训练方案，解决专家负载均衡、通信爆炸等硬问题。\n2、计算效率优化\n①基于 CUDA / Triton 编写和优化高性能算子（FlashAttention、FusedMLP等）。\n②分析训练 profiling 数据，定位计算/通信/内存的瓶颈并针对性优化。\n③推进混合精度训练、梯度压缩等技术落地。\n\n【任职要求】\n1、GPU编程：写过CUDA kernel，理解warp/SM/显存层次结构；\n2、训练框架：用过或改过Megatron/DeepSpeed/FSDP，不只是跑过demo；\n3、通信系统：了解NCCL原理，或有网络协议栈/RDMA相关经验；\n4、编译优化：接触过 XLA/TorchInductor/TVM 等编译器，或做过IR优化；\n5、顶会论文：MLSys/OSDI/SOSP/ATC/ISCA 等系统顶会在手。",
+      "techTags": [
         "性能优化",
         "大模型"
       ],
@@ -14294,43 +14295,6 @@
       "department": "",
       "jdSummary": "Reasoning（推理）是大模型理解和处理信息的核心能力，是通用智能水平逼近的重要观测维度。课题聚焦于探究生成式模型的高级推理发生机制，提升大模型在复杂任务上的推理表现。 研究内容包括但不限于： 1）复杂任务推理应用效果优化，诸如逻辑推理、数学推理、代码推理、跨模态推理、多模型决策等。 2) RL scaling，通过大规模强化学习持续...",
       "jdFull": "【岗位职责】\nReasoning（推理）是大模型理解和处理信息的核心能力，是通用智能水平逼近的重要观测维度。课题聚焦于探究生成式模型的高级推理发生机制，提升大模型在复杂任务上的推理表现。\n研究内容包括但不限于：\n1）复杂任务推理应用效果优化，诸如逻辑推理、数学推理、代码推理、跨模态推理、多模型决策等。\n2) RL scaling，通过大规模强化学习持续提升模型推理能力。\n3）Test time scaling，通过增加inference时消费的算力持续提升模型推理能力。\n\n【任职要求】\n1）熟悉NLP、LLM、RL等相关领域，对其中一个或多个方向有深入的研究经历，且有相关实际项目经验。\n2）熟悉Python、C++等至少一门编程语言，熟悉LINUX环境。\n3）熟悉 Megatron、DeepSpeed 等开源训练框架。\n4）熟悉PPO、DPO、GRPO等常用RL算法。\n加分项：\n1）有影响力的开源项目中做出过核心贡献。\n2）发表过高水平论文优先（如NeurIPS,ICLR,ICML,ACL,EMNLP等）。",
-      "techTags": [
-        "Python",
-        "NDK / C++",
-        "大模型"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
-      "isResearchHeavy": true,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
-      "publishedAt": "2026-12-24",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "美团校招官网（单岗直投）",
-      "relevanceScore": 74
-    },
-    {
-      "id": "meituan:3153650004",
-      "company": "美团",
-      "companyCategory": "一线大厂",
-      "title": "【大模型北斗实习】多模态大模型复杂推理",
-      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=3153650004&highlightType=campus",
-      "linkKind": "direct_job",
-      "recruitType": "intern",
-      "tracks": [
-        "ai-agent",
-        "algorithm"
-      ],
-      "cities": [
-        "北京",
-        "上海"
-      ],
-      "department": "",
-      "jdSummary": "多模态推理是大模型迈向通用人工智能的关键能力，涉及跨视觉、语言等多种模态的信息整合与深度理解。本课题聚焦于探究多模态生成式大模型的复杂推理发生机制，研究模型如何协同处理、融合和推理来自不同感知通道的信息，从而提升在复杂任务中的认知表现。 研究内容: 1）多模态复杂任务推理机制探究：探索强化学习机制，激发推理思维链策略，分析不同模态间信息融...",
-      "jdFull": "【岗位职责】\n多模态推理是大模型迈向通用人工智能的关键能力，涉及跨视觉、语言等多种模态的信息整合与深度理解。本课题聚焦于探究多模态生成式大模型的复杂推理发生机制，研究模型如何协同处理、融合和推理来自不同感知通道的信息，从而提升在复杂任务中的认知表现。\n研究内容:\n1）多模态复杂任务推理机制探究：探索强化学习机制，激发推理思维链策略，分析不同模态间信息融合在复杂跨模态推理中的作用，研究视觉-语言长距离依赖关系建模方法。\n2）多模态复杂推理与通用任务有效统一范式研究: 分析通用多模态通用任务与复杂推理任务的区别与联系，探索使用单一模型有效统一两者的范式，实现模型自适应地根据不同问题来进行不同长度的思考回答。\n\n【任职要求】\n1）在CV、NLP、多模态等相关领域有其中一个或多个方向有深入的研究经历。\n2）熟悉TensorFlow、PyTorch等深度学习框架。\n3）熟练使用Python、C++等至少一门编程语言，熟悉LINUX环境。\n加分项：\n1）有影响力的开源项目中做出过核心贡献。\n2）发表过高水平论文优先（如NeurIPS,ICLR,ICML,CVPR,ICCV,ECCV等）。",
       "techTags": [
         "Python",
         "NDK / C++",
@@ -14534,23 +14498,24 @@
       "relevanceScore": 74
     },
     {
-      "id": "meituan:4346825573",
+      "id": "meituan:3153650004",
       "company": "美团",
       "companyCategory": "一线大厂",
-      "title": "【基座大模型北斗实习】大模型复杂推理前沿研究",
-      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4346825573&highlightType=campus",
+      "title": "【大模型北斗实习】多模态大模型复杂推理",
+      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=3153650004&highlightType=campus",
       "linkKind": "direct_job",
       "recruitType": "intern",
       "tracks": [
-        "ai-agent"
+        "ai-agent",
+        "algorithm"
       ],
       "cities": [
         "北京",
         "上海"
       ],
       "department": "",
-      "jdSummary": "简介：Reasoning（推理）是大模型理解和处理信息的核心能力，是通用智能水平逼近的重要观测维度。本课题聚焦于探究生成式模型的高级推理发生机制，提升大模型在复杂任务上的推理表现。 研究内容包括但不限于： 1、复杂任务推理应用效果优化，诸如逻辑推理、数学推理、代码推理、跨模态推理、多模型决策等。 2、RL scaling，通过大规模强化学...",
-      "jdFull": "【岗位职责】\n简介：Reasoning（推理）是大模型理解和处理信息的核心能力，是通用智能水平逼近的重要观测维度。本课题聚焦于探究生成式模型的高级推理发生机制，提升大模型在复杂任务上的推理表现。\n\n研究内容包括但不限于：\n1、复杂任务推理应用效果优化，诸如逻辑推理、数学推理、代码推理、跨模态推理、多模型决策等。\n2、RL scaling，通过大规模强化学习持续提升模型推理能力。\n3、Test time scaling，通过增加inference时消耗的算力持续提升模型推理能力。\n\n【任职要求】\n1、熟悉NLP、LLM、RL等相关领域，对其中一个或多个方向有深入的研究经历，且有相关实际项目经验；\n2、熟悉Python、C++等至少一门编程语言，熟悉LINUX环境；\n3、熟悉 Megatron、DeepSpeed 等开源训练框架；\n4、熟悉PPO、DPO、GRPO等常用RL算法。\n\n加分项：\n1、有影响力的开源项目中做出过核心贡献；\n2、发表过高水平论文优先（如NeurIPS,ICLR,ICML,ACL,EMNLP等）。",
+      "jdSummary": "多模态推理是大模型迈向通用人工智能的关键能力，涉及跨视觉、语言等多种模态的信息整合与深度理解。本课题聚焦于探究多模态生成式大模型的复杂推理发生机制，研究模型如何协同处理、融合和推理来自不同感知通道的信息，从而提升在复杂任务中的认知表现。 研究内容: 1）多模态复杂任务推理机制探究：探索强化学习机制，激发推理思维链策略，分析不同模态间信息融...",
+      "jdFull": "【岗位职责】\n多模态推理是大模型迈向通用人工智能的关键能力，涉及跨视觉、语言等多种模态的信息整合与深度理解。本课题聚焦于探究多模态生成式大模型的复杂推理发生机制，研究模型如何协同处理、融合和推理来自不同感知通道的信息，从而提升在复杂任务中的认知表现。\n研究内容:\n1）多模态复杂任务推理机制探究：探索强化学习机制，激发推理思维链策略，分析不同模态间信息融合在复杂跨模态推理中的作用，研究视觉-语言长距离依赖关系建模方法。\n2）多模态复杂推理与通用任务有效统一范式研究: 分析通用多模态通用任务与复杂推理任务的区别与联系，探索使用单一模型有效统一两者的范式，实现模型自适应地根据不同问题来进行不同长度的思考回答。\n\n【任职要求】\n1）在CV、NLP、多模态等相关领域有其中一个或多个方向有深入的研究经历。\n2）熟悉TensorFlow、PyTorch等深度学习框架。\n3）熟练使用Python、C++等至少一门编程语言，熟悉LINUX环境。\n加分项：\n1）有影响力的开源项目中做出过核心贡献。\n2）发表过高水平论文优先（如NeurIPS,ICLR,ICML,CVPR,ICCV,ECCV等）。",
       "techTags": [
         "Python",
         "NDK / C++",
@@ -14589,6 +14554,77 @@
       "jdFull": "【岗位职责】\n在AIGC大模型的RLHF阶段，奖励模型（Reward Models）通过提供精准的奖励反馈来调整模型优化方向，以提升图像生成的质感与美感，从而增强整体视觉呈现效果。同时，随着模型参数规模的不断增加，亟需从模型架构层面探讨更优的生成策略。课题研究内容包括但不限于：\n1）多维度图像奖励模型的设计。\n2）DiT框架的优化，探索性能与推理效率的极限。\n3）图像生成范式的探索，系统性验证AR或AR+Diffusion方案的优缺点，以迈向更大规模的生成模型。\n\n【任职要求】\n1）熟悉扩散模型研究进展。\n2）熟悉PyTorch，能快速开展实验。\n加分项：\n1）有图像/视频生成大模型研究经验，或者在相关开源项目中做出过核心贡献。\n2）对AIGC的训练与推理优化有实践经验。\n3）在计算机视觉、多媒体、人工智能的权威期刊或会议上发表过视觉生成相关的论文专著，或者在重要算法比赛中取得过优秀名次。",
       "techTags": [
         "性能优化",
+        "大模型"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
+      "isResearchHeavy": true,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
+      "publishedAt": "2026-12-24",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "美团校招官网（单岗直投）",
+      "relevanceScore": 74
+    },
+    {
+      "id": "meituan:4346825573",
+      "company": "美团",
+      "companyCategory": "一线大厂",
+      "title": "【基座大模型北斗实习】大模型复杂推理前沿研究",
+      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4346825573&highlightType=campus",
+      "linkKind": "direct_job",
+      "recruitType": "intern",
+      "tracks": [
+        "ai-agent"
+      ],
+      "cities": [
+        "北京",
+        "上海"
+      ],
+      "department": "",
+      "jdSummary": "简介：Reasoning（推理）是大模型理解和处理信息的核心能力，是通用智能水平逼近的重要观测维度。本课题聚焦于探究生成式模型的高级推理发生机制，提升大模型在复杂任务上的推理表现。 研究内容包括但不限于： 1、复杂任务推理应用效果优化，诸如逻辑推理、数学推理、代码推理、跨模态推理、多模型决策等。 2、RL scaling，通过大规模强化学...",
+      "jdFull": "【岗位职责】\n简介：Reasoning（推理）是大模型理解和处理信息的核心能力，是通用智能水平逼近的重要观测维度。本课题聚焦于探究生成式模型的高级推理发生机制，提升大模型在复杂任务上的推理表现。\n\n研究内容包括但不限于：\n1、复杂任务推理应用效果优化，诸如逻辑推理、数学推理、代码推理、跨模态推理、多模型决策等。\n2、RL scaling，通过大规模强化学习持续提升模型推理能力。\n3、Test time scaling，通过增加inference时消耗的算力持续提升模型推理能力。\n\n【任职要求】\n1、熟悉NLP、LLM、RL等相关领域，对其中一个或多个方向有深入的研究经历，且有相关实际项目经验；\n2、熟悉Python、C++等至少一门编程语言，熟悉LINUX环境；\n3、熟悉 Megatron、DeepSpeed 等开源训练框架；\n4、熟悉PPO、DPO、GRPO等常用RL算法。\n\n加分项：\n1、有影响力的开源项目中做出过核心贡献；\n2、发表过高水平论文优先（如NeurIPS,ICLR,ICML,ACL,EMNLP等）。",
+      "techTags": [
+        "Python",
+        "NDK / C++",
+        "大模型"
+      ],
+      "beginnerFriendly": false,
+      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
+      "isResearchHeavy": true,
+      "androidExpMatch": false,
+      "androidReason": "",
+      "noWrittenTest": false,
+      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
+      "publishedAt": "2026-12-24",
+      "firstSeenDate": "2026-12-24",
+      "isNewToday": true,
+      "sourceLabel": "美团校招官网（单岗直投）",
+      "relevanceScore": 74
+    },
+    {
+      "id": "meituan:4347503230",
+      "company": "美团",
+      "companyCategory": "一线大厂",
+      "title": "【基座大模型北斗实习】大模型预训练数据科学与模型潜力前沿研究",
+      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4347503230&highlightType=campus",
+      "linkKind": "direct_job",
+      "recruitType": "intern",
+      "tracks": [
+        "ai-agent",
+        "algorithm"
+      ],
+      "cities": [
+        "北京",
+        "上海"
+      ],
+      "department": "",
+      "jdSummary": "简介：本课题聚焦于超大规模预训练数据的深度理解、提纯与价值挖掘，建立数据与模型能力之间的因果联系，打造下一代万亿基座模型的高效数据引擎，致力于提升基座模型的智能上限。研究内容包括但不限于： 1、研发基于模型的高效数据质量评估、去重与清洗算法，提高数据质量、多样性和覆盖度。 2、深入探究数据分布与模型能力的因果关系，建立“训练数据-模型效果...",
+      "jdFull": "【岗位职责】\n简介：本课题聚焦于超大规模预训练数据的深度理解、提纯与价值挖掘，建立数据与模型能力之间的因果联系，打造下一代万亿基座模型的高效数据引擎，致力于提升基座模型的智能上限。研究内容包括但不限于：\n1、研发基于模型的高效数据质量评估、去重与清洗算法，提高数据质量、多样性和覆盖度。\n2、深入探究数据分布与模型能力的因果关系，建立“训练数据-模型效果”归因机制，探索并突破基座模型的能力上限。\n3、探索自动化数据筛选机制、动态配比（Data Mixture）与多阶段训练范式，探索不同类型数据对模型能力的Scaling Law。\n4、构建科学、多维度的基座模型能力和潜力评估，驱动预训练数据策略的优化，形成高效的数据迭代闭环。\n\n【任职要求】\n1、硕士及以上学历，计算机、人工智能、数学、NLP等相关专业，博士优先；\n2、在大模型领域有研究基础，或参与过有影响力的开源项目，在ICLR/NeurIPS/ICML/ACL等顶会发表论文者优先；\n3、对大模型有浓厚兴趣，对“什么是好数据”有深刻洞察和理解，有较强的问题分析、自主探索和快速迭代的能力。",
+      "techTags": [
         "大模型"
       ],
       "beginnerFriendly": false,
@@ -14644,41 +14680,6 @@
       "relevanceScore": 74
     },
     {
-      "id": "meituan:4347503230",
-      "company": "美团",
-      "companyCategory": "一线大厂",
-      "title": "【基座大模型北斗实习】大模型预训练数据科学与模型潜力前沿研究",
-      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4347503230&highlightType=campus",
-      "linkKind": "direct_job",
-      "recruitType": "intern",
-      "tracks": [
-        "ai-agent",
-        "algorithm"
-      ],
-      "cities": [
-        "北京",
-        "上海"
-      ],
-      "department": "",
-      "jdSummary": "简介：本课题聚焦于超大规模预训练数据的深度理解、提纯与价值挖掘，建立数据与模型能力之间的因果联系，打造下一代万亿基座模型的高效数据引擎，致力于提升基座模型的智能上限。研究内容包括但不限于： 1、研发基于模型的高效数据质量评估、去重与清洗算法，提高数据质量、多样性和覆盖度。 2、深入探究数据分布与模型能力的因果关系，建立“训练数据-模型效果...",
-      "jdFull": "【岗位职责】\n简介：本课题聚焦于超大规模预训练数据的深度理解、提纯与价值挖掘，建立数据与模型能力之间的因果联系，打造下一代万亿基座模型的高效数据引擎，致力于提升基座模型的智能上限。研究内容包括但不限于：\n1、研发基于模型的高效数据质量评估、去重与清洗算法，提高数据质量、多样性和覆盖度。\n2、深入探究数据分布与模型能力的因果关系，建立“训练数据-模型效果”归因机制，探索并突破基座模型的能力上限。\n3、探索自动化数据筛选机制、动态配比（Data Mixture）与多阶段训练范式，探索不同类型数据对模型能力的Scaling Law。\n4、构建科学、多维度的基座模型能力和潜力评估，驱动预训练数据策略的优化，形成高效的数据迭代闭环。\n\n【任职要求】\n1、硕士及以上学历，计算机、人工智能、数学、NLP等相关专业，博士优先；\n2、在大模型领域有研究基础，或参与过有影响力的开源项目，在ICLR/NeurIPS/ICML/ACL等顶会发表论文者优先；\n3、对大模型有浓厚兴趣，对“什么是好数据”有深刻洞察和理解，有较强的问题分析、自主探索和快速迭代的能力。",
-      "techTags": [
-        "大模型"
-      ],
-      "beginnerFriendly": false,
-      "beginnerReason": "偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习",
-      "isResearchHeavy": true,
-      "androidExpMatch": false,
-      "androidReason": "",
-      "noWrittenTest": false,
-      "writtenTestHint": "美团校招研发常规有周六上午牛客笔试；部分日常实习团队可简历直筛面试",
-      "publishedAt": "2026-12-24",
-      "firstSeenDate": "2026-12-24",
-      "isNewToday": true,
-      "sourceLabel": "美团校招官网（单岗直投）",
-      "relevanceScore": 74
-    },
-    {
       "id": "meituan:3153713631",
       "company": "美团",
       "companyCategory": "一线大厂",
@@ -14713,27 +14714,27 @@
       "relevanceScore": 74
     },
     {
-      "id": "meituan:3155419418",
+      "id": "meituan:4348814376",
       "company": "美团",
       "companyCategory": "一线大厂",
-      "title": "【大模型北斗实习】基于原生语音大模型的情感陪伴智能体",
-      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=3155419418&highlightType=campus",
+      "title": "【基座大模型北斗实习】多模态大模型基座前沿探索与应用",
+      "directApplyUrl": "https://zhaopin.meituan.com/web/position/detail?jobUnionId=4348814376&highlightType=campus",
       "linkKind": "direct_job",
       "recruitType": "intern",
       "tracks": [
-        "ai-agent"
+        "ai-agent",
+        "algorithm"
       ],
       "cities": [
         "北京",
-        "上海"
+        "上海",
+        "深圳"
       ],
       "department": "",
-      "jdSummary": "该课题聚焦于利用原生语音大模型构建情感陪伴 Agent，通过实时全双工交互，精准理解和感知用户情绪，凭借高情商为用户提供极具价值的回复，旨在为用户打造温暖、贴心且高度智能的情感陪伴体验。​研究内容：​ 1）模型优化：参与优化原生语音多模态大模型，通过改进Speech Tokenizer和文本-语音的对齐机制等措施，提升模型对语音中包含的语...",
-      "jdFull": "【岗位职责】\n该课题聚焦于利用原生语音大模型构建情感陪伴 Agent，通过实时全双工交互，精准理解和感知用户情绪，凭借高情商为用户提供极具价值的回复，旨在为用户打造温暖、贴心且高度智能的情感陪伴体验。​研究内容：​\n1）模型优化：参与优化原生语音多模态大模型，通过改进Speech Tokenizer和文本-语音的对齐机制等措施，提升模型对语音中包含的语义以及声学信息的实时理解与处理能力，增强其对用户情绪的精准识别。​\n2）交互设计：设计高效、自然的全双工交互机制，确保 Agent 与用户之间的交流流畅且符合日常沟通习惯，提高交互的实时性与稳定性。​\n3）情商塑造：运用先进技术手段，赋予 Agent 高情商特质，使其能够根据用户情绪做出恰当、暖心且富有智慧的回应，提升用户情感体验。​\n4）数据构建：收集、整理、合成与情感陪伴相关的语音对话数据，为模型训练与优化提供高质量的数据支持，推动模型性能持续提升。​\n\n【任职要求】\n1）熟悉LLM、Speech Codec、NLP Dialog、语音（ASR / TTS）、情感分析等相关领域，对至少一个方向有深入研究，并有实际项目经验，能够将理论知识应用于实践。​\n2）熟练掌握 Python 等编程语言，具备良好的编程习惯与代码能力，熟悉 Linux 开发环境。​\n3）熟悉 Megatron、DeepSpeed 等开源训练框架。​\n加分项：​\n1）曾在SpeechLM、Speech Codec、NLP Dialog等相关的开源项目中做出突出贡献。​\n2）曾在上述领域中发表过高水平论文者优先考虑。",
+      "jdSummary": "简介：多模态能力是通用人工智能的关键要素之一。本研究方向聚焦于多模态大模型的模型结构、统一训练范式、数据能力体系等前沿内容，旨在通过统一的模型架构打通视觉、语言、和语音等模态之间的壁垒，实现多模态信息的深度理解与高质量生成，持续提升视觉能力帮助多模态大模型更全面地理解世界知识，为跨模态对齐、复杂视觉任务、多模知识迁移提供基座模型。 具体地...",
+      "jdFull": "【岗位职责】\n简介：多模态能力是通用人工智能的关键要素之一。本研究方向聚焦于多模态大模型的模型结构、统一训练范式、数据能力体系等前沿内容，旨在通过统一的模型架构打通视觉、语言、和语音等模态之间的壁垒，实现多模态信息的深度理解与高质量生成，持续提升视觉能力帮助多模态大模型更全面地理解世界知识，为跨模态对齐、复杂视觉任务、多模知识迁移提供基座模型。\n具体地，我们关注如下研究方向：\n1、多模态大模型基座：探索并不断突破多模态基座模型的能力上限。具体地，负责大模型相关技术前沿探索，包括但不限于融合模型架构探索、原生训练范式探索、高效训推框架探索等，不断提升模型的理解能力、生成质量、多样性、可控性等。负责不同规模、不同结构的多模态模型的数据准备和优化，构建多模态数据处理流程等。\n2、视频多模态能力提升：负责解决多模态视频大模型领域的前沿技术难题，如视频后训练、长视频时序理解、音视频等，探索短视频、长视频、视频流等不同形态的视频多模态方案，探究图像、视频统一的多模态解决方案。\n3、视觉基座表征能力提升：面向不同的多模态架构和训练范式，从视觉基座的角度深入探索视觉连续表征和离散表征的联系和区别，负责探索更具通用性的多模态视觉特征，生产行业内领先的视觉基座。\n4、多模态理解生成统一：负责多模态理解与生成的前沿探索与研究，包括但不限于视觉表征统一训练、多模态统一架构探索、理解与生成任务关系研究。\n\n【任职要求】\n1、硕士及以上学历，计算机、人工智能、自动化、数学、自然语言处理等相关专业，博士优先；\n2、在以下一个或多个领域有较深入的研究或实践经验：多模态大模型（MLLM）、全模态融合大模型（Omni-LLM），视觉基座（Vision-Model）、理解生成统一（Unified-MM）、强化学习（RL）；\n3、具备扎实的算法和数学理论基础及良好的编程基础，熟悉PyTorch等深度学习框架；\n4、在大模型领域有研究基础，或参与过有影响力的开源项目，在ICLR/NeurIPS/ICML/ACL等顶会发表论文者优先；\n5、有良好的沟通协作能力，对追求前沿技术有强烈热情，能够与团队融洽合作，快速试验想法。",
       "techTags": [
-        "AI Agent",
-        "Python",
-        "性能优化",
+        "音视频/SDK",
         "大模型"
       ],
       "beginnerFriendly": false,
