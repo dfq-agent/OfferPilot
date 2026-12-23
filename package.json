@@ -9,6 +9,7 @@
     "start": "next start -p 3000",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "jobs:sync": "tsx scripts/sync-jobs.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

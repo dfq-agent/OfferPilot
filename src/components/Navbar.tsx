@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   Briefcase,
   CheckCircle2,
+  Compass,
   Download,
   KeyRound,
   Loader2,
@@ -238,6 +239,7 @@ export function Navbar() {
   };
 
   const applyActive = pathname.startsWith('/apply');
+  const jobsActive = pathname.startsWith('/jobs');
 
   return (
     <>
@@ -284,8 +286,21 @@ export function Navbar() {
             </button>
           </div>
 
-          {/* 右侧：投递台 + 浅深色切换 + 模型 + 隐私 */}
+          {/* 右侧：每日直投岗 + 投递台 + 浅深色切换 + 模型 + 隐私 */}
           <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/jobs"
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition sm:text-sm ${
+                jobsActive
+                  ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4] dark:border-[#26916D] dark:bg-[#164A39]'
+                  : 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] hover:bg-[#DCECE5] dark:border-[#1F7A5C]/45 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]'
+              }`}
+              title="每日 07:30 自动同步官方单岗直投库（AI Agent 实习 / Android 27 届）"
+            >
+              <Compass className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">每日直投岗</span>
+            </Link>
+
             <Link
               href="/apply"
               className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition sm:text-sm ${

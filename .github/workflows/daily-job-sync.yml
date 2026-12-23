@@ -1,0 +1,43 @@
+name: Daily OfferPilot Direct-Apply Job Sync
+
+on:
+  schedule:
+    # 每天 UTC 23:30 = 北京时间次日 07:30 自动拉取最新官方校招与实习单岗
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-direct-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run official ATS direct-job sync
+        run: npm run jobs:sync
+
+      - name: Commit & push updated snapshot when changed
+        run: |
+          if git diff --quiet src/data/live-jobs-snapshot.json; then
+            echo "No job snapshot changes today."
+            exit 0
+          fi
+          git config user.name "OfferPilot Job Radar Bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/data/live-jobs-snapshot.json
+          DATE_BJ=$(TZ='Asia/Shanghai' date +'%Y-%m-%d')
+          git commit -m "chore(jobs): daily auto-sync direct-apply campus & intern jobs (${DATE_BJ})"
+          git push origin main

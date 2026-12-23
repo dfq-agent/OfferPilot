@@ -79,6 +79,22 @@ export default function TailorByJdPage() {
     setJdRole(saved.jdRole || activeTarget?.role || '');
     setJdText(saved.jdText || activeTarget?.jd || '');
 
+    try {
+      const handoffRaw = window.sessionStorage.getItem('offerpilot_tailor_handoff');
+      if (handoffRaw) {
+        const handoff = JSON.parse(handoffRaw) as { company?: string; role?: string };
+        window.sessionStorage.removeItem('offerpilot_tailor_handoff');
+        if (handoff.company && handoff.role) {
+          setNotice({
+            type: 'ok',
+            text: `已从「每日直投岗」带入「${handoff.company} · ${handoff.role}」完整官方 JD，点下方按钮立即定制简历！`,
+          });
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     fetch('/api/resume/documents')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {

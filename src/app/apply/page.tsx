@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Compass,
   Copy,
+  Download,
   ExternalLink,
   Flame,
   Loader2,
@@ -22,8 +23,11 @@ import {
   Target,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { useWorkspace } from '@/components/WorkspaceProvider';
+import { ApplicationCalendar } from '@/components/ApplicationCalendar';
+import { AutofillWorkspace } from '@/components/AutofillWorkspace';
 import { getByokHeaders } from '@/lib/client-settings';
 import { resolveCompanyOrSmallStartup } from '@/data/china-companies';
 
@@ -79,11 +83,12 @@ interface AppExtraMeta {
   noWrittenTest: boolean;
   deadline: string; // YYYY-MM-DD or ''
   referralCode: string;
+  applyUrl: string;
   memo: string;
 }
 
 function parseAppMeta(notes: string): AppExtraMeta {
-  if (!notes) return { noWrittenTest: false, deadline: '', referralCode: '', memo: '' };
+  if (!notes) return { noWrittenTest: false, deadline: '', referralCode: '', applyUrl: '', memo: '' };
   try {
     const parsed = JSON.parse(notes);
     if (parsed && parsed.__opAppMeta === 1) {
@@ -91,17 +96,18 @@ function parseAppMeta(notes: string): AppExtraMeta {
         noWrittenTest: Boolean(parsed.noWrittenTest),
         deadline: typeof parsed.deadline === 'string' ? parsed.deadline : '',
         referralCode: typeof parsed.referralCode === 'string' ? parsed.referralCode : '',
+        applyUrl: typeof parsed.applyUrl === 'string' ? parsed.applyUrl : '',
         memo: typeof parsed.memo === 'string' ? parsed.memo : '',
       };
     }
   } catch {
     // legacy plain-text notes
   }
-  return { noWrittenTest: false, deadline: '', referralCode: '', memo: notes };
+  return { noWrittenTest: false, deadline: '', referralCode: '', applyUrl: '', memo: notes };
 }
 
 function serializeAppMeta(meta: AppExtraMeta): string {
-  if (!meta.noWrittenTest && !meta.deadline && !meta.referralCode) {
+  if (!meta.noWrittenTest && !meta.deadline && !meta.referralCode && !meta.applyUrl) {
     return meta.memo.trim();
   }
   return JSON.stringify({
@@ -109,6 +115,7 @@ function serializeAppMeta(meta: AppExtraMeta): string {
     noWrittenTest: meta.noWrittenTest,
     deadline: meta.deadline.trim(),
     referralCode: meta.referralCode.trim(),
+    applyUrl: meta.applyUrl.trim(),
     memo: meta.memo.trim(),
   });
 }
@@ -129,6 +136,7 @@ export default function ApplyWarRoomPage() {
   const [apps, setApps] = useState<ApplicationItem[]>([]);
   const [todayAppliedCount, setTodayAppliedCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'board' | 'calendar' | 'autofill'>('board');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [onlyNoTest, setOnlyNoTest] = useState(false);
   const [onlyUrgent7d, setOnlyUrgent7d] = useState(false);
@@ -141,11 +149,12 @@ export default function ApplyWarRoomPage() {
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
   const [city, setCity] = useState('');
-  const [channel, setChannel] = useState('Boss直聘');
+  const [channel, setChannel] = useState('官网直投');
   const [status, setStatus] = useState<ApplicationItem['status']>('planned');
   const [noWrittenTest, setNoWrittenTest] = useState(false);
   const [deadline, setDeadline] = useState('');
   const [referralCode, setReferralCode] = useState('');
+  const [applyUrl, setApplyUrl] = useState('');
   const [jdText, setJdText] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -209,6 +218,7 @@ export default function ApplyWarRoomPage() {
             noWrittenTest,
             deadline,
             referralCode,
+            applyUrl,
             memo: '',
           }),
           autoGenerateIcebreaker: true,
@@ -224,6 +234,7 @@ export default function ApplyWarRoomPage() {
       setNoWrittenTest(false);
       setDeadline('');
       setReferralCode('');
+      setApplyUrl('');
       setJdText('');
       setShowAddForm(false);
       flash('ok', `已添加「${data.application.company}」并为你生成 Boss 前 17 字破冰句！`);
@@ -360,6 +371,58 @@ export default function ApplyWarRoomPage() {
 
   const dailyPct = Math.min(100, Math.round((todayAppliedCount / 3) * 100));
 
+  const calendarItems = useMemo(
+    () =>
+      apps.map((a) => {
+        const m = parseAppMeta(a.notes);
+        return {
+          id: a.id,
+          company: a.company,
+          role: a.role,
+          city: a.city,
+          channel: a.channel,
+          status: a.status,
+          appliedAt: a.appliedAt,
+          updatedAt: a.updatedAt,
+          deadline: m.deadline,
+          noWrittenTest: m.noWrittenTest,
+          applyUrl: m.applyUrl,
+        };
+      }),
+    [apps]
+  );
+
+  const handleExportCsv = () => {
+    const headers = ['公司', '岗位', '城市', '渠道', '状态', '免笔试', '截止日期', '内推码', '直投链接', '投递时间'];
+    const esc = (v: string) => `"${String(v || '').replace(/"/g, '""')}"`;
+    const rows = apps.map((a) => {
+      const m = parseAppMeta(a.notes);
+      return [
+        a.company,
+        a.role,
+        a.city,
+        a.channel,
+        STATUS_META[a.status]?.label || a.status,
+        m.noWrittenTest ? '是' : '否',
+        m.deadline,
+        m.referralCode,
+        m.applyUrl,
+        a.appliedAt ? a.appliedAt.slice(0, 10) : '',
+      ]
+        .map(esc)
+        .join(',');
+    });
+    const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `OfferPilot-投递记录-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash('ok', `已免费导出 ${apps.length} 条投递记录 CSV 表格！`);
+  };
+
   return (
     <div className="space-y-5">
       {notice && (
@@ -400,24 +463,43 @@ export default function ApplyWarRoomPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/jobs"
+              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl border-[#CBE0D5] bg-[#EBF4F0] px-3.5 py-2.5 text-xs font-bold text-[#0F3D2E] hover:bg-[#DCECE5] sm:text-sm dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+            >
+              <Compass className="h-4 w-4" />
+              去每日单岗直投库挑岗
+            </Link>
             <a
               href="https://www.offerbiu.com/companies/"
               target="_blank"
               rel="noreferrer"
-              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl border-[#CBE0D5] bg-[#EBF4F0]/80 px-4 py-2.5 text-sm font-semibold text-[#0F3D2E] hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
-              title="前往 Offerbiu 校招信息库筛选 2027 届实习专区、免笔试岗位与内推码"
+              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
+              title="补充查阅 Offerbiu 校招企业目录与内推码"
             >
-              去 Offerbiu 查 2027 届免笔试与内推码
-              <ExternalLink className="h-4 w-4" />
+              Offerbiu 查内推码
+              <ExternalLink className="h-3.5 w-3.5" />
             </a>
             <button
               type="button"
-              onClick={() => setShowAddForm((v) => !v)}
-              className="minimal-btn-primary flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold"
+              onClick={handleExportCsv}
+              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
+              title="免费一键导出全部投递记录 Excel/CSV"
             >
-              <Plus className="h-4.5 w-4.5" />
-              新增目标公司 & 生成 Boss 破冰句
+              <Download className="h-4 w-4" />
+              导出 CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('board');
+                setShowAddForm((v) => !v);
+              }}
+              className="minimal-btn-primary flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold sm:text-sm"
+            >
+              <Plus className="h-4 w-4" />
+              新增目标公司
             </button>
           </div>
         </div>
@@ -443,7 +525,54 @@ export default function ApplyWarRoomPage() {
             />
           </div>
         </div>
+
+        {/* 极简 3 页签切换：投递看板 | 投递台历 | 网申自动填表 */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#ECEAE0] pt-4 dark:border-[#20362F]">
+          <button
+            type="button"
+            onClick={() => setActiveTab('board')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition ${
+              activeTab === 'board'
+                ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C]'
+                : 'bg-[#F1EFE8] text-[#3D5248] hover:bg-[#E5E3DA] dark:bg-[#182823] dark:text-[#C5D4CD]'
+            }`}
+          >
+            <Briefcase className="h-4 w-4" />
+            投递看板 ({apps.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('calendar')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition ${
+              activeTab === 'calendar'
+                ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C]'
+                : 'bg-[#F1EFE8] text-[#3D5248] hover:bg-[#E5E3DA] dark:bg-[#182823] dark:text-[#C5D4CD]'
+            }`}
+          >
+            <Calendar className="h-4 w-4" />
+            投递台历（月历提醒）
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('autofill')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold transition ${
+              activeTab === 'autofill'
+                ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C]'
+                : 'border border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]'
+            }`}
+          >
+            <Zap className="h-4 w-4" />
+            网申自动填表（永久免费无限次）
+          </button>
+        </div>
       </div>
+
+      {activeTab === 'calendar' && <ApplicationCalendar apps={calendarItems} />}
+
+      {activeTab === 'autofill' && <AutofillWorkspace />}
+
+      {activeTab === 'board' && (
+      <>
 
       {/* 2026 计算机靠谱渠道与防坑指南（可折叠） */}
       <div className="minimal-card rounded-2xl">
@@ -593,11 +722,17 @@ export default function ApplyWarRoomPage() {
               <input
                 value={referralCode}
                 onChange={(e) => setReferralCode(e.target.value)}
-                placeholder="内推码（选填，如 Offerbiu 查到的）"
+                placeholder="内推码（选填，如查到的内推码）"
                 className="w-full bg-transparent text-xs text-[#14261E] placeholder:text-[#889990] outline-none dark:text-white"
               />
             </div>
           </div>
+          <input
+            value={applyUrl}
+            onChange={(e) => setApplyUrl(e.target.value)}
+            placeholder="官网单岗直投链接（选填，例如 https://jobs.bytedance.com/campus/position/...）"
+            className="minimal-input w-full rounded-xl px-3.5 py-2.5 text-xs"
+          />
           <textarea
             rows={4}
             value={jdText}
@@ -769,6 +904,18 @@ export default function ApplyWarRoomPage() {
                         {copiedId === `ref-${app.id}` ? '已复制内推码' : `内推码：${meta.referralCode}`}
                       </button>
                     )}
+
+                    {meta.applyUrl && (
+                      <a
+                        href={meta.applyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#0F3D2E]/30 bg-[#0F3D2E] px-2.5 py-0.5 text-xs font-bold text-[#E8F7B4] hover:opacity-90 dark:bg-[#1F7A5C]"
+                      >
+                        官网直投页
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -909,6 +1056,8 @@ export default function ApplyWarRoomPage() {
             );
           })}
         </div>
+      )}
+      </>
       )}
 
       {/* 真实面试挂题反哺防穿帮账本弹窗 */}
