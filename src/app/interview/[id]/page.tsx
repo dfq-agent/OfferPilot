@@ -755,8 +755,8 @@ export default function InterviewRoomPage() {
                   <div
                     className={`max-w-[92%] rounded-2xl px-4.5 py-3.5 text-[15px] leading-7 whitespace-pre-wrap shadow-xs ${
                       m.role === 'user'
-                        ? 'bg-blue-600 text-white'
-                        : 'border border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100'
+                        ? 'bg-[#0F3D2E] text-white dark:bg-[#1F7A5C]'
+                        : 'border border-[#E5E3DA] bg-white text-[#14261E] dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#F1F5F3]'
                     }`}
                   >
                     {m.content
@@ -1037,18 +1037,18 @@ export default function InterviewRoomPage() {
                   ))}
                 </ul>
               </div>
-              <div className="mt-5 space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="mt-5 space-y-2.5 border-t border-[#E5E3DA] pt-4 dark:border-[#20362F]">
                 <Link
-                  href="/defense"
+                  href={`/review?sessionId=${session.id}`}
                   className="minimal-btn-primary flex w-full items-center justify-center rounded-xl py-2.5 text-sm font-semibold"
                 >
-                  前往防穿帮账本巩固薄弱项
+                  进入第 5 步：左右对照深度复盘 & 回写简历 →
                 </Link>
                 <Link
-                  href="/"
+                  href="/prep?tab=defense"
                   className="minimal-btn-secondary flex w-full items-center justify-center rounded-xl py-2.5 text-sm font-semibold"
                 >
-                  返回简历工坊
+                  前往防穿帮账本巩固薄弱项
                 </Link>
               </div>
             </div>

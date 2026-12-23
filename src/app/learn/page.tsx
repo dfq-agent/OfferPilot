@@ -835,8 +835,8 @@ function LearnChecklistContent() {
                   onClick={() => setAlgoFilterDiff(diff)}
                   className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
                     algoFilterDiff === diff
-                      ? 'bg-blue-600 text-white'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                      ? 'bg-[#0F3D2E] text-[#E8F7B4] dark:bg-[#1F7A5C] dark:text-white'
+                      : 'border border-[#E5E3DA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/40 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
                   }`}
                 >
                   {diff === 'all' ? '全部难度' : diff}

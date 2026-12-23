@@ -30,6 +30,12 @@ import {
   buildDynamicAlgoChecklist,
   CURATED_ALGO_PROBLEMS,
 } from '../../data/algo-checklists';
+import {
+  applyWritebackSuggestions,
+  buildDebriefHtmlReport,
+  computeResumeBulletDiffs,
+  type InterviewReviewReport,
+} from '../review-types';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -376,5 +382,71 @@ describe('OfferPilot 2.0 核心引擎单元测试', () => {
     const stat = fs.statSync(agentsPath);
     expect(stat.size).toBeGreaterThan(500);
     expect(stat.size).toBeLessThan(24 * 1024);
+  });
+
+  it('OfferPilot 4.0：JD 红绿改动 Diff、左右对照复盘 HTML 导出与第 6 步面试反哺回写引擎完整可用', () => {
+    const master = STRUCTURED_PRESETS[0].resume;
+    const variant = JSON.parse(JSON.stringify(master));
+    variant.experiences[0].bullets[0] = '针对高并发流式输出场景，落地 SSE 打字机推送与断连自动中止扣费机制';
+    const diff = computeResumeBulletDiffs(master, variant);
+    expect(diff.changedBullets.length).toBe(1);
+    expect(diff.changedBullets[0].after).toContain('SSE 打字机');
+
+    const mockReport: InterviewReviewReport = {
+      id: 'rev-test-1',
+      sourceType: 'transcript',
+      company: 'Momenta',
+      role: 'AI Agent 实习生',
+      roundLabel: '业务一面',
+      analyzedAt: '2026-12-23T16:00:00Z',
+      overallVerdict: '整体踏实，需加强数据脱敏边界表述。',
+      goodCount: 1,
+      improveCount: 1,
+      criticalCount: 0,
+      topStrengths: ['真实跑通流程'],
+      topIssues: ['缺少权限拦截具体步骤'],
+      nextRoundPriorities: ['补齐权限校验口径'],
+      questionReviews: [
+        {
+          id: 'Q01',
+          topic: '敏感数据脱敏与防越权',
+          interviewerIntent: '考察企业级 AI 应用保密意识',
+          rating: 'improve',
+          originalAnswer: '我只在提示词里写了不许胡说，没做代码拦截。',
+          highlightedPhrases: [
+            { phrase: '没做代码拦截', reason: '纯靠 Prompt 不可控，必须加代码层字段脱敏', severity: 'critical' },
+          ],
+          whatsGood: ['回答诚实不编造'],
+          whatsWrong: ['缺少前置脱敏和角色鉴权机制'],
+          improvedScript: '第一，所有敏感字段在进入大模型前先做规则脱敏；第二，查知识库前按用户角色过滤可见文档范围。',
+          whatChanged: ['把模糊口述改成了清晰的两层防线'],
+        },
+      ],
+      writebackSuggestions: [
+        {
+          id: 'wb-1',
+          sourceQuestionId: 'Q01',
+          section: master.experiences[0].title,
+          expId: master.experiences[0].id,
+          bulletIndex: 0,
+          changeType: 'calibrate',
+          changeLabel: '口径校准',
+          reason: '对齐面试中真实可验证的边界兜底表述',
+          beforeText: master.experiences[0].bullets[0],
+          afterText: '实现基于角色隔离的政策知识库问答流程，并对敏感字段增加前置脱敏拦截与异常兜底。',
+        },
+      ],
+    };
+
+    const html = buildDebriefHtmlReport(mockReport);
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('#F7F6F1');
+    expect(html).toContain('#0F3D2E');
+    expect(html).toContain('<mark class="hl-crit"');
+    expect(html).toContain('没做代码拦截');
+
+    const wb = applyWritebackSuggestions(master, mockReport.writebackSuggestions, ['wb-1']);
+    expect(wb.appliedCount).toBe(1);
+    expect(wb.updatedResume.experiences[0].bullets[0]).toContain('前置脱敏拦截');
   });
 });

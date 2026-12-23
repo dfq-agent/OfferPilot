@@ -2,30 +2,28 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Navbar } from '@/components/Navbar';
 import { ActiveTargetBar } from '@/components/ActiveTargetBar';
+import { WorkflowStepper } from '@/components/WorkflowStepper';
 import { WorkspaceProvider } from '@/components/WorkspaceProvider';
 
 export const metadata: Metadata = {
-  title: 'OfferPilot · 计算机求职高效工作台',
+  title: 'OfferPilot · 全流程极简求职工作台',
   description:
-    '围绕目标公司与 JD 实时联动的 1:1 A4 简历工坊、逐句大白话吃透、109 家热门企业考情与近期面经核验、防穿帮红绿灯账本、八股与力扣刷题打卡、投递作战台',
+    '从写改简历、按 JD 定制、面试准备、模拟面试、左右对照复盘到一键回写简历的 6 步求职闭环工具。',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
-      <body className="minimal-canvas min-h-screen text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900 dark:text-slate-100 dark:selection:bg-blue-900/60 dark:selection:text-white">
+      <body className="min-h-screen bg-[#F7F6F1] text-[#14261E] antialiased dark:bg-[#0C1411] dark:text-[#F1F5F3]">
         <WorkspaceProvider>
           <Navbar />
           <ActiveTargetBar />
-          <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
+          <WorkflowStepper />
+          <main className="mx-auto min-h-[calc(100vh-140px)] max-w-[1280px] px-4 pt-4 pb-16 sm:px-6">
             {children}
           </main>
-          <footer className="mt-14 border-t border-slate-200 py-7 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-            OfferPilot · 极致实用的计算机求职工作台 · 独立浏览器隐私空间，支持整包档案导出与随时一键清空
+          <footer className="border-t border-[#E5E3DA] bg-[#F7F6F1] py-6 text-center text-xs text-[#65786E] dark:border-[#20362F] dark:bg-[#0C1411] dark:text-[#889E94]">
+            OfferPilot 4.0 · 独立隐私空间 · 写改简历 → 按 JD 定制 → 面试准备 → 模拟面试 → 面试复盘 → 回写简历
           </footer>
         </WorkspaceProvider>
       </body>

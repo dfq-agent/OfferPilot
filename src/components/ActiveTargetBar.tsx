@@ -2,25 +2,20 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
-  ArrowUpRight,
   BookOpen,
   Calendar,
   CheckCircle2,
-  ChevronDown,
   ClipboardPaste,
   Code2,
-  Compass,
   ExternalLink,
   FileText,
-  History,
   Loader2,
   Play,
   RotateCcw,
   ShieldCheck,
   Sparkles,
-  Target,
   Trash2,
   X,
 } from 'lucide-react';
@@ -33,7 +28,6 @@ import {
 } from '@/lib/client-settings';
 
 export function ActiveTargetBar() {
-  const pathname = usePathname();
   const router = useRouter();
   const {
     byok,
@@ -44,11 +38,9 @@ export function ActiveTargetBar() {
     generateTargetIntel,
     battlePanelOpen,
     setBattlePanelOpen,
-    recentSessions,
     refreshRecentSessions,
   } = useWorkspace();
 
-  const [showHistoryMenu, setShowHistoryMenu] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [companyInput, setCompanyInput] = useState('');
   const [roleInput, setRoleInput] = useState('');
@@ -71,23 +63,10 @@ export function ActiveTargetBar() {
     }
   }, [battlePanelOpen, activeTarget]);
 
-  useEffect(() => {
-    setShowHistoryMenu(false);
-    refreshRecentSessions();
-  }, [pathname, refreshRecentSessions]);
-
   const liveMatchPreview = useMemo(
     () => (companyInput.trim() ? matchChinaCompany(companyInput.trim()) : null),
     [companyInput]
   );
-
-  const ongoingSession = useMemo(
-    () => recentSessions.find((s) => s.stage !== 'completed') || null,
-    [recentSessions]
-  );
-
-  const isViewingThatSession =
-    ongoingSession && pathname === `/interview/${ongoingSession.id}`;
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,201 +206,58 @@ export function ActiveTargetBar() {
       jdText: activeTarget.jd,
     });
     setBattlePanelOpen(false);
-    router.push('/');
+    router.push('/tailor');
   };
 
+  if (!battlePanelOpen) return null;
+
   return (
-    <>
-      {/* 全局常驻「当前备战目标与操作足迹条」（清晰浅色高对比） */}
-      <div className="border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 text-sm sm:px-6">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            {activeTarget ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setBattlePanelOpen(true)}
-                  className="flex min-w-0 items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-left shadow-xs transition hover:border-blue-400 dark:border-blue-500/35 dark:bg-slate-950"
-                >
-                  <Target className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
-                  <span className="truncate font-bold text-slate-900 dark:text-white">
-                    {activeTarget.company || '目标团队'} · {activeTarget.role}
-                  </span>
-                  {activeTarget.intel && (
-                    <span className="hidden rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 md:inline dark:bg-blue-950/80 dark:text-blue-300">
-                      {activeTarget.intel.interviewStyleLabel}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setBattlePanelOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
-                >
-                  {intelLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Compass className="h-3.5 w-3.5" />
-                  )}
-                  查看备战报告
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowEditForm(true);
-                    setBattlePanelOpen(true);
-                  }}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                >
-                  切换目标
-                </button>
-              </>
-            ) : (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F231B]/45 p-3 backdrop-blur-sm sm:p-5"
+      onClick={() => setBattlePanelOpen(false)}
+    >
+      <div
+        className="minimal-card max-h-[90vh] w-full max-w-4xl space-y-6 overflow-y-auto rounded-3xl p-6 shadow-2xl sm:p-7"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 头部 */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#E5E3DA] pb-4 dark:border-[#20362F]">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#0F3D2E] px-3 py-1 text-xs font-bold text-[#E8F7B4] dark:bg-[#1F7A5C]">
+                目标公司考情与 2026 面经
+              </span>
+              {activeTarget?.intel && (
+                <span className="rounded-full bg-[#EBF4F0] px-3 py-1 text-xs font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
+                  {activeTarget.intel.interviewStyleLabel}
+                </span>
+              )}
+            </div>
+            <h2 className="mt-2 text-xl font-bold text-[#14261E] dark:text-white">
+              {activeTarget?.intel
+                ? `${activeTarget.intel.canonicalCompany} · ${activeTarget.intel.role}`
+                : '输入目标公司、岗位与 JD，全流程 6 步自动联动'}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {activeTarget?.intel && (
               <button
                 type="button"
-                onClick={() => {
-                  setShowEditForm(true);
-                  setBattlePanelOpen(true);
-                }}
-                className="flex items-center gap-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/70 px-3.5 py-1.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100/80 dark:border-blue-500/50 dark:bg-blue-500/10 dark:text-blue-300"
+                onClick={() => setShowEditForm((v) => !v)}
+                className="minimal-btn-secondary rounded-xl px-3 py-1.5 text-xs font-semibold"
               >
-                <Sparkles className="h-4 w-4" />
-                设定你要准备的公司、岗位与 JD（全站面经 / 面试 / 八股 / 刷题自动联动）
+                {showEditForm ? '收起输入栏' : '更换公司 / JD'}
               </button>
             )}
-          </div>
-
-          {/* 右侧：一键回到进行中的模拟面试 + 最近面试足迹 */}
-          <div className="relative flex shrink-0 items-center gap-2">
-            {ongoingSession && !isViewingThatSession && (
-              <Link
-                href={`/interview/${ongoingSession.id}`}
-                className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200"
-              >
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                <span className="max-w-[180px] truncate">
-                  回到面试：{ongoingSession.title}
-                </span>
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-              </Link>
-            )}
-
             <button
               type="button"
-              onClick={() => setShowHistoryMenu((v) => !v)}
-              className="minimal-btn-secondary flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+              onClick={() => setBattlePanelOpen(false)}
+              className="rounded-xl p-1.5 text-[#65786E] hover:bg-[#F1EFE8] hover:text-[#14261E] dark:hover:bg-[#1D302A] dark:hover:text-white"
             >
-              <History className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-              <span>最近面试 ({recentSessions.length})</span>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              <X className="h-5 w-5" />
             </button>
-
-            {showHistoryMenu && (
-              <div className="minimal-card absolute top-11 right-0 z-50 w-80 rounded-2xl p-3.5 shadow-xl">
-                <div className="mb-2.5 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
-                  <span className="text-sm font-bold text-slate-900 dark:text-white">最近模拟面试足迹</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowHistoryMenu(false)}
-                    className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {recentSessions.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                    还没有模拟面试记录，在「简历工坊」或「备战报告」里随时可以开面。
-                  </p>
-                ) : (
-                  <div className="max-h-72 space-y-2 overflow-y-auto">
-                    {recentSessions.map((s) => (
-                      <Link
-                        key={s.id}
-                        href={`/interview/${s.id}`}
-                        onClick={() => setShowHistoryMenu(false)}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-800 dark:bg-slate-900/70"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                            {s.title}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                            <span
-                              className={
-                                s.stage === 'completed'
-                                  ? 'text-slate-500 dark:text-slate-400'
-                                  : 'font-semibold text-emerald-700 dark:text-emerald-400'
-                              }
-                            >
-                              {s.stage === 'completed'
-                                ? `已复盘${s.overallScore !== null ? ` · ${s.overallScore}分` : ''}`
-                                : `进行中 · 第 ${s.roundCount}/${s.maxRounds} 轮`}
-                            </span>
-                            <span>· {s.updatedAt.slice(5, 10)}</span>
-                          </div>
-                        </div>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400" />
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
-      </div>
-
-      {/* 全链路目标公司备战作战面板弹窗 */}
-      {battlePanelOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm sm:p-5"
-          onClick={() => setBattlePanelOpen(false)}
-        >
-          <div
-            className="minimal-card max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl p-6 shadow-2xl sm:p-7 space-y-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* 头部 */}
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
-                    全链路动态备战报告
-                  </span>
-                  {activeTarget?.intel && (
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                      {activeTarget.intel.interviewStyleLabel}
-                    </span>
-                  )}
-                </div>
-                <h2 className="mt-2 text-xl font-bold text-slate-900 dark:text-white">
-                  {activeTarget?.intel
-                    ? `${activeTarget.intel.canonicalCompany} · ${activeTarget.intel.role}`
-                    : '输入你要准备的公司、岗位与 JD，让全站为你活起来'}
-                </h2>
-              </div>
-              <div className="flex items-center gap-2">
-                {activeTarget?.intel && (
-                  <button
-                    type="button"
-                    onClick={() => setShowEditForm((v) => !v)}
-                    className="minimal-btn-secondary rounded-xl px-3 py-1.5 text-xs font-semibold"
-                  >
-                    {showEditForm ? '收起输入栏' : '更换公司 / JD'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setBattlePanelOpen(false)}
-                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
 
             {/* 设定/切换目标表单 */}
             {showEditForm && (
@@ -791,18 +627,18 @@ export function ActiveTargetBar() {
 
                 {/* 4. 八股与刷题外链 */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-800 dark:bg-slate-900/60">
+                  <div className="space-y-3 rounded-2xl border border-[#E5E3DA] bg-white p-5 dark:border-[#20362F] dark:bg-[#121E1A]">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-base font-bold text-slate-900 dark:text-white">
-                        <BookOpen className="h-4 w-4 text-emerald-600" />
+                      <span className="flex items-center gap-1.5 text-base font-bold text-[#14261E] dark:text-white">
+                        <BookOpen className="h-4 w-4 text-[#0F3D2E] dark:text-[#9DE0C3]" />
                         必考八股与面经外链
                       </span>
                       <Link
-                        href="/learn"
+                        href="/prep?tab=bagu"
                         onClick={() => setBattlePanelOpen(false)}
-                        className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                        className="text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
                       >
-                        去备考清单 →
+                        去第 3 步面试准备 →
                       </Link>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -813,7 +649,7 @@ export function ActiveTargetBar() {
                           target="_blank"
                           rel="noreferrer"
                           title={lk.reason}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] px-3 py-1.5 text-xs font-semibold text-[#3D5248] transition hover:border-[#0F3D2E] hover:text-[#0F3D2E] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD]"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           {lk.title}
@@ -822,21 +658,21 @@ export function ActiveTargetBar() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-800 dark:bg-slate-900/60">
+                  <div className="space-y-3 rounded-2xl border border-[#E5E3DA] bg-white p-5 dark:border-[#20362F] dark:bg-[#121E1A]">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-base font-bold text-slate-900 dark:text-white">
-                        <Code2 className="h-4 w-4 text-blue-600" />
+                      <span className="flex items-center gap-1.5 text-base font-bold text-[#14261E] dark:text-white">
+                        <Code2 className="h-4 w-4 text-[#0F3D2E] dark:text-[#9DE0C3]" />
                         力扣 / CodeTop / 牛客刷题直达
                       </span>
                       <Link
-                        href="/learn?tab=algo"
+                        href="/prep?tab=algo"
                         onClick={() => setBattlePanelOpen(false)}
-                        className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                        className="text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
                       >
                         去可勾选刷题清单 →
                       </Link>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                    <p className="text-xs text-[#65786E] dark:text-[#889E94]">
                       {activeTarget.intel.algoStrategy}
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -847,7 +683,7 @@ export function ActiveTargetBar() {
                           target="_blank"
                           rel="noreferrer"
                           title={lk.reason}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-300"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE0D5] bg-[#EBF4F0] px-3 py-1.5 text-xs font-semibold text-[#0F3D2E] transition hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           {lk.title}
@@ -858,7 +694,7 @@ export function ActiveTargetBar() {
                 </div>
 
                 {/* 底部一键启动对应企业面风模拟面 */}
-                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E5E3DA] pt-4 dark:border-[#20362F]">
                   <button
                     type="button"
                     disabled={launchingStyle !== null}
@@ -884,9 +720,7 @@ export function ActiveTargetBar() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 }

@@ -279,16 +279,24 @@ export default function ApplyWarRoomPage() {
       )}
 
       {/* 顶部防拖延每日保底投递打卡 + 操作按钮 */}
-      <div className="minimal-card rounded-2xl p-5">
+      <div className="minimal-card rounded-3xl p-6">
+        <div className="mb-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
+          >
+            ← 返回 6 步求职闭环工作台
+          </Link>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Briefcase className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+              <Briefcase className="h-5 w-5 text-[#0F3D2E] dark:text-[#9DE0C3]" />
+              <h1 className="text-xl font-bold text-[#14261E] dark:text-white">
                 投递作战台（Boss 前 17 字破冰 + 面试全链路）
               </h1>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm text-[#65786E] dark:text-[#889E94]">
               别陷入「天天改简历却一份没投」的局部最优！每加一家公司自动生成高回复破冰句，一键直连模拟面与真题复盘。
             </p>
           </div>

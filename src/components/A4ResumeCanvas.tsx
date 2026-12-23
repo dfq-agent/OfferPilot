@@ -339,7 +339,7 @@ export function A4ResumeCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative flex w-full justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-200/75 py-4 dark:border-slate-800 dark:bg-slate-900/70"
+      className="relative flex w-full justify-center overflow-hidden rounded-2xl border border-[#E5E3DA] bg-[#EDEBE2] py-4 dark:border-[#20362F] dark:bg-[#15221D]"
       style={{ height: `${Math.max(540, Math.round(A4_HEIGHT_PX * scale) + 32)}px` }}
     >
       <div

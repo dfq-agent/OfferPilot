@@ -759,16 +759,16 @@ export default function ResumeStudioPage() {
           </div>
         )}
 
-        <div className="minimal-card rounded-3xl p-7 sm:p-10">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-200">
+        <div className="minimal-card rounded-3xl p-8 sm:p-10">
+          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#EBF4F0] px-3.5 py-1 text-xs font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
             <Sparkles className="h-3.5 w-3.5" />
-            1:1 A4 实时简历工坊 · 逐句大白话吃透 · 100+ 企业考情联动
+            STEP 01 · 写改简历（1:1 A4 实时排版 · 逐句大白话吃透）
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-[#14261E] sm:text-3xl dark:text-white">
             把简历改到「能过筛选、面试不穿帮」
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px] dark:text-slate-300">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#65786E] sm:text-[15px] dark:text-[#889E94]">
             直接上传你现有的 PDF / Word 简历（自动处理双栏排版、0 丢字），或者选一份起步模板。哪怕简历是 AI 写的自己看不懂，点一句「帮我讲透这句」30 秒彻底听懂、敢上场！
           </p>
 
@@ -782,19 +782,19 @@ export default function ResumeStudioPage() {
                 const f = e.dataTransfer.files?.[0];
                 if (f) handleFileUpload(f);
               }}
-              className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-7 text-center transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-blue-400 dark:hover:bg-blue-500/10"
+              className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#CFCDC2] bg-[#F7F6F1] p-7 text-center transition hover:border-[#0F3D2E] hover:bg-[#EBF4F0]/50 dark:border-[#2D4A40] dark:bg-[#182823] dark:hover:border-[#26916D]"
             >
               {uploading ? (
-                <Loader2 className="h-9 w-9 animate-spin text-blue-600 dark:text-blue-400" />
+                <Loader2 className="h-9 w-9 animate-spin text-[#0F3D2E] dark:text-[#9DE0C3]" />
               ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-600 transition group-hover:scale-105 dark:bg-blue-500/20 dark:text-blue-300">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0F3D2E] text-[#E8F7B4] transition group-hover:scale-105 dark:bg-[#1F7A5C]">
                   <FileUp className="h-7 w-7" />
                 </div>
               )}
-              <div className="mt-4 text-base font-bold text-slate-900 dark:text-white">
+              <div className="mt-4 text-base font-bold text-[#14261E] dark:text-white">
                 {uploading ? '正在 0 丢字解析你的简历...' : '上传现有简历（PDF / Word / TXT）'}
               </div>
-              <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+              <p className="mt-1.5 text-sm text-[#65786E] dark:text-[#889E94]">
                 自动还原双栏排版 · 绝不丢字、绝不篡改姓名学历
               </p>
               <input
@@ -809,9 +809,9 @@ export default function ResumeStudioPage() {
               />
             </div>
 
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="flex flex-col justify-between rounded-2xl border border-[#E5E3DA] bg-[#F7F6F1] p-5 dark:border-[#20362F] dark:bg-[#182823]">
               <div>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                <div className="text-sm font-bold text-[#14261E] dark:text-white">
                   还没写简历？选一个同专业起步模板（1 秒进入）
                 </div>
                 <div className="mt-3 space-y-2.5">
@@ -826,17 +826,17 @@ export default function ResumeStudioPage() {
                           `已加载「${preset.label}」起步模板，可直接点击左侧改成你的真实信息`
                         )
                       }
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-blue-400 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#E5E3DA] bg-white px-4 py-3 text-left transition hover:border-[#0F3D2E] hover:shadow-xs dark:border-[#20362F] dark:bg-[#121E1A] dark:hover:border-[#26916D]"
                     >
                       <div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                        <div className="text-sm font-bold text-[#14261E] dark:text-white">
                           {preset.label}
                         </div>
-                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 text-xs text-[#65786E] dark:text-[#889E94]">
                           {preset.targetRole}
                         </div>
                       </div>
-                      <ArrowRight className="h-4 w-4 text-slate-400" />
+                      <ArrowRight className="h-4 w-4 text-[#65786E]" />
                     </button>
                   ))}
                 </div>
@@ -844,7 +844,7 @@ export default function ResumeStudioPage() {
               <button
                 type="button"
                 onClick={() => setPasteMode((v) => !v)}
-                className="mt-4 text-left text-xs font-semibold text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
+                className="mt-4 text-left text-xs font-semibold text-[#0F3D2E] underline-offset-4 hover:underline dark:text-[#9DE0C3]"
               >
                 或者直接粘贴一段纯文本简历 →
               </button>
@@ -884,46 +884,6 @@ export default function ResumeStudioPage() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* 全链路 3 步不迷路导航卡 */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Link
-            href="/learn"
-            className="minimal-card group rounded-2xl p-5 transition hover:border-blue-400 hover:shadow-md"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-blue-700 dark:text-blue-300">
-              <BookOpen className="h-4.5 w-4.5" />
-              第 1 站：备考清单（八股 + 刷题）
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              零基础先看 10 秒生活类比听懂名词，按目标公司直达力扣/牛客必刷原题并勾选打卡。
-            </p>
-          </Link>
-          <Link
-            href="/defense"
-            className="minimal-card group rounded-2xl p-5 transition hover:border-amber-400 hover:shadow-md"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-amber-700 dark:text-amber-300">
-              <ShieldAlert className="h-4.5 w-4.5" />
-              第 2 站：防穿帮红绿灯账本
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              把简历每句话拆成红绿灯卡片，附 3 句大白话答法，考前 5 分钟打开直接速览。
-            </p>
-          </Link>
-          <Link
-            href="/apply"
-            className="minimal-card group rounded-2xl p-5 transition hover:border-emerald-400 hover:shadow-md"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-              <Briefcase className="h-4.5 w-4.5" />
-              第 3 站：投递作战台（防拖延）
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              告别「天天改简历却一份没投」，自带 Boss 前 17 字破冰句与每日投 3 家打卡。
-            </p>
-          </Link>
         </div>
       </div>
     );
@@ -1037,32 +997,13 @@ export default function ResumeStudioPage() {
             导出 1 页 PDF
           </button>
 
-          <div className="hidden h-5 w-px bg-slate-200 sm:block dark:bg-slate-800" />
-
-          <button
-            type="button"
-            disabled={launchingStyle !== null}
-            onClick={() => handleStartInterview('auto')}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
-            title={`自动按「${currentCompanyProfile.canonicalName}」真实面风开面（${currentCompanyProfile.interviewStyleLabel}）`}
+          <Link
+            href="/tailor"
+            className="minimal-btn-secondary flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[#0F3D2E] dark:text-[#9DE0C3]"
           >
-            {launchingStyle === 'auto' ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Play className="h-4 w-4" />
-            )}
-            {currentCompanyProfile.isKnownCompany
-              ? `${currentCompanyProfile.canonicalName}模拟面`
-              : '开始模拟面'}
-          </button>
-          <button
-            type="button"
-            disabled={launchingStyle !== null}
-            onClick={() => handleStartInterview('pragmatic')}
-            className="minimal-btn-secondary hidden items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium xl:flex"
-          >
-            友好热身面
-          </button>
+            下一步：按 JD 定制
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 
@@ -1070,15 +1011,15 @@ export default function ResumeStudioPage() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* 左栏（6/12） */}
         <div className="space-y-4 lg:col-span-6">
-          {/* 3 个核心模式标签 */}
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/90 p-1.5 dark:border-slate-800 dark:bg-slate-900">
+          {/* 2 个核心模式标签（按 JD 定制已独立为第 2 步，本页更清爽专注写改与安检） */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E5E3DA] bg-[#EFECE3] p-1.5 dark:border-[#20362F] dark:bg-[#14221D]">
             <button
               type="button"
               onClick={() => setLeftTab('edit')}
               className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition ${
                 leftTab === 'edit'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C] dark:text-white'
+                  : 'text-[#3D5248] hover:text-[#14261E] dark:text-[#C5D4CD] dark:hover:text-white'
               }`}
             >
               <FileText className="h-4 w-4" />
@@ -1089,8 +1030,8 @@ export default function ResumeStudioPage() {
               onClick={() => setLeftTab('audit')}
               className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition ${
                 leftTab === 'audit'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C] dark:text-white'
+                  : 'text-[#3D5248] hover:text-[#14261E] dark:text-[#C5D4CD] dark:hover:text-white'
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
@@ -1100,18 +1041,6 @@ export default function ResumeStudioPage() {
                   {doc.healthCheck.flags.length}
                 </span>
               ) : null}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLeftTab('tailor')}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition ${
-                leftTab === 'tailor'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              <Target className="h-4 w-4" />
-              按 JD 定制
             </button>
           </div>
 
@@ -1701,7 +1630,7 @@ export default function ResumeStudioPage() {
                                 type="button"
                                 onClick={() => openExplainModal(exp.id, exp.title, bIdx, bullet)}
                                 disabled={bullet.trim().length < 4}
-                                className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-40 dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:bg-blue-500/25"
+                                className="flex items-center gap-1 rounded-lg border border-[#CBE0D5] bg-[#EBF4F0] px-2.5 py-1.5 text-xs font-semibold text-[#0F3D2E] transition hover:bg-[#DCECE5] disabled:opacity-40 dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
                               >
                                 <Lightbulb className="h-3.5 w-3.5" />
                                 帮我讲透这句

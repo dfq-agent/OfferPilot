@@ -43,8 +43,8 @@ export function RadarPanel({
   return (
     <div className="minimal-card rounded-2xl p-5">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-white">四维能力评估</h3>
-        <span className="rounded-lg bg-blue-50 px-2.5 py-1 font-mono text-xs font-bold text-blue-700 dark:bg-blue-500/20 dark:text-blue-200">
+        <h3 className="text-sm font-bold text-[#14261E] dark:text-white">四维能力评估</h3>
+        <span className="rounded-lg bg-[#EBF4F0] px-2.5 py-1 font-mono text-xs font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
           均分 {avg} · 第 {roundCount} 轮
         </span>
       </div>
@@ -52,32 +52,32 @@ export function RadarPanel({
       <div className="h-52 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart cx="50%" cy="50%" outerRadius="70%" data={data}>
-            <PolarGrid stroke={isDark ? '#334155' : '#cbd5e1'} />
+            <PolarGrid stroke={isDark ? '#20362F' : '#dcd9ce'} />
             <PolarAngleAxis
               dataKey="metric"
-              tick={{ fill: isDark ? '#cbd5e1' : '#334155', fontSize: 12, fontWeight: 600 }}
+              tick={{ fill: isDark ? '#c5d4cd' : '#3d5248', fontSize: 12, fontWeight: 600 }}
             />
             <PolarRadiusAxis
               angle={30}
               domain={[0, 100]}
-              tick={{ fill: isDark ? '#64748b' : '#94a3b8', fontSize: 10 }}
+              tick={{ fill: isDark ? '#65786e' : '#96a69e', fontSize: 10 }}
               axisLine={false}
             />
             <Radar
               name="得分"
               dataKey="score"
-              stroke={isDark ? '#60a5fa' : '#2563eb'}
-              fill={isDark ? '#60a5fa' : '#2563eb'}
+              stroke={isDark ? '#42b88d' : '#0f3d2e'}
+              fill={isDark ? '#42b88d' : '#0f3d2e'}
               fillOpacity={0.22}
               strokeWidth={2}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
+                backgroundColor: isDark ? '#121e1a' : '#ffffff',
+                border: isDark ? '1px solid #20362f' : '1px solid #e5e3da',
                 borderRadius: '10px',
                 fontSize: '12px',
-                color: isDark ? '#f8fafc' : '#0f172a',
+                color: isDark ? '#f1f5f3' : '#14261e',
               }}
             />
           </RadarChart>
@@ -88,10 +88,10 @@ export function RadarPanel({
         {data.map((d) => (
           <div
             key={d.metric}
-            className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 dark:border-slate-800 dark:bg-slate-900/70"
+            className="rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] py-2.5 dark:border-[#20362F] dark:bg-[#182823]"
           >
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{d.metric}</div>
-            <div className="mt-0.5 font-mono text-base font-bold text-slate-900 dark:text-white">
+            <div className="text-[11px] font-medium text-[#65786E] dark:text-[#889E94]">{d.metric}</div>
+            <div className="mt-0.5 font-mono text-base font-bold text-[#14261E] dark:text-white">
               {d.score}
             </div>
           </div>
@@ -99,7 +99,7 @@ export function RadarPanel({
       </div>
 
       {criticSummary && (
-        <p className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300">
+        <p className="mt-3.5 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] px-3.5 py-2.5 text-xs leading-relaxed text-[#3D5248] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD]">
           {criticSummary}
         </p>
       )}
@@ -109,7 +109,7 @@ export function RadarPanel({
           {weakPoints.slice(0, 3).map((wp, i) => (
             <span
               key={i}
-              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
             >
               薄弱：{wp}
             </span>

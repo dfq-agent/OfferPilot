@@ -210,6 +210,8 @@ const SANDBOX_UI_KEY = 'offerpilot_sandbox_ui_v21';
 const LEARN_UI_KEY = 'offerpilot_learn_ui_v21';
 const THEME_KEY = 'offerpilot_theme_v3';
 const ALGO_PROGRESS_KEY = 'offerpilot_algo_progress_v3';
+const LATEST_REVIEW_KEY = 'offerpilot_latest_review_v4';
+const REVIEW_HISTORY_KEY = 'offerpilot_review_history_v4';
 
 export const DEFAULT_BYOK: ByokSettings = {
   enabled: false,
@@ -362,4 +364,41 @@ export function loadAlgoProgress(): Record<string, AlgoProgressItem> {
 export function saveAlgoProgress(map: Record<string, AlgoProgressItem>) {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(ALGO_PROGRESS_KEY, JSON.stringify(map));
+}
+
+export function loadLatestReview<T>(): T | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LATEST_REVIEW_KEY);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLatestReview<T>(report: T | null) {
+  if (typeof window === 'undefined') return;
+  if (!report) {
+    window.localStorage.removeItem(LATEST_REVIEW_KEY);
+  } else {
+    window.localStorage.setItem(LATEST_REVIEW_KEY, JSON.stringify(report));
+  }
+}
+
+export function loadReviewHistory<T>(): T[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(REVIEW_HISTORY_KEY);
+    return raw ? (JSON.parse(raw) as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function pushReviewHistory<T extends { id: string }>(report: T): T[] {
+  if (typeof window === 'undefined') return [report];
+  const prev = loadReviewHistory<T>().filter((r) => r.id !== report.id);
+  const next = [report, ...prev].slice(0, 8);
+  window.localStorage.setItem(REVIEW_HISTORY_KEY, JSON.stringify(next));
+  return next;
 }
