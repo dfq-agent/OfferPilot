@@ -261,7 +261,7 @@ export function Navbar() {
               </span>
             </Link>
 
-            <nav className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:gap-1.5">
+            <nav className="hidden items-center gap-1.5 md:flex">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -272,7 +272,7 @@ export function Navbar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-3.5 ${
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
                       active
                         ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white'
@@ -343,6 +343,31 @@ export function Navbar() {
             </button>
           </div>
         </div>
+
+        {/* 移动端专属 4 栏紧凑导航条，杜绝小屏横向溢出 */}
+        <nav className="grid grid-cols-4 gap-1 border-t border-slate-100 px-2 py-1.5 md:hidden dark:border-slate-800/80">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.href === '/'
+                ? pathname === '/' || pathname.startsWith('/interview')
+                : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </header>
 
       {/* 自带模型设置弹窗 */}

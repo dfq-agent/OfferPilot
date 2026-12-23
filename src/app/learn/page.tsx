@@ -411,12 +411,12 @@ function LearnChecklistContent() {
               )}
             </div>
 
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="搜名词（Handler / Compose / RAG...）"
+                placeholder="搜名词（Handler / Compose / RAG）"
                 className="minimal-input w-full rounded-xl py-2 pr-3 pl-9 text-sm"
               />
             </div>
@@ -844,12 +844,12 @@ function LearnChecklistContent() {
               ))}
             </div>
 
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-slate-400" />
               <input
                 value={algoSearch}
                 onChange={(e) => setAlgoSearch(e.target.value)}
-                placeholder="搜题名 / 题型（LRU、链表、ACM...）"
+                placeholder="搜题名 / 题型（如 LRU、链表）"
                 className="minimal-input w-full rounded-xl py-2 pr-3 pl-9 text-sm"
               />
             </div>

@@ -1676,7 +1676,7 @@ export default function ResumeStudioPage() {
                           className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
                         >
                           <textarea
-                            rows={2}
+                            rows={3}
                             value={bullet}
                             onChange={(e) =>
                               updateMasterData((p) => ({
