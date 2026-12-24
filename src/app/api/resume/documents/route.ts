@@ -4,13 +4,14 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getOrCreateSessionUser, LEGACY_SHARED_DEMO_EMAIL } from '@/lib/auth';
 import {
   parseRawTextToStructuredResume,
+  RESUME_TEMPLATE_IDS,
   StructuredResumeSchema,
   STRUCTURED_PRESETS,
 } from '@/lib/resume-schema';
 
 const CreateDocSchema = z.object({
   title: z.string().max(80).optional(),
-  templateId: z.enum(['latex-minimal', 'tech-clean', 'compact-geek']).optional(),
+  templateId: z.enum(RESUME_TEMPLATE_IDS).optional(),
   density: z.enum(['normal', 'compact']).optional(),
   githubUrl: z.string().max(300).optional(),
   rawText: z.string().max(15000).optional(),

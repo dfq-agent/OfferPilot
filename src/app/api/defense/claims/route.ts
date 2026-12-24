@@ -50,7 +50,10 @@ export async function GET() {
     return NextResponse.json({ claims: [] });
   }
   const rows = await prisma.defenseClaim.findMany({
-    where: { userId: user.id },
+    where: {
+      userId: user.id,
+      sourceType: { not: 'study_note' },
+    },
     orderBy: [{ updatedAt: 'desc' }],
     take: 40,
   });
@@ -209,7 +212,10 @@ ${body.userLevel === 'beginner' ? '【强调】对方是纯零基础小白，pla
 
       // 避免重复导入相同原句
       const existingRows = await prisma.defenseClaim.findMany({
-        where: { userId: user.id },
+        where: {
+          userId: user.id,
+          sourceType: { not: 'study_note' },
+        },
         select: { claimText: true },
       });
       const existingSet = new Set(existingRows.map((r) => r.claimText.trim()));

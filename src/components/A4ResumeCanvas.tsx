@@ -14,12 +14,78 @@ function escapeHtml(text: string): string {
 
 function formatBulletBoldHtml(text: string): string {
   const safe = escapeHtml(text);
-  // 自动加粗冒号前的小标题（如「流程控制与多轮面试：...」）
   const idx = safe.search(/[：:]/);
   if (idx > 0 && idx <= 20) {
     return `<strong>${safe.slice(0, idx + 1)}</strong>${safe.slice(idx + 1)}`;
   }
   return safe;
+}
+
+function getTemplateTheme(templateId: ResumeTemplateId) {
+  if (templateId === 'tech-clean') {
+    return {
+      accent: '#1d4ed8',
+      headerBg: 'transparent',
+      headerBorderLeft: '',
+      headerBottom: '1.5pt solid #1d4ed8',
+      secBorderLeft: '',
+      secBorderBottom: '1.2pt solid #1d4ed8',
+      leftAlignHeader: false,
+      serif: false,
+      photoEmphasis: false,
+    };
+  }
+  if (templateId === 'photo-modern') {
+    return {
+      accent: '#1e40af',
+      headerBg: '#f3f6fb',
+      headerBorderLeft: '3.5pt solid #1e40af',
+      headerBottom: '0.8pt solid #dbe4f3',
+      secBorderLeft: '3pt solid #1e40af',
+      secBorderBottom: '0.9pt solid #cbd5e1',
+      leftAlignHeader: true,
+      serif: false,
+      photoEmphasis: true,
+    };
+  }
+  if (templateId === 'forest-editorial') {
+    return {
+      accent: '#0f3d2e',
+      headerBg: '#f6f8f5',
+      headerBorderLeft: '',
+      headerBottom: '1.6pt solid #0f3d2e',
+      secBorderLeft: '3pt solid #0f3d2e',
+      secBorderBottom: '0.9pt solid #c9dcd2',
+      leftAlignHeader: true,
+      serif: false,
+      photoEmphasis: false,
+    };
+  }
+  if (templateId === 'compact-geek') {
+    return {
+      accent: '#111111',
+      headerBg: 'transparent',
+      headerBorderLeft: '',
+      headerBottom: '1pt solid #222222',
+      secBorderLeft: '',
+      secBorderBottom: '0.9pt solid #1a1a1a',
+      leftAlignHeader: false,
+      serif: false,
+      photoEmphasis: false,
+    };
+  }
+  // latex-minimal
+  return {
+    accent: '#111111',
+    headerBg: 'transparent',
+    headerBorderLeft: '',
+    headerBottom: '',
+    secBorderLeft: '',
+    secBorderBottom: '0.85pt solid #1a1a1a',
+    leftAlignHeader: false,
+    serif: true,
+    photoEmphasis: false,
+  };
 }
 
 export function buildA4ResumeHtml(
@@ -29,13 +95,11 @@ export function buildA4ResumeHtml(
   options: { autoPrint?: boolean; editable?: boolean } = {}
 ): string {
   const isCompact = density === 'compact' || templateId === 'compact-geek';
-  const isTechClean = templateId === 'tech-clean';
+  const theme = getTemplateTheme(templateId);
 
-  const accent = isTechClean ? '#1d4ed8' : '#111111';
-  const bodyFont =
-    templateId === 'latex-minimal'
-      ? '"SimSun", "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif'
-      : '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif';
+  const bodyFont = theme.serif
+    ? '"SimSun", "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif'
+    : '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif';
   const headFont = '"SimHei", "Microsoft YaHei", "PingFang SC", sans-serif';
   const marginCss = isCompact ? '9.5mm 13mm 9mm 13mm' : '11.5mm 15mm 11mm 15mm';
   const fontSize = isCompact ? '9.1pt' : '9.7pt';
@@ -44,6 +108,8 @@ export function buildA4ResumeHtml(
   const liGap = isCompact ? '1.8pt' : '3pt';
 
   const p = resume.profile;
+  const headerLeft = Boolean(p.photoDataUrl) || theme.leftAlignHeader;
+
   const contactItems = [p.targetRole ? `求职意向：${p.targetRole}` : '', p.phone, p.email, p.city]
     .filter(Boolean)
     .map(escapeHtml)
@@ -113,6 +179,8 @@ export function buildA4ResumeHtml(
       font-size: ${fontSize};
       line-height: ${lineHeight};
       -webkit-font-smoothing: antialiased;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .sheet {
       width: 210mm; min-height: 297mm;
@@ -124,12 +192,14 @@ export function buildA4ResumeHtml(
     a { color: #111111; text-decoration: none; }
     .header {
       display: flex;
-      justify-content: ${p.photoDataUrl ? 'space-between' : 'center'};
+      justify-content: ${headerLeft ? 'space-between' : 'center'};
       align-items: center;
       gap: 12pt;
-      text-align: ${p.photoDataUrl ? 'left' : 'center'};
+      text-align: ${headerLeft ? 'left' : 'center'};
       margin-bottom: ${isCompact ? '5pt' : '8pt'};
-      ${isTechClean ? `border-bottom: 1.5pt solid ${accent}; padding-bottom: 6pt;` : ''}
+      ${theme.headerBg !== 'transparent' ? `background: ${theme.headerBg}; padding: 9pt 12pt; border-radius: 4pt;` : ''}
+      ${theme.headerBorderLeft ? `border-left: ${theme.headerBorderLeft};` : ''}
+      ${theme.headerBottom ? `border-bottom: ${theme.headerBottom}; padding-bottom: 7pt;` : ''}
     }
     .header-main { flex: 1; }
     .name {
@@ -138,26 +208,29 @@ export function buildA4ResumeHtml(
       font-size: ${isCompact ? '19pt' : '21pt'};
       font-weight: 700;
       letter-spacing: 2pt;
-      color: #000;
+      color: ${templateId === 'forest-editorial' || templateId === 'photo-modern' ? theme.accent : '#000'};
       line-height: 1.15;
     }
     .meta { margin: 1.5pt 0; font-size: ${isCompact ? '8.9pt' : '9.3pt'}; color: #222; }
     .photo {
-      width: 24mm; height: 32mm;
+      width: ${theme.photoEmphasis ? '25mm' : '24mm'};
+      height: ${theme.photoEmphasis ? '33mm' : '32mm'};
       object-fit: cover;
-      border-radius: 3pt;
-      border: 0.5pt solid #d4d4d8;
+      border-radius: ${theme.photoEmphasis ? '4pt' : '3pt'};
+      border: ${theme.photoEmphasis ? '1.5pt solid #ffffff' : '0.5pt solid #d4d4d8'};
+      box-shadow: ${theme.photoEmphasis ? '0 2pt 6pt rgba(15,23,42,0.12)' : 'none'};
       flex-shrink: 0;
     }
     .sec { margin-top: ${secGap}; }
     .sec-title {
       margin: 0 0 ${isCompact ? '3pt' : '4.5pt'};
-      padding-bottom: 1.5pt;
-      border-bottom: ${isTechClean ? `1.1pt solid ${accent}` : '0.85pt solid #1a1a1a'};
+      padding-bottom: 1.8pt;
+      ${theme.secBorderLeft ? `border-left: ${theme.secBorderLeft}; padding-left: 6pt;` : ''}
+      border-bottom: ${theme.secBorderBottom};
       font-family: ${headFont};
       font-size: ${isCompact ? '10.6pt' : '11.2pt'};
       font-weight: 700;
-      color: ${accent};
+      color: ${theme.accent};
       letter-spacing: 0.5pt;
     }
     .edu-row, .entry-head {
@@ -267,24 +340,25 @@ interface A4ResumeCanvasProps {
   templateId: ResumeTemplateId;
   density: 'normal' | 'compact';
   onPageUsageChange?: (pct: number) => void;
+  onRequestPhotoUpload?: () => void;
 }
 
 /**
  * 1:1 真实 A4 纸张实时预览画布（210mm × 297mm）
- * 内置 ResizeObserver 实时测算单页占用百分比（预留跨浏览器打印安全余量）
+ * 支持 5 套单页模板（含带证件照版式），内置 ResizeObserver 实时测算单页占用百分比
  */
 export function A4ResumeCanvas({
   resume,
   templateId,
   density,
   onPageUsageChange,
+  onRequestPhotoUpload,
 }: A4ResumeCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.72);
   const [usagePct, setUsagePct] = useState(75);
 
-  // 标准 96dpi 下 A4 宽 794px、高 1123px
   const A4_WIDTH_PX = 794;
   const A4_HEIGHT_PX = 1123;
 
@@ -304,7 +378,6 @@ export function A4ResumeCanvas({
   useEffect(() => {
     const measure = () => {
       if (!contentRef.current) return;
-      // 扣除上下页边距后的单页真实高度占用估算
       const scrollH = contentRef.current.scrollHeight;
       const pct = Math.round((scrollH / A4_HEIGHT_PX) * 100);
       setUsagePct(pct);
@@ -317,11 +390,27 @@ export function A4ResumeCanvas({
   }, [resume, templateId, density, onPageUsageChange]);
 
   const isCompact = density === 'compact' || templateId === 'compact-geek';
-  const isTechClean = templateId === 'tech-clean';
-  const accent = isTechClean ? '#1d4ed8' : '#111111';
+  const theme = getTemplateTheme(templateId);
   const p = resume.profile;
+  const headerLeft = Boolean(p.photoDataUrl) || theme.leftAlignHeader;
   const internships = resume.experiences.filter((e) => e.type === 'internship');
   const projects = resume.experiences.filter((e) => e.type !== 'internship');
+
+  const sectionHeadingStyle: React.CSSProperties = {
+    fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
+    fontSize: isCompact ? '14px' : '15px',
+    fontWeight: 700,
+    color: theme.accent,
+    borderBottom: theme.secBorderBottom.replace('pt', 'px'),
+    ...(theme.secBorderLeft
+      ? {
+          borderLeft: theme.secBorderLeft.replace('pt', 'px'),
+          paddingLeft: '8px',
+        }
+      : {}),
+    paddingBottom: '3px',
+    marginBottom: isCompact ? '4px' : '6px',
+  };
 
   const renderBoldPrefix = (text: string) => {
     const idx = text.search(/[：:]/);
@@ -351,7 +440,6 @@ export function A4ResumeCanvas({
         }}
         className="relative bg-white text-[#111] shadow-xl ring-1 ring-slate-900/5"
       >
-        {/* 96% 安全打印红线提示 */}
         {usagePct > 96 && (
           <div
             className="pointer-events-none absolute right-0 left-0 z-10 border-t-2 border-dashed border-rose-500/80"
@@ -367,10 +455,9 @@ export function A4ResumeCanvas({
           ref={contentRef}
           style={{
             padding: isCompact ? '36px 48px 34px 48px' : '44px 56px 42px 56px',
-            fontFamily:
-              templateId === 'latex-minimal'
-                ? '"SimSun", "Songti SC", "Times New Roman", serif'
-                : '"Microsoft YaHei", "PingFang SC", sans-serif',
+            fontFamily: theme.serif
+              ? '"SimSun", "Songti SC", "Times New Roman", serif'
+              : '"Microsoft YaHei", "PingFang SC", sans-serif',
             fontSize: isCompact ? '12.2px' : '13px',
             lineHeight: isCompact ? 1.38 : 1.48,
           }}
@@ -379,13 +466,26 @@ export function A4ResumeCanvas({
           <div
             style={{
               display: 'flex',
-              justifyContent: p.photoDataUrl ? 'space-between' : 'center',
+              justifyContent: headerLeft ? 'space-between' : 'center',
               alignItems: 'center',
               gap: '16px',
-              textAlign: p.photoDataUrl ? 'left' : 'center',
+              textAlign: headerLeft ? 'left' : 'center',
               marginBottom: isCompact ? '8px' : '12px',
-              ...(isTechClean
-                ? { borderBottom: `2px solid ${accent}`, paddingBottom: '8px' }
+              ...(theme.headerBg !== 'transparent'
+                ? {
+                    backgroundColor: theme.headerBg,
+                    padding: '12px 16px',
+                    borderRadius: '6px',
+                  }
+                : {}),
+              ...(theme.headerBorderLeft
+                ? { borderLeft: theme.headerBorderLeft.replace('pt', 'px') }
+                : {}),
+              ...(theme.headerBottom
+                ? {
+                    borderBottom: theme.headerBottom.replace('pt', 'px'),
+                    paddingBottom: theme.headerBg !== 'transparent' ? '12px' : '8px',
+                  }
                 : {}),
             }}
           >
@@ -397,7 +497,10 @@ export function A4ResumeCanvas({
                   fontSize: isCompact ? '25px' : '28px',
                   fontWeight: 700,
                   letterSpacing: '2.5px',
-                  color: '#000',
+                  color:
+                    templateId === 'forest-editorial' || templateId === 'photo-modern'
+                      ? theme.accent
+                      : '#000',
                   lineHeight: 1.15,
                 }}
               >
@@ -419,38 +522,56 @@ export function A4ResumeCanvas({
                 </div>
               )}
             </div>
-            {p.photoDataUrl && (
+
+            {p.photoDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={p.photoDataUrl}
                 alt="证件照"
                 style={{
-                  width: '90px',
-                  height: '120px',
+                  width: theme.photoEmphasis ? '94px' : '88px',
+                  height: theme.photoEmphasis ? '124px' : '118px',
                   objectFit: 'cover',
-                  borderRadius: '4px',
-                  border: '1px solid #d4d4d8',
+                  borderRadius: theme.photoEmphasis ? '6px' : '4px',
+                  border: theme.photoEmphasis ? '2px solid #fff' : '1px solid #d4d4d8',
+                  boxShadow: theme.photoEmphasis ? '0 3px 10px rgba(15,23,42,0.12)' : 'none',
+                  flexShrink: 0,
                 }}
               />
+            ) : (
+              theme.photoEmphasis && (
+                <button
+                  type="button"
+                  onClick={onRequestPhotoUpload}
+                  style={{
+                    width: '88px',
+                    height: '116px',
+                    borderRadius: '6px',
+                    border: '1.5px dashed #94a3b8',
+                    backgroundColor: '#ffffff',
+                    color: '#475569',
+                    fontSize: '11px',
+                    lineHeight: 1.35,
+                    padding: '6px',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    textAlign: 'center',
+                  }}
+                >
+                  点此上传
+                  <br />
+                  一寸证件照
+                  <br />
+                  <span style={{ fontSize: '10px', color: '#94a3b8' }}>（打印不占空框）</span>
+                </button>
+              )
             )}
           </div>
 
           {/* Education */}
           {resume.education.length > 0 && (
             <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div
-                style={{
-                  fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-                  fontSize: isCompact ? '14px' : '15px',
-                  fontWeight: 700,
-                  color: accent,
-                  borderBottom: isTechClean ? `1.5px solid ${accent}` : '1.2px solid #1a1a1a',
-                  paddingBottom: '2px',
-                  marginBottom: isCompact ? '4px' : '6px',
-                }}
-              >
-                教育背景
-              </div>
+              <div style={sectionHeadingStyle}>教育背景</div>
               {resume.education.map((e) => (
                 <div key={e.id} style={{ marginBottom: '4px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
@@ -474,19 +595,7 @@ export function A4ResumeCanvas({
           {/* Skills */}
           {resume.skills.length > 0 && (
             <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div
-                style={{
-                  fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-                  fontSize: isCompact ? '14px' : '15px',
-                  fontWeight: 700,
-                  color: accent,
-                  borderBottom: isTechClean ? `1.5px solid ${accent}` : '1.2px solid #1a1a1a',
-                  paddingBottom: '2px',
-                  marginBottom: isCompact ? '4px' : '6px',
-                }}
-              >
-                技术能力
-              </div>
+              <div style={sectionHeadingStyle}>技术能力</div>
               <ul style={{ margin: 0, paddingLeft: '18px' }}>
                 {resume.skills
                   .filter((s) => s.items.trim())
@@ -508,19 +617,7 @@ export function A4ResumeCanvas({
             (group) =>
               group.list.length > 0 && (
                 <div key={group.title} style={{ marginTop: isCompact ? '8px' : '12px' }}>
-                  <div
-                    style={{
-                      fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-                      fontSize: isCompact ? '14px' : '15px',
-                      fontWeight: 700,
-                      color: accent,
-                      borderBottom: isTechClean ? `1.5px solid ${accent}` : '1.2px solid #1a1a1a',
-                      paddingBottom: '2px',
-                      marginBottom: isCompact ? '4px' : '6px',
-                    }}
-                  >
-                    {group.title}
-                  </div>
+                  <div style={sectionHeadingStyle}>{group.title}</div>
                   {group.list.map((exp) => (
                     <div key={exp.id} style={{ marginTop: isCompact ? '5px' : '7px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
@@ -560,19 +657,7 @@ export function A4ResumeCanvas({
           {/* Other */}
           {resume.other.length > 0 && (
             <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div
-                style={{
-                  fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-                  fontSize: isCompact ? '14px' : '15px',
-                  fontWeight: 700,
-                  color: accent,
-                  borderBottom: isTechClean ? `1.5px solid ${accent}` : '1.2px solid #1a1a1a',
-                  paddingBottom: '2px',
-                  marginBottom: isCompact ? '4px' : '6px',
-                }}
-              >
-                其他经历与课程
-              </div>
+              <div style={sectionHeadingStyle}>其他经历与课程</div>
               <ul style={{ margin: 0, paddingLeft: '18px' }}>
                 {resume.other.map((o, idx) => (
                   <li key={idx} style={{ margin: '2px 0' }}>
@@ -586,19 +671,7 @@ export function A4ResumeCanvas({
           {/* Summary */}
           {resume.summary.length > 0 && (
             <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div
-                style={{
-                  fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-                  fontSize: isCompact ? '14px' : '15px',
-                  fontWeight: 700,
-                  color: accent,
-                  borderBottom: isTechClean ? `1.5px solid ${accent}` : '1.2px solid #1a1a1a',
-                  paddingBottom: '2px',
-                  marginBottom: isCompact ? '4px' : '6px',
-                }}
-              >
-                个人总结
-              </div>
+              <div style={sectionHeadingStyle}>个人总结</div>
               <ul style={{ margin: 0, paddingLeft: '18px' }}>
                 {resume.summary.map((s, idx) => (
                   <li key={idx} style={{ margin: isCompact ? '2px 0' : '3px 0' }}>

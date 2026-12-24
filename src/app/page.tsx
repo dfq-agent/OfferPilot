@@ -39,7 +39,12 @@ import {
   type StructuredResume,
 } from '@/lib/resume-schema';
 import { A4ResumeCanvas, buildA4ResumeHtml } from '@/components/A4ResumeCanvas';
+import {
+  ImportCalibrationModal,
+  type PendingResumeImport,
+} from '@/components/ImportCalibrationModal';
 import { TermChipsBar } from '@/components/TermChipsBar';
+import { buildLatexResumeSource } from '@/lib/latex-export';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import {
   getByokHeaders,
@@ -132,10 +137,12 @@ interface BulletExplainResult {
   keyTerms: Array<{ term: string; plainMeaning: string }>;
 }
 
-const TEMPLATES: Array<{ id: ResumeTemplateId; label: string; desc: string }> = [
-  { id: 'latex-minimal', label: '极简黑白', desc: 'LaTeX 学术工程师感' },
-  { id: 'tech-clean', label: '经典蓝线', desc: '互联网校招高辨识度' },
-  { id: 'compact-geek', label: '紧凑极客', desc: '内容较多时首选单页' },
+const TEMPLATES: Array<{ id: ResumeTemplateId; label: string; desc: string; photoFriendly?: boolean }> = [
+  { id: 'latex-minimal', label: '极简黑白', desc: '仿 LaTeX 学术工程师经典感（1:1 HTML/A4）' },
+  { id: 'tech-clean', label: '经典蓝线', desc: '互联网校招高辨识度款' },
+  { id: 'photo-modern', label: '清爽证件照', desc: '专为带一寸证件照打造的清爽现代版式', photoFriendly: true },
+  { id: 'forest-editorial', label: '墨绿编辑风', desc: '深森林绿质感排版，有无证件照均大气', photoFriendly: true },
+  { id: 'compact-geek', label: '紧凑极客', desc: '内容较多时首选高密度单页' },
 ];
 
 export default function ResumeStudioPage() {
@@ -151,8 +158,9 @@ export default function ResumeStudioPage() {
   const [bannerMsg, setBannerMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState('');
 
-  // 文件上传 / 导入
+  // 文件上传 / 导入与导入前分块校准
   const [uploading, setUploading] = useState(false);
+  const [pendingImport, setPendingImport] = useState<PendingResumeImport | null>(null);
   const [pasteMode, setPasteMode] = useState(false);
   const [pasteRawText, setPasteRawText] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -329,7 +337,7 @@ export default function ResumeStudioPage() {
     }
   };
 
-  // 上传 PDF / Word / TXT / MD（含双栏坐标防错位解析）
+  // 上传 PDF / Word / TXT / MD（AI 零编造清洗 + 双栏还原 + 导入前分块归属校准）
   const handleFileUpload = async (file: File) => {
     setUploading(true);
     try {
@@ -337,25 +345,46 @@ export default function ResumeStudioPage() {
       fd.append('file', file);
       const parseRes = await fetch('/api/resume/parse-file', {
         method: 'POST',
+        headers: { ...getByokHeaders(byok) },
         body: fd,
       });
       const parsed = await parseRes.json();
       if (!parseRes.ok) throw new Error(parsed.error || '文件解析失败');
 
-      const charCount = (parsed.text || '').length;
-      const twoColNote = parsed.detectedTwoColumn ? '（已自动识别双栏排版并还原左右阅读顺序）' : '';
-      await createDocumentFromPayload(
-        {
-          title: file.name.replace(/\.[^.]+$/, '').slice(0, 60),
-          data: parsed.structured,
-          githubUrl: parsed.structured?.profile?.github || '',
-        },
-        `已 0 丢字导入「${file.name}」（提取 ${charCount} 字）${twoColNote}`
-      );
+      setPendingImport({
+        fileName: file.name,
+        rawText: String(parsed.text || ''),
+        aiStructured: parsed.structured as StructuredResume,
+        initialBlocks: Array.isArray(parsed.blocks) ? parsed.blocks : [],
+        usedAiStructuring: Boolean(parsed.usedAiStructuring),
+        detectedTwoColumn: Boolean(parsed.detectedTwoColumn),
+        pageCount: Number(parsed.pageCount || 1),
+      });
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '简历上传失败');
+    } finally {
       setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleConfirmCalibratedImport = async (
+    finalResume: StructuredResume,
+    modeLabel: string
+  ) => {
+    if (!pendingImport) return;
+    const fileName = pendingImport.fileName;
+    const charCount = pendingImport.rawText.length;
+    const twoColNote = pendingImport.detectedTwoColumn ? ' · 已还原双栏顺序' : '';
+    await createDocumentFromPayload(
+      {
+        title: fileName.replace(/\.[^.]+$/, '').slice(0, 60),
+        data: finalResume,
+        githubUrl: finalResume.profile?.github || '',
+      },
+      `已导入「${fileName}」（${modeLabel} · 提取 ${charCount} 字${twoColNote}）`
+    );
+    setPendingImport(null);
   };
 
   // 上传证件照（本地 Canvas 压缩至 240x320，绝不撑爆数据库）
@@ -415,6 +444,20 @@ export default function ResumeStudioPage() {
     a.click();
     URL.revokeObjectURL(url);
     flash('ok', '已下载可编辑 HTML（双击用浏览器打开即可直接改字并 Ctrl+P 另存无水印 PDF）');
+  };
+
+  const handleDownloadLatex = () => {
+    if (!doc || !displayedResume) return;
+    const tex = buildLatexResumeSource(displayedResume);
+    const blob = new Blob([tex], { type: 'application/x-tex;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const suffix = activeVariant ? `-${activeVariant.companyName}` : '';
+    a.download = `${displayedResume.profile.name || '简历'}${suffix}.tex`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash('ok', '已导出 LaTeX (.tex) 源码！可直接上传 Overleaf 并选 XeLaTeX 编译器编译');
   };
 
   // 一键无损压回 1 页 A4
@@ -885,6 +928,13 @@ export default function ResumeStudioPage() {
             </div>
           )}
         </div>
+
+        <ImportCalibrationModal
+          pending={pendingImport}
+          confirming={uploading}
+          onCancel={() => setPendingImport(null)}
+          onConfirm={handleConfirmCalibratedImport}
+        />
       </div>
     );
   }
@@ -986,6 +1036,16 @@ export default function ResumeStudioPage() {
           >
             <Download className="h-4 w-4 text-slate-500 dark:text-slate-400" />
             <span className="hidden sm:inline">可编辑 HTML</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadLatex}
+            className="minimal-btn-secondary flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium"
+            title="导出标准中文 LaTeX (.tex) 源码，支持直接上传 Overleaf 用 XeLaTeX 编译"
+          >
+            <FileCode2 className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+            <span className="hidden md:inline">LaTeX (.tex)</span>
           </button>
 
           <button
@@ -2047,7 +2107,7 @@ export default function ResumeStudioPage() {
           {/* 模板切换 + 单页进度条 + 一键压回 1 页 */}
           <div className="minimal-card space-y-3 rounded-2xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {TEMPLATES.map((t) => (
                   <button
                     key={t.id}
@@ -2057,9 +2117,9 @@ export default function ResumeStudioPage() {
                       setDoc(next);
                       scheduleSave(next);
                     }}
-                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
                       doc.templateId === t.id
-                        ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                        ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4] dark:border-[#26916D] dark:bg-[#1F7A5C] dark:text-white'
                         : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                     }`}
                     title={t.desc}
@@ -2069,18 +2129,33 @@ export default function ResumeStudioPage() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const nextDensity = doc.density === 'normal' ? 'compact' : 'normal';
-                  const next = { ...doc, density: nextDensity as 'normal' | 'compact' };
-                  setDoc(next);
-                  scheduleSave(next);
-                }}
-                className="minimal-btn-secondary rounded-xl px-3 py-1.5 text-xs font-medium"
-              >
-                间距：{doc.density === 'compact' ? '紧凑单页' : '标准舒适'}
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#CBE0D5] bg-[#EBF4F0] px-2.5 py-1.5 text-xs font-semibold text-[#0F3D2E] transition hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+                  title="支持一寸证件照自动压缩嵌入，推荐搭配「清爽证件照」或「墨绿编辑风」模板"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  {doc.data.profile.photoDataUrl ? '换证件照' : '加证件照'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextDensity = doc.density === 'normal' ? 'compact' : 'normal';
+                    const next = { ...doc, density: nextDensity as 'normal' | 'compact' };
+                    setDoc(next);
+                    scheduleSave(next);
+                  }}
+                  className="minimal-btn-secondary rounded-xl px-2.5 py-1.5 text-xs font-medium"
+                >
+                  间距：{doc.density === 'compact' ? '紧凑' : '舒适'}
+                </button>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[#65786E] dark:text-[#889E94]">
+              右侧为 1:1 HTML/A4 实时打印画布（支持直出 1 页 PDF、可编辑 HTML 及 Overleaf 专用 .tex 源码）
             </div>
 
             {/* 1 页 A4 占用百分比预警条 */}
@@ -2136,6 +2211,7 @@ export default function ResumeStudioPage() {
             templateId={doc.templateId}
             density={doc.density}
             onPageUsageChange={setPageUsagePct}
+            onRequestPhotoUpload={() => photoInputRef.current?.click()}
           />
         </div>
       </div>
@@ -2528,6 +2604,13 @@ export default function ResumeStudioPage() {
           </div>
         </div>
       )}
+      {/* 导入前分块归属校准弹窗 */}
+      <ImportCalibrationModal
+        pending={pendingImport}
+        confirming={uploading}
+        onCancel={() => setPendingImport(null)}
+        onConfirm={handleConfirmCalibratedImport}
+      />
     </div>
   );
 }

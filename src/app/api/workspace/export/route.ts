@@ -99,7 +99,13 @@ export async function POST(req: Request) {
         data: {
           userId: user.id,
           title: String(d.title || '导入的简历').slice(0, 80),
-          templateId: ['latex-minimal', 'tech-clean', 'compact-geek'].includes(d.templateId)
+          templateId: [
+            'latex-minimal',
+            'tech-clean',
+            'compact-geek',
+            'photo-modern',
+            'forest-editorial',
+          ].includes(d.templateId)
             ? d.templateId
             : 'latex-minimal',
           density: d.density === 'compact' ? 'compact' : 'normal',
@@ -133,7 +139,10 @@ export async function POST(req: Request) {
       await prisma.defenseClaim.create({
         data: {
           userId: user.id,
-          sourceType: c.sourceType === 'real_interview' ? 'real_interview' : 'resume',
+          sourceType:
+            c.sourceType === 'real_interview' || c.sourceType === 'study_note'
+              ? c.sourceType
+              : 'resume',
           section: String(c.section || '项目经历').slice(0, 40),
           claimText: String(c.claimText).slice(0, 800),
           status: ['unverified', 'shaky', 'defended'].includes(c.status) ? c.status : 'unverified',

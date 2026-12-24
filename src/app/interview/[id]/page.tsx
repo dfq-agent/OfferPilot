@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   FileCheck2,
+  GraduationCap,
   LifeBuoy,
   Loader2,
   Mic,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { RadarPanel } from '@/components/RadarPanel';
 import { InterviewerInspectorDrawer } from '@/components/InterviewerInspectorDrawer';
+import { InterviewTutorDrawer } from '@/components/InterviewTutorDrawer';
 import { TermChipsBar } from '@/components/TermChipsBar';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import {
@@ -139,6 +141,9 @@ export default function InterviewRoomPage() {
   const [stageNotice, setStageNotice] = useState('');
   const [claimDefendedBanner, setClaimDefendedBanner] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(false);
+  const [tutorFocusQuestion, setTutorFocusQuestion] = useState('');
+  const [sessionNotesCount, setSessionNotesCount] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
 
@@ -236,7 +241,15 @@ export default function InterviewRoomPage() {
   };
 
   useEffect(() => {
-    if (sessionId) loadData();
+    if (sessionId) {
+      loadData();
+      fetch(`/api/notes?sessionId=${encodeURIComponent(sessionId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (Array.isArray(d?.notes)) setSessionNotesCount(d.notes.length);
+        })
+        .catch(() => {});
+    }
   }, [sessionId]);
 
   useEffect(() => {
@@ -791,6 +804,26 @@ export default function InterviewRoomPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const latestQ =
+                [...session.messages].reverse().find((m) => m.role === 'assistant')?.content || '';
+              setTutorFocusQuestion(latestQ);
+              setTutorOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0F3D2E]/30 bg-[#EBF4F0] px-3.5 py-2 text-xs font-bold text-[#0F3D2E] transition hover:bg-[#DCECE5] dark:border-[#26916D]/50 dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]"
+            title="私下追问旁听 AI 助教并一键整理成面试笔记，不影响面试官评分"
+          >
+            <GraduationCap className="h-4 w-4" />
+            旁听 AI 助教 & 笔记
+            {sessionNotesCount > 0 && (
+              <span className="rounded-full bg-[#0F3D2E] px-1.5 py-0.5 text-[10px] font-bold text-[#E8F7B4] dark:bg-[#26916D] dark:text-white">
+                {sessionNotesCount}
+              </span>
+            )}
+          </button>
+
           <Link
             href="/learn?tab=algo"
             className="minimal-btn-secondary hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold sm:inline-flex"
@@ -1001,12 +1034,23 @@ export default function InterviewRoomPage() {
                       : ''}
                   </div>
                   {m.role === 'assistant' && m.content && (
-                    <div className="mt-1.5 max-w-[92%] px-1">
+                    <div className="mt-1.5 flex max-w-[92%] flex-wrap items-center gap-2 px-1">
                       <TermChipsBar
                         text={m.content}
                         limit={3}
                         label="面试官说的词没听懂？点一下 15 秒秒懂："
                       />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTutorFocusQuestion(m.content);
+                          setTutorOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#CBE0D5] bg-[#EBF4F0] px-2.5 py-0.5 text-[11px] font-bold text-[#0F3D2E] transition hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+                      >
+                        <GraduationCap className="h-3 w-3" />
+                        问旁听助教这道题 & 记笔记
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1071,15 +1115,30 @@ export default function InterviewRoomPage() {
             {/* 底部输入栏 */}
             <div className="space-y-2 pt-2">
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                <button
-                  type="button"
-                  disabled={rescuing || streaming}
-                  onClick={handleRequestRescue}
-                  className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-40 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
-                >
-                  {rescuing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LifeBuoy className="h-3.5 w-3.5" />}
-                  {rescuing ? '正在生成 3 句大白话救命卡...' : '我卡壳了 · 教我 3 句大白话'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={rescuing || streaming}
+                    onClick={handleRequestRescue}
+                    className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-40 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                  >
+                    {rescuing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LifeBuoy className="h-3.5 w-3.5" />}
+                    {rescuing ? '正在生成 3 句大白话救命卡...' : '我卡壳了 · 教我 3 句大白话'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const latestQ =
+                        [...session.messages].reverse().find((m) => m.role === 'assistant')?.content || '';
+                      setTutorFocusQuestion(latestQ);
+                      setTutorOpen(true);
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl border border-[#CBE0D5] bg-[#EBF4F0] px-3 py-1.5 text-xs font-bold text-[#0F3D2E] transition hover:bg-[#DCECE5] dark:border-[#1F7A5C]/45 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+                  >
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    问旁听助教（不扣分 · 存笔记）
+                  </button>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   {recording ? (
@@ -1358,6 +1417,24 @@ export default function InterviewRoomPage() {
         nextDirective={nextDirective}
         evidenceToCite={evidenceToCite}
         traces={session.agentTrace}
+      />
+
+      {/* 右侧旁听 AI 助教 & 个人面试笔记抽屉 */}
+      <InterviewTutorDrawer
+        open={tutorOpen}
+        onClose={() => setTutorOpen(false)}
+        sessionId={session.id}
+        focusQuestion={
+          tutorFocusQuestion ||
+          [...session.messages].reverse().find((m) => m.role === 'assistant')?.content ||
+          ''
+        }
+        companyAndRole={
+          session.repoContext?.__sessionMeta?.companyName
+            ? `${session.repoContext.__sessionMeta.companyName} · ${session.targetRole}`
+            : session.targetRole
+        }
+        onNoteSaved={() => setSessionNotesCount((c) => c + 1)}
       />
     </div>
   );

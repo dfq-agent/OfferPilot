@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
+  BookmarkPlus,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   FilePenLine,
@@ -13,6 +15,7 @@ import {
   History,
   Loader2,
   Mic,
+  NotebookPen,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -20,9 +23,11 @@ import {
   buildDebriefHtmlReport,
   type HighlightedPhrase,
   type InterviewReviewReport,
+  type SideBySideQuestionReview,
 } from '@/lib/review-types';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { getByokHeaders } from '@/lib/client-settings';
+import type { StudyNote } from '@/lib/study-notes';
 
 const SAMPLE_TRANSCRIPT = `面试官：先花一分钟简单介绍一下你自己，重点讲一个最贴合我们 AI Agent 实习岗的项目吧。
 我：面试官你好，我是某某大学软件工程大四的，平时成绩还行，学过数据结构、计算机网络这些课。我性格挺开朗的，学习能力和抗压能力都很强。之前用 AI 工具帮自己写过一个求职助手项目，里面做了很多功能，用了大模型、提示词还有数据库，感觉效果还挺不错的，很希望有机会加入贵公司边学边干。
@@ -98,6 +103,9 @@ function ReviewStudioContent() {
   const [analyzing, setAnalyzing] = useState(false);
   const [errMsg, setErrMsg] = useState('');
   const [copiedId, setCopiedId] = useState('');
+  const [sessionNotes, setSessionNotes] = useState<StudyNote[]>([]);
+  const [savingNoteId, setSavingNoteId] = useState('');
+  const [savedNoteMap, setSavedNoteMap] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     refreshRecentSessions();
@@ -110,6 +118,63 @@ function ReviewStudioContent() {
       setSelectedSessionId(qsSession);
     }
   }, [searchParams, activeTarget, refreshRecentSessions]);
+
+  // 联动拉取本场模拟面试中随手记下的旁听助教笔记
+  useEffect(() => {
+    const sid = latestReview?.sessionId || selectedSessionId;
+    if (!sid) {
+      setSessionNotes([]);
+      return;
+    }
+    fetch(`/api/notes?sessionId=${encodeURIComponent(sid)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.notes)) setSessionNotes(d.notes);
+      })
+      .catch(() => {});
+  }, [latestReview?.sessionId, selectedSessionId]);
+
+  const handleSaveQuestionToNotes = async (q: SideBySideQuestionReview) => {
+    if (!latestReview || savingNoteId) return;
+    setSavingNoteId(q.id);
+    try {
+      const plainLines = [
+        `面试官真实考察点：${q.interviewerIntent}`,
+        q.whatsWrong.length > 0 ? `上次失分原因：${q.whatsWrong.join('；')}` : '',
+        q.whatChanged.length > 0 ? `核心改法：${q.whatChanged.join('；')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          title: q.topic,
+          category: '项目深挖与架构',
+          company: `${latestReview.company} · ${latestReview.role}`.slice(0, 60),
+          plainExplanation: plainLines,
+          spokenScript: q.improvedScript,
+          keyPoints: q.whatChanged.slice(0, 5),
+          followUpTraps: q.whatsWrong.slice(0, 4),
+          tags: [latestReview.company, latestReview.roundLabel].filter(Boolean),
+          sourceSessionId: latestReview.sessionId || '',
+          sourceQuestion: q.topic,
+          origin: 'review',
+          status: q.rating === 'good' ? 'shaky' : 'unverified',
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSavedNoteMap((prev) => ({ ...prev, [q.id]: true }));
+        if (data?.note && latestReview.sessionId) {
+          setSessionNotes((prev) => [data.note, ...prev.filter((n) => n.id !== data.note.id)]);
+        }
+      }
+    } finally {
+      setSavingNoteId('');
+    }
+  };
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -361,6 +426,39 @@ function ReviewStudioContent() {
         </div>
       </form>
 
+      {/* 联动展示：本场模拟面试随手记下的旁听助教笔记 */}
+      {sessionNotes.length > 0 && (
+        <div className="minimal-card space-y-3 rounded-3xl border-[#CBE0D5] bg-[#EBF4F0]/45 p-5 dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/12">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#0F3D2E] dark:text-[#9DE0C3]">
+              <NotebookPen className="h-4.5 w-4.5" />
+              本场面试已沉淀 {sessionNotes.length} 条个人学习笔记（与旁听助教自动联动）
+            </div>
+            <Link
+              href="/prep?tab=notes"
+              className="text-xs font-bold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
+            >
+              去第 3 步「我的面试笔记」集中复习 →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {sessionNotes.slice(0, 4).map((note) => (
+              <div
+                key={note.id}
+                className="rounded-2xl border border-[#DCE5DF] bg-white p-3.5 text-xs dark:border-[#243D35] dark:bg-[#14221D]"
+              >
+                <div className="font-bold text-[#14261E] dark:text-white">{note.title}</div>
+                {note.spokenScript && (
+                  <p className="mt-1.5 line-clamp-2 leading-relaxed text-[#5A6B62] dark:text-[#9DB2A7]">
+                    {note.spokenScript}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 左右对照复盘正文 */}
       {latestReview && (
         <div className="space-y-6">
@@ -435,17 +533,38 @@ function ReviewStudioContent() {
                     </span>
                     <h3 className="text-base font-bold text-[#14261E] dark:text-white">{q.topic}</h3>
                   </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-bold ${
-                      q.rating === 'good'
-                        ? 'bg-[#EBF4F0] text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
-                        : q.rating === 'critical'
-                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
-                        : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
-                    }`}
-                  >
-                    {q.rating === 'good' ? '答得不错' : q.rating === 'critical' ? '关键失分' : '待加强'}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingNoteId === q.id || savedNoteMap[q.id]}
+                      onClick={() => handleSaveQuestionToNotes(q)}
+                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                        savedNoteMap[q.id]
+                          ? 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
+                          : 'border-[#DCE5DF] bg-white text-[#0F3D2E] hover:bg-[#EBF4F0] dark:border-[#243D35] dark:bg-[#14221D] dark:text-[#9DE0C3]'
+                      }`}
+                    >
+                      {savingNoteId === q.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : savedNoteMap[q.id] ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <BookmarkPlus className="h-3.5 w-3.5" />
+                      )}
+                      {savedNoteMap[q.id] ? '已存入我的笔记' : '存入我的面试笔记'}
+                    </button>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        q.rating === 'good'
+                          ? 'bg-[#EBF4F0] text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
+                          : q.rating === 'critical'
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                          : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300'
+                      }`}
+                    >
+                      {q.rating === 'good' ? '答得不错' : q.rating === 'critical' ? '关键失分' : '待加强'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="rounded-xl bg-[#F7F6F1] px-4 py-2.5 text-xs text-[#3D5248] dark:bg-[#182823] dark:text-[#C5D4CD]">

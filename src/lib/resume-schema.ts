@@ -45,7 +45,14 @@ export const StructuredResumeSchema = z.object({
 });
 
 export type StructuredResume = z.infer<typeof StructuredResumeSchema>;
-export type ResumeTemplateId = 'latex-minimal' | 'tech-clean' | 'compact-geek';
+export const RESUME_TEMPLATE_IDS = [
+  'latex-minimal',
+  'tech-clean',
+  'compact-geek',
+  'photo-modern',
+  'forest-editorial',
+] as const;
+export type ResumeTemplateId = (typeof RESUME_TEMPLATE_IDS)[number];
 
 export interface StructuredTrackPreset {
   id: string;
@@ -80,13 +87,21 @@ export function parseRawTextToStructuredResume(
   const githubMatch = rawText.match(/https?:\/\/github\.com\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)?/i);
   const siteMatch = rawText.match(/https?:\/\/(?!github\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}[^\s)）]*/i);
 
-  // 识别姓名（首行或“姓名：xxx”）
+  // 识别姓名（首行或“姓名：xxx”，兼容“姓名 | 意向 | 电话”宽行页眉）
   let name = '';
   const explicitName = rawText.match(/姓名[：:]\s*([^\s|｜,，]+)/);
   if (explicitName) {
     name = explicitName[1];
-  } else if (lines[0] && lines[0].length <= 24 && !/[:：@http]/.test(lines[0])) {
-    name = lines[0].split(/[|｜·\s]/)[0] || '';
+  } else if (lines[0]) {
+    const firstToken = (lines[0].split(/[|｜·/\s]/)[0] || '').trim();
+    if (
+      firstToken.length >= 2 &&
+      firstToken.length <= 16 &&
+      !/[:：@http\d]/.test(firstToken) &&
+      !/(简历|求职|意向|教育|技能|实习|项目|个人)/.test(firstToken)
+    ) {
+      name = firstToken;
+    }
   }
 
   let targetRole = hintRole.trim();

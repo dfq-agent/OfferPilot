@@ -9,15 +9,17 @@ import {
   Compass,
   ListChecks,
   Loader2,
+  NotebookPen,
   ShieldAlert,
   Target,
 } from 'lucide-react';
 import DefenseLedgerPage from '@/app/defense/page';
 import LearnPage from '@/app/learn/page';
+import { StudyNotesPanel } from '@/components/StudyNotesPanel';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { saveLearnUiState } from '@/lib/client-settings';
 
-type PrepTab = 'defense' | 'bagu' | 'algo';
+type PrepTab = 'defense' | 'bagu' | 'algo' | 'notes';
 
 function PrepHubContent() {
   const searchParams = useSearchParams();
@@ -26,7 +28,7 @@ function PrepHubContent() {
 
   useEffect(() => {
     const q = searchParams.get('tab');
-    if (q === 'defense' || q === 'bagu' || q === 'algo') {
+    if (q === 'defense' || q === 'bagu' || q === 'algo' || q === 'notes') {
       setTab(q);
       if (q === 'bagu' || q === 'algo') {
         saveLearnUiState({ tab: q });
@@ -47,7 +49,7 @@ function PrepHubContent() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-block rounded-full bg-[#EBF4F0] px-3 py-1 text-xs font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
-            STEP 03 · 面试准备（考情 · 防穿帮 · 八股 · 刷题）
+            STEP 03 · 面试准备（考情 · 防穿帮 · 八股 · 刷题 · 个人笔记）
           </span>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#14261E] dark:text-white">
             上场前把简历漏洞、高频八股和必刷题一次扫清
@@ -114,6 +116,18 @@ function PrepHubContent() {
           <ListChecks className="h-4 w-4" />
           ③ 力扣 / 牛客刷题打卡
         </button>
+        <button
+          type="button"
+          onClick={() => switchTab('notes')}
+          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            tab === 'notes'
+              ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C] dark:text-white'
+              : 'text-[#3D5248] hover:text-[#14261E] dark:text-[#C5D4CD] dark:hover:text-white'
+          }`}
+        >
+          <NotebookPen className="h-4 w-4" />
+          ④ 我的面试笔记
+        </button>
       </div>
 
       {/* 内容区 */}
@@ -121,6 +135,7 @@ function PrepHubContent() {
         {tab === 'defense' && <DefenseLedgerPage />}
         {tab === 'bagu' && <LearnPage key="prep-bagu" />}
         {tab === 'algo' && <LearnPage key="prep-algo" />}
+        {tab === 'notes' && <StudyNotesPanel />}
       </div>
     </div>
   );

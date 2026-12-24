@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getOrCreateSessionUser } from '@/lib/auth';
-import { StructuredResumeSchema } from '@/lib/resume-schema';
+import { RESUME_TEMPLATE_IDS, StructuredResumeSchema } from '@/lib/resume-schema';
 
 const PatchDocSchema = z.object({
   title: z.string().min(1).max(80).optional(),
-  templateId: z.enum(['latex-minimal', 'tech-clean', 'compact-geek']).optional(),
+  templateId: z.enum(RESUME_TEMPLATE_IDS).optional(),
   density: z.enum(['normal', 'compact']).optional(),
   githubUrl: z.string().max(300).optional(),
   data: StructuredResumeSchema.optional(),
