@@ -1,4 +1,4 @@
-import type { StructuredResume } from '@/lib/resume-schema';
+import { isDuplicateProfileLine, type StructuredResume } from '@/lib/resume-schema';
 
 const LATEX_ESCAPE_MAP: Record<string, string> = {
   '\\': '\\textbackslash{}',
@@ -94,15 +94,6 @@ export function buildLatexResumeSource(resume: StructuredResume): string {
     lines.push('');
   }
 
-  const validSkills = resume.skills.filter((s) => s.items.trim());
-  if (validSkills.length > 0) {
-    lines.push('\\section{技术能力}', '\\begin{itemize}');
-    for (const s of validSkills) {
-      lines.push(`  \\item \\textbf{${escapeLatex(s.category)}：}${escapeLatex(s.items)}`);
-    }
-    lines.push('\\end{itemize}', '');
-  }
-
   const renderExpSection = (
     title: string,
     list: StructuredResume['experiences']
@@ -142,18 +133,29 @@ export function buildLatexResumeSource(resume: StructuredResume): string {
     resume.experiences.filter((e) => e.type !== 'internship')
   );
 
-  if (resume.other.length > 0) {
-    lines.push('\\section{其他经历与奖项}', '\\begin{itemize}');
-    for (const o of resume.other) {
-      lines.push(`  \\item ${escapeLatex(o)}`);
+  const validSkills = resume.skills.filter((s) => s.items.trim());
+  if (validSkills.length > 0) {
+    lines.push('\\section{专业技术}', '\\begin{itemize}');
+    for (const s of validSkills) {
+      lines.push(`  \\item \\textbf{${escapeLatex(s.category)}：}${escapeLatex(s.items)}`);
     }
     lines.push('\\end{itemize}', '');
   }
 
-  if (resume.summary.length > 0) {
+  const validSummary = resume.summary.filter((s) => s.trim());
+  if (validSummary.length > 0) {
     lines.push('\\section{个人总结}', '\\begin{itemize}');
-    for (const s of resume.summary) {
+    for (const s of validSummary) {
       lines.push(`  \\item ${formatBulletLatex(s)}`);
+    }
+    lines.push('\\end{itemize}', '');
+  }
+
+  const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));
+  if (validOther.length > 0) {
+    lines.push('\\section{其他}', '\\begin{itemize}');
+    for (const o of validOther) {
+      lines.push(`  \\item ${escapeLatex(o)}`);
     }
     lines.push('\\end{itemize}', '');
   }

@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import type { ResumeTemplateId, StructuredResume } from '@/lib/resume-schema';
+import {
+  isDuplicateProfileLine,
+  type ResumeTemplateId,
+  type StructuredResume,
+} from '@/lib/resume-schema';
 
 function escapeHtml(text: string): string {
   return text
@@ -162,6 +166,9 @@ export function buildA4ResumeHtml(
 
   const internships = resume.experiences.filter((e) => e.type === 'internship');
   const projects = resume.experiences.filter((e) => e.type !== 'internship');
+  const validSkills = resume.skills.filter((s) => s.items.trim());
+  const validSummary = resume.summary.filter((s) => s.trim());
+  const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -288,13 +295,15 @@ export function buildA4ResumeHtml(
         : ''
     }
 
+    ${renderExperiences(internships, '实习经历')}
+    ${renderExperiences(projects, '项目经历')}
+
     ${
-      resume.skills.length > 0
+      validSkills.length > 0
         ? `<section class="sec">
-            <h2 class="sec-title">技术能力</h2>
+            <h2 class="sec-title">专业技术</h2>
             <ul class="bullets">
-              ${resume.skills
-                .filter((s) => s.items.trim())
+              ${validSkills
                 .map(
                   (s) =>
                     `<li><strong>${escapeHtml(s.category)}：</strong>${escapeHtml(s.items)}</li>`
@@ -305,26 +314,23 @@ export function buildA4ResumeHtml(
         : ''
     }
 
-    ${renderExperiences(internships, '实习经历')}
-    ${renderExperiences(projects, '项目经历')}
-
     ${
-      resume.other.length > 0
+      validSummary.length > 0
         ? `<section class="sec">
-            <h2 class="sec-title">其他经历与奖项</h2>
+            <h2 class="sec-title">个人总结</h2>
             <ul class="bullets">
-              ${resume.other.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}
+              ${validSummary.map((s) => `<li>${formatBulletBoldHtml(s)}</li>`).join('')}
             </ul>
           </section>`
         : ''
     }
 
     ${
-      resume.summary.length > 0
+      validOther.length > 0
         ? `<section class="sec">
-            <h2 class="sec-title">个人总结</h2>
+            <h2 class="sec-title">其他</h2>
             <ul class="bullets">
-              ${resume.summary.map((s) => `<li>${formatBulletBoldHtml(s)}</li>`).join('')}
+              ${validOther.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}
             </ul>
           </section>`
         : ''
@@ -397,6 +403,9 @@ export function A4ResumeCanvas({
   const headerLeft = Boolean(p.photoDataUrl) || theme.leftAlignHeader;
   const internships = resume.experiences.filter((e) => e.type === 'internship');
   const projects = resume.experiences.filter((e) => e.type !== 'internship');
+  const validSkills = resume.skills.filter((s) => s.items.trim());
+  const validSummary = resume.summary.filter((s) => s.trim());
+  const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));
 
   const sectionHeadingStyle: React.CSSProperties = {
     fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
@@ -594,24 +603,7 @@ export function A4ResumeCanvas({
             </div>
           )}
 
-          {/* Skills */}
-          {resume.skills.length > 0 && (
-            <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div style={sectionHeadingStyle}>技术能力</div>
-              <ul style={{ margin: 0, paddingLeft: '18px' }}>
-                {resume.skills
-                  .filter((s) => s.items.trim())
-                  .map((s) => (
-                    <li key={s.id} style={{ margin: isCompact ? '2px 0' : '3.5px 0' }}>
-                      <strong style={{ fontWeight: 700 }}>{s.category}：</strong>
-                      {s.items}
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Internships & Projects */}
+          {/* 2. Internships & Projects */}
           {[
             { title: '实习经历', list: internships },
             { title: '项目经历', list: projects },
@@ -656,28 +648,43 @@ export function A4ResumeCanvas({
               )
           )}
 
-          {/* Other */}
-          {resume.other.length > 0 && (
+          {/* 3. Skills */}
+          {validSkills.length > 0 && (
             <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div style={sectionHeadingStyle}>其他经历与课程</div>
+              <div style={sectionHeadingStyle}>专业技术</div>
               <ul style={{ margin: 0, paddingLeft: '18px' }}>
-                {resume.other.map((o, idx) => (
-                  <li key={idx} style={{ margin: '2px 0' }}>
-                    {o}
+                {validSkills.map((s) => (
+                  <li key={s.id} style={{ margin: isCompact ? '2px 0' : '3.5px 0' }}>
+                    <strong style={{ fontWeight: 700 }}>{s.category}：</strong>
+                    {s.items}
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          {/* Summary */}
-          {resume.summary.length > 0 && (
+          {/* 4. Summary */}
+          {validSummary.length > 0 && (
             <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
               <div style={sectionHeadingStyle}>个人总结</div>
               <ul style={{ margin: 0, paddingLeft: '18px' }}>
-                {resume.summary.map((s, idx) => (
+                {validSummary.map((s, idx) => (
                   <li key={idx} style={{ margin: isCompact ? '2px 0' : '3px 0' }}>
                     {renderBoldPrefix(s)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Other (only non-duplicate items) */}
+          {validOther.length > 0 && (
+            <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
+              <div style={sectionHeadingStyle}>其他</div>
+              <ul style={{ margin: 0, paddingLeft: '18px' }}>
+                {validOther.map((o, idx) => (
+                  <li key={idx} style={{ margin: '2px 0' }}>
+                    {o}
                   </li>
                 ))}
               </ul>

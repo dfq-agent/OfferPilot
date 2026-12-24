@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  cleanResumeBloat,
   STRUCTURED_PRESETS,
   structuredResumeToPlainText,
   type ResumeTemplateId,
@@ -1224,18 +1225,38 @@ export default function ResumeStudioPage() {
           {/* TAB 1：结构化编辑简历 */}
           {leftTab === 'edit' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500 dark:text-slate-400">
                 <span>
                   {activeVariant
                     ? '当前编辑区修改的是「母版简历」，切回「母版简历」即可实时看改字效果'
-                    : '左侧修改右侧 1:1 A4 实时生效 · 不懂 AI 写的简历句？点每条下方的「💡 帮我讲透这句」'}
+                    : '按「1.基本信息 → 2.实习与项目 → 3.技术 → 4.个人总结」排布，没填的板块自动隐藏'}
                 </span>
-                <span className="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
-                  {saveState === 'saving' ? '正在自动保存...' : saveState === 'saved' ? '✓ 已自动保存' : ''}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!doc) return;
+                      const { cleaned, removedCount } = cleanResumeBloat(doc.data);
+                      updateMasterData(() => cleaned);
+                      flash(
+                        'ok',
+                        removedCount > 0
+                          ? `已一键清理 ${removedCount} 处冗余内容（项目背景/占位符/重复个人信息）`
+                          : '当前简历已经很干净，没有重复个人信息或项目背景长段'
+                      );
+                    }}
+                    className="rounded-lg border border-[#CBE0D5] bg-[#EBF4F0] px-2.5 py-1 text-[11px] font-bold text-[#0F3D2E] transition hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+                    title="一键删掉「项目背景：」长段、[待实测]占位符和重复个人信息，绝不编造新内容"
+                  >
+                    一键删项目背景与重复项
+                  </button>
+                  <span className="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
+                    {saveState === 'saving' ? '正在自动保存...' : saveState === 'saved' ? '✓ 已自动保存' : ''}
+                  </span>
+                </div>
               </div>
 
-              {/* 基本信息 + 证件照 */}
+              {/* 1. 基本信息与教育背景 */}
               <div className="minimal-card space-y-3 rounded-2xl p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white">1. 基本信息</h2>
@@ -1299,7 +1320,7 @@ export default function ResumeStudioPage() {
                     onChange={(e) =>
                       updateMasterData((p) => ({ ...p, profile: { ...p.profile, city: e.target.value } }))
                     }
-                    placeholder="意向城市（如：杭州 / 北京 / 上海）"
+                    placeholder="意向城市（选填）"
                     className="minimal-input rounded-xl px-3 py-2 text-sm"
                   />
                   <input
@@ -1307,7 +1328,7 @@ export default function ResumeStudioPage() {
                     onChange={(e) =>
                       updateMasterData((p) => ({ ...p, profile: { ...p.profile, github: e.target.value } }))
                     }
-                    placeholder="GitHub 主页或项目链接（选填）"
+                    placeholder="GitHub 链接（选填）"
                     className="minimal-input rounded-xl px-3 py-2 text-sm"
                   />
                 </div>
@@ -1316,91 +1337,91 @@ export default function ResumeStudioPage() {
                   onChange={(e) =>
                     updateMasterData((p) => ({ ...p, profile: { ...p.profile, website: e.target.value } }))
                   }
-                  placeholder="在线演示 / 博客链接（选填，有可访问链接对无实习同学极度加分）"
+                  placeholder="在线演示 / 博客链接（选填）"
                   className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
                 />
-              </div>
 
-              {/* 教育背景 */}
-              <div className="minimal-card space-y-3 rounded-2xl p-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">2. 教育背景</h2>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateMasterData((p) => ({
-                        ...p,
-                        education: [
-                          ...p.education,
-                          {
-                            id: `edu-${Date.now()}`,
-                            school: '',
-                            major: '',
-                            degree: '本科',
-                            period: '',
-                            details: '',
-                          },
-                        ],
-                      }))
-                    }
-                    className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    添加学历
-                  </button>
-                </div>
-                {doc.data.education.map((edu, idx) => (
-                  <div
-                    key={edu.id}
-                    className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50"
-                  >
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <input
-                        value={edu.school}
-                        onChange={(e) =>
-                          updateMasterData((p) => ({
-                            ...p,
-                            education: p.education.map((x, i) => (i === idx ? { ...x, school: e.target.value } : x)),
-                          }))
-                        }
-                        placeholder="学校名称"
-                        className="minimal-input rounded-xl px-3 py-2 text-sm"
-                      />
-                      <input
-                        value={edu.period}
-                        onChange={(e) =>
-                          updateMasterData((p) => ({
-                            ...p,
-                            education: p.education.map((x, i) => (i === idx ? { ...x, period: e.target.value } : x)),
-                          }))
-                        }
-                        placeholder="2023.09 – 2027.06"
-                        className="minimal-input rounded-xl px-3 py-2 text-sm"
-                      />
-                      <input
-                        value={edu.major}
-                        onChange={(e) =>
-                          updateMasterData((p) => ({
-                            ...p,
-                            education: p.education.map((x, i) => (i === idx ? { ...x, major: e.target.value } : x)),
-                          }))
-                        }
-                        placeholder="专业（如：计算机科学与技术）"
-                        className="minimal-input rounded-xl px-3 py-2 text-sm"
-                      />
-                      <div className="flex gap-2">
+                {/* 精简教育背景内嵌在基本信息下方（不填就不占版面） */}
+                <div className="space-y-2.5 border-t border-[#ECEAE2] pt-3 dark:border-[#20362F]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#3D5248] dark:text-[#C5D4CD]">
+                      教育背景（精简 1 行即可）
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMasterData((p) => ({
+                          ...p,
+                          education: [
+                            ...p.education,
+                            {
+                              id: `edu-${Date.now()}`,
+                              school: '',
+                              major: '',
+                              degree: '本科',
+                              period: '',
+                              details: '',
+                            },
+                          ],
+                        }))
+                      }
+                      className="flex items-center gap-1 text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      添加学历
+                    </button>
+                  </div>
+                  {doc.data.education.map((edu, idx) => (
+                    <div
+                      key={edu.id}
+                      className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/50"
+                    >
+                      <div className="grid grid-cols-2 gap-2">
                         <input
-                          value={edu.degree}
+                          value={edu.school}
                           onChange={(e) =>
                             updateMasterData((p) => ({
                               ...p,
-                              education: p.education.map((x, i) => (i === idx ? { ...x, degree: e.target.value } : x)),
+                              education: p.education.map((x, i) => (i === idx ? { ...x, school: e.target.value } : x)),
                             }))
                           }
-                          placeholder="本科/硕士"
-                          className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
+                          placeholder="学校名称"
+                          className="minimal-input rounded-xl px-3 py-1.5 text-sm"
                         />
-                        {doc.data.education.length > 1 && (
+                        <input
+                          value={edu.period}
+                          onChange={(e) =>
+                            updateMasterData((p) => ({
+                              ...p,
+                              education: p.education.map((x, i) => (i === idx ? { ...x, period: e.target.value } : x)),
+                            }))
+                          }
+                          placeholder="2023.09 – 2027.06"
+                          className="minimal-input rounded-xl px-3 py-1.5 text-sm"
+                        />
+                        <input
+                          value={edu.major}
+                          onChange={(e) =>
+                            updateMasterData((p) => ({
+                              ...p,
+                              education: p.education.map((x, i) => (i === idx ? { ...x, major: e.target.value } : x)),
+                            }))
+                          }
+                          placeholder="专业"
+                          className="minimal-input rounded-xl px-3 py-1.5 text-sm"
+                        />
+                        <div className="flex gap-2">
+                          <input
+                            value={edu.degree}
+                            onChange={(e) =>
+                              updateMasterData((p) => ({
+                                ...p,
+                                education: p.education.map((x, i) => (i === idx ? { ...x, degree: e.target.value } : x)),
+                              }))
+                            }
+                            placeholder="本科/硕士"
+                            className="minimal-input w-full rounded-xl px-3 py-1.5 text-sm"
+                          />
                           <button
                             type="button"
                             onClick={() =>
@@ -1409,101 +1430,38 @@ export default function ResumeStudioPage() {
                                 education: p.education.filter((_, i) => i !== idx),
                               }))
                             }
-                            className="rounded-xl border border-slate-200 px-2.5 text-slate-400 hover:border-rose-300 hover:text-rose-600 dark:border-slate-700"
+                            className="rounded-xl border border-slate-200 px-2 text-slate-400 hover:border-rose-300 hover:text-rose-600 dark:border-slate-700"
+                            title="删除此条学历"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
-                        )}
+                        </div>
                       </div>
-                    </div>
-                    <input
-                      value={edu.details}
-                      onChange={(e) =>
-                        updateMasterData((p) => ({
-                          ...p,
-                          education: p.education.map((x, i) => (i === idx ? { ...x, details: e.target.value } : x)),
-                        }))
-                      }
-                      placeholder="英语四六级、绩点（高再写）、主修课程"
-                      className="minimal-input w-full rounded-xl px-3 py-2 text-sm"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              {/* 技术能力 */}
-              <div className="minimal-card space-y-3 rounded-2xl p-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">3. 技术能力</h2>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateMasterData((p) => ({
-                        ...p,
-                        skills: [...p.skills, { id: `skill-${Date.now()}`, category: '新方向', items: '' }],
-                      }))
-                    }
-                    className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    添加分组
-                  </button>
-                </div>
-                {doc.data.skills.map((skill, idx) => (
-                  <div
-                    key={skill.id}
-                    className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/50"
-                  >
-                    <div className="flex gap-2">
                       <input
-                        value={skill.category}
+                        value={edu.details}
                         onChange={(e) =>
                           updateMasterData((p) => ({
                             ...p,
-                            skills: p.skills.map((x, i) => (i === idx ? { ...x, category: e.target.value } : x)),
+                            education: p.education.map((x, i) => (i === idx ? { ...x, details: e.target.value } : x)),
                           }))
                         }
-                        placeholder="分类名"
-                        className="minimal-input w-36 shrink-0 rounded-xl px-3 py-1.5 text-sm font-semibold"
-                      />
-                      <input
-                        value={skill.items}
-                        onChange={(e) =>
-                          updateMasterData((p) => ({
-                            ...p,
-                            skills: p.skills.map((x, i) => (i === idx ? { ...x, items: e.target.value } : x)),
-                          }))
-                        }
-                        placeholder="具体技能描述（用「熟悉 / 了解」，慎用「精通」）"
+                        placeholder="选填：英语四六级等（没有可留空）"
                         className="minimal-input w-full rounded-xl px-3 py-1.5 text-sm"
                       />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateMasterData((p) => ({
-                            ...p,
-                            skills: p.skills.filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="rounded-lg px-2 text-slate-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
                     </div>
-                    <TermChipsBar text={skill.items} limit={4} />
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
-              {/* 实习与项目经历（含逐句大白话吃透器 + 师兄 3 问） */}
+              {/* 2. 实习与项目 */}
               <div className="minimal-card space-y-4 rounded-2xl p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      4. 实习与项目经历（核心防穿帮区）
+                      2. 实习与项目
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      简历句看不懂？点「💡 帮我讲透这句」秒懂人话；写得太虚？点「师兄 3 问」挖出真实细节
+                      直奔主题写你做了什么、用什么实现、结果怎样，不写废话「项目背景」；暂时没有就先留空
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -1559,6 +1517,12 @@ export default function ResumeStudioPage() {
                     </button>
                   </div>
                 </div>
+
+                {doc.data.experiences.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-[#D8D6CB] bg-[#FAF9F5] px-4 py-3 text-xs text-[#65786E] dark:border-[#243D35] dark:bg-[#14221D]">
+                    暂时没有实习或项目就先空着，绝不硬凑；做好一个能讲明白的项目再点右上角「+ 加项目」。
+                  </div>
+                )}
 
                 {doc.data.experiences.map((exp, eIdx) => (
                   <div
@@ -1618,7 +1582,7 @@ export default function ResumeStudioPage() {
                             experiences: p.experiences.map((x, i) => (i === eIdx ? { ...x, role: e.target.value } : x)),
                           }))
                         }
-                        placeholder="角色（如：Android 实习生）"
+                        placeholder="角色（选填）"
                         className="minimal-input rounded-xl px-3 py-1.5 text-sm"
                       />
                       <input
@@ -1645,17 +1609,27 @@ export default function ResumeStudioPage() {
                       />
                     </div>
 
-                    <input
-                      value={exp.summary}
-                      onChange={(e) =>
-                        updateMasterData((p) => ({
-                          ...p,
-                          experiences: p.experiences.map((x, i) => (i === eIdx ? { ...x, summary: e.target.value } : x)),
-                        }))
-                      }
-                      placeholder="一句话简介：解决什么问题、面向什么人（选填）"
-                      className="minimal-input w-full rounded-xl px-3 py-1.5 text-sm"
-                    />
+                    {exp.summary && (
+                      <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">
+                        <span className="flex-1 truncate text-amber-900 dark:text-amber-200">
+                          旧简介：{exp.summary}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateMasterData((p) => ({
+                              ...p,
+                              experiences: p.experiences.map((x, i) =>
+                                i === eIdx ? { ...x, summary: '' } : x
+                              ),
+                            }))
+                          }
+                          className="shrink-0 font-bold text-rose-600 hover:underline"
+                        >
+                          删掉简介
+                        </button>
+                      </div>
+                    )}
 
                     <div className="space-y-2.5 pt-1">
                       {exp.bullets.map((bullet, bIdx) => (
@@ -1664,7 +1638,7 @@ export default function ResumeStudioPage() {
                           className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
                         >
                           <textarea
-                            rows={3}
+                            rows={2}
                             value={bullet}
                             onChange={(e) =>
                               updateMasterData((p) => ({
@@ -1679,12 +1653,11 @@ export default function ResumeStudioPage() {
                                 ),
                               }))
                             }
-                            placeholder="写一句具体做过的事（如：针对 XX 问题，用 XX 实现了 XX，实测结果如何）"
+                            placeholder="简短写清做了什么、怎么实现、效果如何（1-2 行即可）"
                             className="minimal-input w-full rounded-xl p-2.5 text-sm leading-relaxed"
                           />
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {/* 新核心功能：逐句大白话吃透器 */}
                               <button
                                 type="button"
                                 onClick={() => openExplainModal(exp.id, exp.title, bIdx, bullet)}
@@ -1747,7 +1720,7 @@ export default function ResumeStudioPage() {
                             ),
                           }))
                         }
-                        className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                        className="flex items-center gap-1 text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         新增一条要点
@@ -1757,19 +1730,91 @@ export default function ResumeStudioPage() {
                 ))}
               </div>
 
-              {/* 个人总结 */}
+              {/* 3. 技术 */}
+              <div className="minimal-card space-y-3 rounded-2xl p-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">3. 技术</h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateMasterData((p) => ({
+                        ...p,
+                        skills: [...p.skills, { id: `skill-${Date.now()}`, category: '技术方向', items: '' }],
+                      }))
+                    }
+                    className="flex items-center gap-1 text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    添加分组
+                  </button>
+                </div>
+                {doc.data.skills.length === 0 && (
+                  <p className="text-xs text-[#65786E]">暂时没填就不显示；写自己真用过、能答上来的技术即可。</p>
+                )}
+                {doc.data.skills.map((skill, idx) => (
+                  <div
+                    key={skill.id}
+                    className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/50"
+                  >
+                    <div className="flex gap-2">
+                      <input
+                        value={skill.category}
+                        onChange={(e) =>
+                          updateMasterData((p) => ({
+                            ...p,
+                            skills: p.skills.map((x, i) => (i === idx ? { ...x, category: e.target.value } : x)),
+                          }))
+                        }
+                        placeholder="分类名"
+                        className="minimal-input w-32 shrink-0 rounded-xl px-3 py-1.5 text-sm font-semibold"
+                      />
+                      <input
+                        value={skill.items}
+                        onChange={(e) =>
+                          updateMasterData((p) => ({
+                            ...p,
+                            skills: p.skills.map((x, i) => (i === idx ? { ...x, items: e.target.value } : x)),
+                          }))
+                        }
+                        placeholder="只写用过的技术（用「熟悉 / 了解」，不写废话）"
+                        className="minimal-input w-full rounded-xl px-3 py-1.5 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateMasterData((p) => ({
+                            ...p,
+                            skills: p.skills.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="rounded-lg px-2 text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <TermChipsBar text={skill.items} limit={4} />
+                  </div>
+                ))}
+              </div>
+
+              {/* 4. 个人总结 */}
               <div className="minimal-card space-y-2.5 rounded-2xl p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">5. 个人总结（选填，1-2 句即可）</h2>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    4. 个人总结（选填，暂时没有可留空）
+                  </h2>
                   <button
                     type="button"
                     onClick={() => updateMasterData((p) => ({ ...p, summary: [...p.summary, ''] }))}
-                    className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                    className="flex items-center gap-1 text-xs font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     添加一句
                   </button>
                 </div>
+                {doc.data.summary.length === 0 && (
+                  <p className="text-xs text-[#65786E]">空着就不会在简历上占地方，不写套话更清爽。</p>
+                )}
                 {doc.data.summary.map((line, i) => (
                   <div key={i} className="flex gap-2">
                     <input
@@ -1797,6 +1842,41 @@ export default function ResumeStudioPage() {
                   </div>
                 ))}
               </div>
+
+              {/* 仅当旧导入数据残留 other 时显示，方便用户一键彻底清空 */}
+              {doc.data.other.length > 0 && (
+                <div className="minimal-card space-y-2.5 rounded-2xl border-amber-200 bg-amber-50/40 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xs font-bold text-amber-900 dark:text-amber-300">
+                      旧导入残留条目（{doc.data.other.length} 条，重复个人信息已自动屏蔽）
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => updateMasterData((p) => ({ ...p, other: [] }))}
+                      className="text-xs font-bold text-rose-600 hover:underline"
+                    >
+                      一键全部清空
+                    </button>
+                  </div>
+                  {doc.data.other.map((o, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-xs">
+                      <span className="flex-1 truncate text-slate-700 dark:text-slate-300">{o}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateMasterData((p) => ({
+                            ...p,
+                            other: p.other.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="text-rose-600 hover:underline"
+                      >
+                        删除
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

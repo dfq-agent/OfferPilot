@@ -73,8 +73,8 @@ describe('latex-export: Overleaf-ready XeLaTeX generation', () => {
     expect(tex).toContain('\\documentclass[10.5pt,a4paper]{article}');
     expect(tex).toContain('\\usepackage[UTF8]{ctex}');
     expect(tex).toContain('\\section{教育背景}');
-    expect(tex).toContain('\\section{技术能力}');
     expect(tex).toContain('\\section{项目经历}');
+    expect(tex).toContain('\\section{专业技术}');
     expect(tex).toContain('\\end{document}');
   });
 });

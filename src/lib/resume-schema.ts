@@ -250,16 +250,28 @@ export function parseRawTextToStructuredResume(
     .map((l) => l.replace(/^[-•*·\d.、\s]+/, '').trim())
     .filter(Boolean);
 
-  // 未能归类的头部多余行（排除姓名/电话/邮箱/意向）与 other 全保底保留，确保 0 丢字
+  // 未能归类的头部多余行：严格过滤所有姓名/电话/邮箱/意向/城市/GitHub/四六级重复行，绝不再把个人信息写两遍！
   const extraHeader = buckets.header.filter((l, idx) => {
     if (idx === 0 && name && l.includes(name)) return false;
-    if (phoneMatch && l.includes(phoneMatch[1]) && l.length < 70) return false;
-    if (emailMatch && l.includes(emailMatch[0]) && l.length < 70) return false;
-    if (/^(求职意向|意向岗位|目标岗位|姓名|GitHub)[：:]/i.test(l)) return false;
-    return true;
+    if (phoneMatch && l.includes(phoneMatch[1])) return false;
+    if (emailMatch && l.includes(emailMatch[0])) return false;
+    if (githubMatch && l.includes(githubMatch[0])) return false;
+    if (/(求职意向|意向岗位|目标岗位|意向城市|期望城市|手机号?|邮箱|GitHub|Gitee|可随时.*实习)/i.test(l)) {
+      return false;
+    }
+    if (name && l.startsWith(name)) return false;
+    return l.length >= 6 && l.length <= 80;
   });
 
-  const other = [...buckets.other, ...extraHeader].filter(Boolean);
+  const rawOther = [...buckets.other, ...extraHeader].filter(Boolean);
+  const eduTextJoined = education.map((e) => `${e.school} ${e.major} ${e.details}`).join(' ');
+  const other = rawOther.filter((l) => {
+    if (phoneMatch && l.includes(phoneMatch[1])) return false;
+    if (emailMatch && l.includes(emailMatch[0])) return false;
+    if (/(求职意向|意向城市|手机[：:]|邮箱[：:])/i.test(l)) return false;
+    if (/CET-?4|英语四级/i.test(l) && /CET-?4|四级/i.test(eduTextJoined)) return false;
+    return true;
+  });
 
   // 如果整份简历完全没有标准分节标题（纯一段文字），全部放进第一段项目经历，绝不丢失
   if (
@@ -300,7 +312,78 @@ export function parseRawTextToStructuredResume(
 }
 
 /**
- * 将结构化简历渲染为干净 Markdown 纯文本（供面试上下文、导出 MD 与字数核对共用）
+ * 判断一条 other 文本是否重复了顶部基本信息或教育背景（防止个人信息在简历底部再出现一遍）
+ */
+export function isDuplicateProfileLine(line: string, resume: StructuredResume): boolean {
+  const clean = line.trim();
+  if (!clean) return true;
+  const p = resume.profile;
+  if (p.phone && clean.includes(p.phone.replace(/\s+/g, ''))) return true;
+  if (p.email && clean.toLowerCase().includes(p.email.toLowerCase())) return true;
+  if (p.github && clean.toLowerCase().includes(p.github.toLowerCase())) return true;
+  if (p.name && clean.includes(p.name) && /(求职意向|手机|邮箱|意向城市|GitHub)/i.test(clean)) {
+    return true;
+  }
+  if (/(求职意向[：:]|意向城市[：:]|手机[：:]|邮箱[：:])/.test(clean)) return true;
+  const eduAll = resume.education.map((e) => `${e.school} ${e.details}`).join(' ');
+  if (/^(英语水平[：:]\s*)?(CET-?4|英语四级)/i.test(clean) && /四级|CET-?4/i.test(eduAll)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 一键去水精简器：
+ * 1. 删除「项目背景：...」等啰嗦长段与 exp.summary；
+ * 2. 删除 [待实测：...] 未替换占位符；
+ * 3. 清空重复个人信息/重复英语四级等脏 other 行；
+ * 4. 绝不编造任何新内容，没东西就留空。
+ */
+export function cleanResumeBloat(resume: StructuredResume): {
+  cleaned: StructuredResume;
+  removedCount: number;
+} {
+  let removedCount = 0;
+  const next: StructuredResume = JSON.parse(JSON.stringify(resume));
+
+  next.experiences = next.experiences.map((exp) => {
+    if (exp.summary && exp.summary.trim()) {
+      removedCount += 1;
+      exp.summary = '';
+    }
+    const nextBullets: string[] = [];
+    for (const raw of exp.bullets) {
+      let b = raw.trim();
+      if (!b) continue;
+      if (/^(项目背景|背景介绍|项目简介)[：:]/.test(b)) {
+        removedCount += 1;
+        continue;
+      }
+      // 清除类似「；并围绕核心瓶颈完成了... [待实测：如 120ms] 以内。」或孤立的 [待实测：...]
+      const stripped = b
+        .replace(/[；;，,]?\s*并围绕核心瓶颈完成了[^。\n]*\[待实测[^\]]*\][^。\n]*[。.]?/g, '')
+        .replace(/\[待实测[^\]]*\]/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      if (stripped !== b) removedCount += 1;
+      if (stripped) nextBullets.push(stripped);
+    }
+    exp.bullets = nextBullets;
+    return exp;
+  });
+
+  const beforeOther = next.other.length;
+  next.other = next.other.filter((o) => !isDuplicateProfileLine(o, next));
+  removedCount += beforeOther - next.other.length;
+
+  next.skills = next.skills.filter((s) => s.items.trim().length > 0);
+  next.summary = next.summary.map((s) => s.trim()).filter(Boolean);
+
+  return { cleaned: next, removedCount };
+}
+
+/**
+ * 将结构化简历渲染为干净 Markdown 纯文本（按：1.基本信息与教育 → 2.实习与项目 → 3.技术 → 4.个人总结）
  */
 export function structuredResumeToPlainText(r: StructuredResume): string {
   const parts: string[] = [];
@@ -330,13 +413,6 @@ export function structuredResumeToPlainText(r: StructuredResume): string {
     }
   }
 
-  if (r.skills.length > 0) {
-    parts.push('\n【专业技能】');
-    for (const s of r.skills) {
-      parts.push(`- ${s.category}：${s.items}`);
-    }
-  }
-
   const internships = r.experiences.filter((e) => e.type === 'internship');
   const projects = r.experiences.filter((e) => e.type !== 'internship');
 
@@ -344,7 +420,6 @@ export function structuredResumeToPlainText(r: StructuredResume): string {
     parts.push('\n【实习经历】');
     for (const exp of internships) {
       parts.push([exp.title, exp.role, exp.period].filter(Boolean).join(' · '));
-      if (exp.summary) parts.push(exp.summary);
       for (const b of exp.bullets) parts.push(`- ${b}`);
     }
   }
@@ -354,19 +429,26 @@ export function structuredResumeToPlainText(r: StructuredResume): string {
     for (const exp of projects) {
       parts.push([exp.title, exp.role, exp.period].filter(Boolean).join(' · '));
       if (exp.link) parts.push(`链接：${exp.link}`);
-      if (exp.summary) parts.push(exp.summary);
       for (const b of exp.bullets) parts.push(`- ${b}`);
     }
   }
 
-  if (r.other.length > 0) {
-    parts.push('\n【其他经历与课程】');
-    for (const o of r.other) parts.push(`- ${o}`);
+  if (r.skills.length > 0) {
+    parts.push('\n【技术】');
+    for (const s of r.skills) {
+      if (s.items.trim()) parts.push(`- ${s.category}：${s.items}`);
+    }
   }
 
   if (r.summary.length > 0) {
     parts.push('\n【个人总结】');
     for (const s of r.summary) parts.push(`- ${s}`);
+  }
+
+  const validOther = r.other.filter((o) => !isDuplicateProfileLine(o, r));
+  if (validOther.length > 0) {
+    parts.push('\n【其他】');
+    for (const o of validOther) parts.push(`- ${o}`);
   }
 
   return parts.join('\n').trim();
@@ -459,23 +541,19 @@ export const STRUCTURED_PRESETS: StructuredTrackPreset[] = [
         {
           id: 'project-1',
           type: 'project',
-          title: 'OfferPilot — AI 简历诊断与多轮模拟面试全栈应用',
+          title: 'OfferPilot — AI 求职与模拟面试全栈工具',
           role: '独立开发',
           period: '2026.10 – 至今',
           link: 'https://offerpilot-ai.netlify.app',
-          summary: '面向计算机专业应届生开发的 TypeScript 全栈 AI 求职助手，打通简历解析诊断、模拟面试与在线代码判题闭环并上线公网。',
+          summary: '',
           bullets: [
-            '流程控制与多轮面试：针对纯 Prompt 自由对话容易聊偏的问题，用状态图把模拟面试拆成固定阶段，落地「至少问答 2 轮且均分满 70 分解锁写代码」及轮次上限防死循环。',
-            '流式对话体验与异常兜底：采用 SSE 实现打字机流式回复并支持点击停止随时中止上游生成；接入 Zod 校验模型 JSON 返回，格式异常时自动重试兜底。',
-            '浏览器代码沙箱：集成 Monaco Editor 与浏览器后台线程（Web Worker）运行 15 道编程题隐藏用例，设置 2 秒超时自动强杀防死循环；离线 6 条边界样本对比实测准确率 100%（2ms）优于纯大模型盲判 83%（526ms）。',
-            '数据隔离与测试上线：用 Prisma + PostgreSQL/SQLite 完成持久化，为每个访客分配 HttpOnly 签名 Cookie 隔离数据，完成 29 条 Vitest 自动化测试并部署上线。',
+            '简历解析与按 JD 定制：支持 PDF/Word 双栏还原与手动校准，按目标岗位 JD 对比关键词并生成一页 A4 简历。',
+            '流式模拟面试与旁听助教：基于 SSE 实现逐字流式面试问答，配合 Zod 校验结构化输出与超时兜底，内置私下追问助教与笔记沉淀。',
+            '每日直投岗位聚合与部署：对接主流校招官网接口并做死链自动剔除，通过 Prisma + PostgreSQL 持久化与 Vitest 测试后上线公网。',
           ],
         },
       ],
-      summary: [
-        '动手落地导向：习惯先把能演示、能跑通测试的小成品上线，再持续复盘排查问题。',
-        '踏实自驱：清楚自身仍在快速成长期，善于查文档与调试定位，希望尽快加入团队参与真实业务迭代。',
-      ],
+      summary: [],
       other: [],
     },
   },

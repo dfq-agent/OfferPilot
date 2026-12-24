@@ -4,6 +4,7 @@ import {
   detectLooseSectionHeading,
   extractImportBlocks,
 } from '@/lib/resume-import';
+import { cleanResumeBloat, STRUCTURED_PRESETS } from '@/lib/resume-schema';
 
 describe('resume-import: messy PDF fragment cleaning & manual block calibration', () => {
   it('detects decorated and bilingual section headings', () => {
@@ -68,5 +69,25 @@ describe('resume-import: messy PDF fragment cleaning & manual block calibration'
     expect(resume.skills.some((s) => s.items.includes('LangGraph'))).toBe(true);
     expect(resume.experiences.length).toBe(1);
     expect(JSON.stringify(resume)).not.toContain('页眉装饰水印');
+  });
+
+  it('strips verbose project background, placeholder metrics and duplicate profile lines', () => {
+    const dirty = JSON.parse(JSON.stringify(STRUCTURED_PRESETS[0].resume));
+    dirty.experiences[0].summary = '冗长的项目背景描述';
+    dirty.experiences[0].bullets.unshift(
+      '项目背景：针对计算机应届生简历空泛，通用大模型聊天框无法读取完整项目源码等痛点。',
+      'OfferPilot 项目；并围绕核心瓶颈完成了异常边界兜底，关键链路响应延迟控制在 [待实测：如 120ms] 以内。'
+    );
+    dirty.other = [
+      `${dirty.profile.name} 求职意向：AI 全栈开发 意向城市：上海/杭州 手机：${dirty.profile.phone} 邮箱：${dirty.profile.email}`,
+      '英语水平：CET-4（已通过）',
+    ];
+
+    const { cleaned, removedCount } = cleanResumeBloat(dirty);
+    expect(removedCount).toBeGreaterThanOrEqual(4);
+    expect(cleaned.experiences[0].summary).toBe('');
+    expect(cleaned.experiences[0].bullets.some((b) => b.startsWith('项目背景：'))).toBe(false);
+    expect(JSON.stringify(cleaned)).not.toContain('[待实测');
+    expect(cleaned.other).toHaveLength(0);
   });
 });
