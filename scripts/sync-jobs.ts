@@ -28,7 +28,7 @@ async function main() {
   console.log(`  - 🎯 单岗直投官网数:   ${snapshot.directJobCount}`);
   console.log(`  - 🔎 定向筛选直达数:   ${snapshot.filteredPortalCount}`);
   console.log(`  - 🆕 今日新增岗位:     ${snapshot.newTodayCount}`);
-  console.log(`  - 🤖 AI Agent 实习:    ${snapshot.aiAgentInternCount}（其中新手友好 ${snapshot.beginnerFriendlyCount}）`);
+  console.log(`  - 🤖 AI / Agent 实习:  ${snapshot.aiAgentInternCount}（其中应用/工作流/评测方向 ${snapshot.appWorkflowInternCount}）`);
   console.log(`  - 📱 Android 27届/实习: ${snapshot.androidCount}`);
   console.log(`  - 🏢 覆盖企业数:       ${snapshot.companyCount}`);
 

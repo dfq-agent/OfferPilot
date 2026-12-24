@@ -125,9 +125,13 @@ export function selectBalancedJobs(jobs: RadarJobItem[], maxTotal = 900): RadarJ
     }
   };
 
-  // 优先级 1：AI Agent 新手友好实习（最多预留 320）
+  // 优先级 1：AI 应用 / 工作流 / 评测实习（最多预留 320）
   addBucket(
-    jobs.filter((j) => j.beginnerFriendly),
+    jobs.filter(
+      (j) =>
+        j.recruitType === 'intern' &&
+        (j.roleFocus === 'app_workflow' || j.roleFocus === 'eval_data')
+    ),
     320
   );
   // 优先级 2：Android 实习与 27 届校招（最多预留 280）
@@ -277,7 +281,7 @@ export async function runJobRadarSync(options?: {
   const companies = new Set(sortedJobs.map((j) => j.company));
 
   return {
-    version: 2,
+    version: 3,
     generatedAt: now.toISOString(),
     syncDate,
     totalJobs: sortedJobs.length,
@@ -287,7 +291,12 @@ export async function runJobRadarSync(options?: {
     aiAgentInternCount: sortedJobs.filter(
       (j) => j.recruitType === 'intern' && j.tracks.includes('ai-agent')
     ).length,
-    beginnerFriendlyCount: sortedJobs.filter((j) => j.beginnerFriendly).length,
+    appWorkflowInternCount: sortedJobs.filter(
+      (j) =>
+        j.recruitType === 'intern' &&
+        j.tracks.includes('ai-agent') &&
+        (j.roleFocus === 'app_workflow' || j.roleFocus === 'eval_data')
+    ).length,
     androidCount: sortedJobs.filter((j) => j.tracks.includes('android')).length,
     companyCount: companies.size,
     adapterStats: stats,

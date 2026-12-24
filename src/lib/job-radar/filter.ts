@@ -5,9 +5,14 @@ export interface RadarFilterParams {
   recruitType: string;
   linkKind: string;
   onlyNewToday: boolean;
-  beginnerOnly: boolean;
-  hideResearch: boolean;
-  noWrittenTestOnly: boolean;
+  /** 仅看应用/工作流/评测方向（基于标题与 JD 原文客观分类） */
+  appFocusOnly: boolean;
+  /** 排除 JD 原文提及论文/模型训练/科研算法的岗位 */
+  excludeResearch: boolean;
+  /** 排除 JD 原文提及硕博/研究生的岗位 */
+  excludeMasterPhd: boolean;
+  /** 排除 JD 原文提及实习/项目经验要求的岗位 */
+  excludeInternExp: boolean;
   topMobileOnly?: boolean;
   techTags: string[];
   tagMode: 'any' | 'all';
@@ -35,16 +40,27 @@ export function filterAndSortRadarJobs(
   const selectedTags = params.techTags.map((t) => t.trim()).filter(Boolean);
 
   const filtered = jobs.filter((job) => {
-    // 1. 双核心画像过滤
+    // 1. 客观赛道视角过滤
     if (params.persona === 'ai-agent-beginner') {
       const isAiRelated =
         job.tracks.includes('ai-agent') ||
-        job.beginnerFriendly ||
+        job.roleFocus === 'app_workflow' ||
+        job.roleFocus === 'eval_data' ||
         (job.tracks.includes('backend-fullstack') &&
           /ai|大模型|python|agent|llm/i.test(`${job.title} ${job.techTags.join(' ')}`));
       if (!isAiRelated) return false;
-      if (params.hideResearch && job.isResearchHeavy) return false;
-      if (params.beginnerOnly && !job.beginnerFriendly) return false;
+      if (params.appFocusOnly && job.roleFocus !== 'app_workflow' && job.roleFocus !== 'eval_data') {
+        return false;
+      }
+      if (params.excludeResearch && (job.roleFocus === 'model_research' || job.mentionsPaperOrTraining)) {
+        return false;
+      }
+      if (params.excludeMasterPhd && job.mentionsMasterOrPhd) {
+        return false;
+      }
+      if (params.excludeInternExp && job.mentionsInternExp) {
+        return false;
+      }
     } else if (params.persona === 'android-exp') {
       if (!job.tracks.includes('android')) return false;
       if (
@@ -74,9 +90,8 @@ export function filterAndSortRadarJobs(
       }
     }
 
-    // 5. 今日新增 / 免笔试 / 城市 / 公司 / 关键词
+    // 5. 今日新增 / 城市 / 公司 / 关键词
     if (params.onlyNewToday && !job.isNewToday) return false;
-    if (params.noWrittenTestOnly && !job.noWrittenTest) return false;
 
     if (cityLower && !job.cities.some((c) => c.toLowerCase().includes(cityLower))) {
       return false;
@@ -93,7 +108,7 @@ export function filterAndSortRadarJobs(
     return true;
   });
 
-  // 按多标签命中数优先 + 当前画像专属权重排序
+  // 按多标签命中数优先 + 客观方向排序
   return filtered.sort((a, b) => {
     if (selectedTags.length > 1) {
       const aHits = countMatchedTags(a, selectedTags);
@@ -102,9 +117,11 @@ export function filterAndSortRadarJobs(
     }
 
     if (params.persona === 'ai-agent-beginner') {
-      if (a.beginnerFriendly !== b.beginnerFriendly) return a.beginnerFriendly ? -1 : 1;
+      const aApp = a.roleFocus === 'app_workflow' || a.roleFocus === 'eval_data';
+      const bApp = b.roleFocus === 'app_workflow' || b.roleFocus === 'eval_data';
+      if (aApp !== bApp) return aApp ? -1 : 1;
       if (a.recruitType !== b.recruitType) return a.recruitType === 'intern' ? -1 : 1;
-      if (a.isResearchHeavy !== b.isResearchHeavy) return a.isResearchHeavy ? 1 : -1;
+      if (a.jdSignals.length !== b.jdSignals.length) return a.jdSignals.length - b.jdSignals.length;
     } else if (params.persona === 'android-exp') {
       const aMobile =
         a.companyCategory === '手机与端侧' ||

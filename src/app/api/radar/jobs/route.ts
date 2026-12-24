@@ -50,7 +50,12 @@ export async function GET(req: Request) {
             aiAgentInternCount: mergedJobs.filter(
               (j) => j.recruitType === 'intern' && j.tracks.includes('ai-agent')
             ).length,
-            beginnerFriendlyCount: mergedJobs.filter((j) => j.beginnerFriendly).length,
+            appWorkflowInternCount: mergedJobs.filter(
+              (j) =>
+                j.recruitType === 'intern' &&
+                j.tracks.includes('ai-agent') &&
+                (j.roleFocus === 'app_workflow' || j.roleFocus === 'eval_data')
+            ).length,
             androidCount: mergedJobs.filter((j) => j.tracks.includes('android')).length,
             companyCount: companies.size,
             jobs: mergedJobs,
@@ -64,7 +69,7 @@ export async function GET(req: Request) {
           refreshedLive = true;
           liveNotice = `已实时直连字节/小米/腾讯/美团/快手/车企官网完成增量巡检（共 ${mergedJobs.length} 岗）`;
         } catch {
-          liveNotice = '实时拉取超时，已回退展示今日 07:30 自动同步快照';
+          liveNotice = '实时拉取超时，已回退展示今日自动同步快照';
         }
       }
     }
@@ -75,7 +80,6 @@ export async function GET(req: Request) {
         ? rawPersona
         : 'ai-agent-beginner';
 
-    // 兼容多标签 `techTags=a,b,c` 与旧版单标签 `techTag=a`
     const multiRaw = searchParams.get('techTags') || '';
     const singleRaw = searchParams.get('techTag') || '';
     const techTags = Array.from(
@@ -92,9 +96,10 @@ export async function GET(req: Request) {
       recruitType: searchParams.get('recruitType') || 'all',
       linkKind: searchParams.get('linkKind') || 'all',
       onlyNewToday: searchParams.get('onlyNewToday') === '1',
-      beginnerOnly: searchParams.get('beginnerOnly') === '1',
-      hideResearch: searchParams.get('hideResearch') !== '0',
-      noWrittenTestOnly: searchParams.get('noWrittenTest') === '1',
+      appFocusOnly: searchParams.get('appFocusOnly') === '1',
+      excludeResearch: searchParams.get('excludeResearch') !== '0',
+      excludeMasterPhd: searchParams.get('excludeMasterPhd') === '1',
+      excludeInternExp: searchParams.get('excludeInternExp') === '1',
       topMobileOnly: searchParams.get('topMobileOnly') === '1',
       techTags,
       tagMode,
@@ -114,7 +119,7 @@ export async function GET(req: Request) {
         filteredPortalCount: activeSnapshot.filteredPortalCount,
         newTodayCount: activeSnapshot.newTodayCount,
         aiAgentInternCount: activeSnapshot.aiAgentInternCount,
-        beginnerFriendlyCount: activeSnapshot.beginnerFriendlyCount,
+        appWorkflowInternCount: activeSnapshot.appWorkflowInternCount,
         androidCount: activeSnapshot.androidCount,
         companyCount: activeSnapshot.companyCount,
         refreshedLive,

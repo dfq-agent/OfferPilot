@@ -21,7 +21,7 @@ import {
   Target,
   Zap,
 } from 'lucide-react';
-import type { RadarJobItem, RadarPersona } from '@/lib/job-radar/types';
+import type { RadarJobItem, RadarPersona, RadarRoleFocus } from '@/lib/job-radar/types';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { saveStudioUiState } from '@/lib/client-settings';
 
@@ -33,7 +33,7 @@ interface RadarApiMeta {
   filteredPortalCount: number;
   newTodayCount: number;
   aiAgentInternCount: number;
-  beginnerFriendlyCount: number;
+  appWorkflowInternCount: number;
   androidCount: number;
   companyCount: number;
   refreshedLive?: boolean;
@@ -41,6 +41,29 @@ interface RadarApiMeta {
 }
 
 const PERSONA_STORAGE_KEY = 'offerpilot_radar_persona_v1';
+
+const ROLE_FOCUS_LABEL: Record<RadarRoleFocus, { text: string; cls: string }> = {
+  app_workflow: {
+    text: '应用 / 工作流',
+    cls: 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]',
+  },
+  eval_data: {
+    text: '评测 / 数据工程',
+    cls: 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-500/35 dark:bg-teal-500/15 dark:text-teal-300',
+  },
+  model_research: {
+    text: '模型训练 / 科研算法',
+    cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-300',
+  },
+  mobile_client: {
+    text: '移动端 / 客户端',
+    cls: 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-500/35 dark:bg-indigo-500/15 dark:text-indigo-300',
+  },
+  general_eng: {
+    text: '通用研发',
+    cls: 'border-[#E5E3DA] bg-[#F7F6F1] text-[#3D5248] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD]',
+  },
+};
 
 const ANDROID_STACK_CHIPS = [
   'Kotlin',
@@ -91,10 +114,11 @@ export default function DailyDirectJobsPage() {
 
   const [persona, setPersona] = useState<RadarPersona>('ai-agent-beginner');
   const [recruitType, setRecruitType] = useState<'all' | 'intern' | 'campus_2027'>('intern');
-  const [onlyDirectJob, setOnlyDirectJob] = useState(false);
   const [onlyNewToday, setOnlyNewToday] = useState(false);
-  const [beginnerOnly, setBeginnerOnly] = useState(false);
-  const [hideResearch, setHideResearch] = useState(true);
+  const [appFocusOnly, setAppFocusOnly] = useState(false);
+  const [excludeResearch, setExcludeResearch] = useState(true);
+  const [excludeMasterPhd, setExcludeMasterPhd] = useState(false);
+  const [excludeInternExp, setExcludeInternExp] = useState(false);
   const [topMobileOnly, setTopMobileOnly] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState<'any' | 'all'>('any');
@@ -112,16 +136,17 @@ export default function DailyDirectJobsPage() {
   const [addingId, setAddingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>('');
 
-  // 读取用户上次选择的视角
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(PERSONA_STORAGE_KEY);
       if (saved === 'android-exp') {
         setPersona('android-exp');
         setRecruitType('all');
+        setExcludeResearch(false);
       } else if (saved === 'cs-all') {
         setPersona('cs-all');
         setRecruitType('all');
+        setExcludeResearch(false);
       }
     } catch {
       // ignore
@@ -131,17 +156,19 @@ export default function DailyDirectJobsPage() {
   const switchPersona = (next: RadarPersona) => {
     setPersona(next);
     setSelectedTags([]);
-    setBeginnerOnly(false);
+    setAppFocusOnly(false);
+    setExcludeMasterPhd(false);
+    setExcludeInternExp(false);
     setTopMobileOnly(false);
     if (next === 'ai-agent-beginner') {
       setRecruitType('intern');
-      setHideResearch(true);
+      setExcludeResearch(true);
     } else if (next === 'android-exp') {
       setRecruitType('all');
-      setHideResearch(false);
+      setExcludeResearch(false);
     } else {
       setRecruitType('all');
-      setHideResearch(false);
+      setExcludeResearch(false);
     }
     try {
       window.localStorage.setItem(PERSONA_STORAGE_KEY, next);
@@ -169,10 +196,11 @@ export default function DailyDirectJobsPage() {
         const params = new URLSearchParams();
         params.set('persona', persona);
         params.set('recruitType', recruitType);
-        if (onlyDirectJob) params.set('linkKind', 'direct_job');
         if (onlyNewToday) params.set('onlyNewToday', '1');
-        if (beginnerOnly) params.set('beginnerOnly', '1');
-        params.set('hideResearch', hideResearch ? '1' : '0');
+        if (appFocusOnly) params.set('appFocusOnly', '1');
+        params.set('excludeResearch', excludeResearch ? '1' : '0');
+        if (excludeMasterPhd) params.set('excludeMasterPhd', '1');
+        if (excludeInternExp) params.set('excludeInternExp', '1');
         if (topMobileOnly) params.set('topMobileOnly', '1');
         if (selectedTags.length > 0) {
           params.set('techTags', selectedTags.join(','));
@@ -202,10 +230,11 @@ export default function DailyDirectJobsPage() {
     [
       persona,
       recruitType,
-      onlyDirectJob,
       onlyNewToday,
-      beginnerOnly,
-      hideResearch,
+      appFocusOnly,
+      excludeResearch,
+      excludeMasterPhd,
+      excludeInternExp,
       topMobileOnly,
       selectedTags,
       tagMode,
@@ -264,7 +293,7 @@ export default function DailyDirectJobsPage() {
           company: job.company,
           role: job.title,
           city: job.cities.slice(0, 2).join('/'),
-          channel: job.linkKind === 'direct_job' ? '官网直投' : '官网定向直达',
+          channel: job.linkKind === 'direct_job' ? '官网直投' : '官网职位列',
           jdText: job.jdFull || job.jdSummary,
           status: 'planned',
           notes: notesEnvelope,
@@ -303,13 +332,13 @@ export default function DailyDirectJobsPage() {
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#CBE0D5] bg-[#EBF4F0] px-3 py-1 text-xs font-bold text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]">
             <Zap className="h-3.5 w-3.5" />
-            每日 07:30 自动巡检官方 ATS · 拒绝空白首页与收费墙
+            每日 07:30 自动同步官方招聘接口 · 所有标签源自 JD 原文可核验事实
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-[#14261E] sm:text-3xl dark:text-white">
-            每日精准单岗直投库
+            每日精准直投岗位库
           </h1>
           <p className="text-sm leading-relaxed text-[#5A6B62] dark:text-[#9DB2A7]">
-            直连字节、小米、腾讯、美团、快手、蔚来、小鹏、理想、影石、拓竹、德赛西威、北森科技厂等官方招聘接口，点击直达<strong>单个岗位投递页</strong>，且内置完整 JD 原文，永久免费无限次联动改简历与练面试。
+            直连字节、小米、腾讯、美团、快手、Momenta、面壁智能、得物、蔚来、小鹏、传音、360 等官网招聘系统，点「去官网直投」直达官方岗位页，并从原文客观摘录技术栈与门槛提示，不做虚假担保。
           </p>
         </div>
 
@@ -333,36 +362,36 @@ export default function DailyDirectJobsPage() {
         </div>
       </div>
 
-      {/* 每日巡检透明指标条 */}
+      {/* 精简 4 卡客观事实指标条 */}
       {meta && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="minimal-card rounded-2xl p-4">
             <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">最近自动巡检</div>
             <div className="mt-1 text-lg font-black text-[#14261E] dark:text-white">{meta.syncDate}</div>
             <div className="mt-0.5 text-[11px] text-[#65786E] dark:text-[#889E94]">
-              已覆盖 {meta.companyCount} 家科技官网
+              覆盖 {meta.companyCount} 家科技官网
             </div>
           </div>
           <div className="minimal-card rounded-2xl p-4">
-            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">🎯 单岗直投官网</div>
+            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">有效在招研发岗</div>
             <div className="mt-1 text-lg font-black text-[#0F3D2E] dark:text-[#9DE0C3]">
-              {meta.directJobCount} 岗
+              {meta.totalJobs} 岗
             </div>
             <div className="mt-0.5 text-[11px] text-[#65786E] dark:text-[#889E94]">
-              另含 {meta.filteredPortalCount} 个大厂定向直达
+              已自动体检清理失效死链
             </div>
           </div>
           <div className="minimal-card rounded-2xl p-4">
-            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">🤖 AI 新手友好实习</div>
+            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">AI / Agent 实习</div>
             <div className="mt-1 text-lg font-black text-[#0F3D2E] dark:text-[#9DE0C3]">
-              {meta.beginnerFriendlyCount} 岗
+              {meta.aiAgentInternCount} 岗
             </div>
             <div className="mt-0.5 text-[11px] text-[#65786E] dark:text-[#889E94]">
-              已自动剔除纯论文/PhD 岗
+              应用/工作流/评测类 {meta.appWorkflowInternCount} 岗
             </div>
           </div>
           <div className="minimal-card rounded-2xl p-4">
-            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">📱 Android 27届/实习</div>
+            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">Android / 客户端</div>
             <div className="mt-1 text-lg font-black text-[#14261E] dark:text-white">
               {meta.androidCount} 岗
             </div>
@@ -370,19 +399,10 @@ export default function DailyDirectJobsPage() {
               手机厂 + 大厂 + 智能座舱
             </div>
           </div>
-          <div className="minimal-card col-span-2 rounded-2xl p-4 sm:col-span-1">
-            <div className="text-xs font-medium text-[#65786E] dark:text-[#889E94]">🆕 当日入库新岗</div>
-            <div className="mt-1 text-lg font-black text-emerald-700 dark:text-emerald-300">
-              {meta.newTodayCount} 岗
-            </div>
-            <div className="mt-0.5 text-[11px] text-[#65786E] dark:text-[#889E94]">
-              官网下架后自动清理死链
-            </div>
-          </div>
         </div>
       )}
 
-      {/* 双核心画像 + 全研发 三视角一键切换 */}
+      {/* 三赛道客观视角切换 */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <button
           type="button"
@@ -398,7 +418,7 @@ export default function DailyDirectJobsPage() {
               <Sparkles
                 className={`h-4 w-4 ${persona === 'ai-agent-beginner' ? 'text-[#E8F7B4]' : 'text-[#0F3D2E] dark:text-[#9DE0C3]'}`}
               />
-              AI Agent 入门实习视角
+              AI / Agent 开发与实习
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -407,7 +427,7 @@ export default function DailyDirectJobsPage() {
                   : 'bg-[#EBF4F0] text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
               }`}
             >
-              零实习优先
+              应用 / 工作流 / 评测
             </span>
           </div>
           <p
@@ -415,7 +435,7 @@ export default function DailyDirectJobsPage() {
               persona === 'ai-agent-beginner' ? 'text-[#D6E8DF]' : 'text-[#5A6B62] dark:text-[#9DB2A7]'
             }`}
           >
-            主抓日常 AI 应用、Workflow、Python 自动化、Agent 评测与落地实习，自动折叠顶会/博士算法岗，避开无效海投。
+            聚焦 AI 应用、Agent 工作流、Prompt/RAG、Python 自动化与评测岗位；支持按 JD 原文客观排除硕博/论文/实习经验要求。
           </p>
         </button>
 
@@ -433,7 +453,7 @@ export default function DailyDirectJobsPage() {
               <Smartphone
                 className={`h-4 w-4 ${persona === 'android-exp' ? 'text-[#E8F7B4]' : 'text-[#0F3D2E] dark:text-[#9DE0C3]'}`}
               />
-              Android 客户端 27 届视角
+              Android / 移动端研发
             </span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -442,7 +462,7 @@ export default function DailyDirectJobsPage() {
                   : 'bg-[#EBF4F0] text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
               }`}
             >
-              有 1–2 段实习跳槽/校招
+              实习 & 27 届校招
             </span>
           </div>
           <p
@@ -450,7 +470,7 @@ export default function DailyDirectJobsPage() {
               persona === 'android-exp' ? 'text-[#D6E8DF]' : 'text-[#5A6B62] dark:text-[#9DB2A7]'
             }`}
           >
-            聚焦手机厂（小米/OPPO/vivo/华为/荣耀）、一线大厂（字节/腾讯/美团/快手）与智能座舱车企，支持多选 Kotlin/Framework/性能优化/车机等栈。
+            聚焦手机厂（小米/传音/OPPO/vivo/华为/荣耀）、互联网大厂与智能座舱车企，支持多选 Kotlin/Framework/性能优化/车机等栈。
           </p>
         </button>
 
@@ -485,7 +505,7 @@ export default function DailyDirectJobsPage() {
               persona === 'cs-all' ? 'text-[#D6E8DF]' : 'text-[#5A6B62] dark:text-[#9DB2A7]'
             }`}
           >
-            包含后端、前端、全栈、测开、大模型算法、Android 与客户端全部已过滤非研发噪音的计算机直投岗。
+            包含后端、前端、全栈、测开、大模型、Android 与客户端全部已剔除非研发岗噪音的计算机直投职位。
           </p>
         </button>
       </div>
@@ -496,7 +516,7 @@ export default function DailyDirectJobsPage() {
         </div>
       )}
 
-      {/* 精准筛选栏 */}
+      {/* 客观筛选栏 */}
       <div className="minimal-card space-y-3.5 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[220px] flex-1">
@@ -546,24 +566,12 @@ export default function DailyDirectJobsPage() {
           </select>
         </div>
 
-        {/* 快捷开关胶囊 */}
+        {/* 客观原文条件筛选 */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1 font-semibold text-[#65786E] dark:text-[#889E94]">
             <Filter className="h-3.5 w-3.5" />
-            快捷筛：
+            原文条件筛：
           </span>
-
-          <button
-            type="button"
-            onClick={() => setOnlyDirectJob((v) => !v)}
-            className={`rounded-full border px-3 py-1 font-semibold transition ${
-              onlyDirectJob
-                ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
-                : 'border-[#D9D6CA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/50 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
-            }`}
-          >
-            🎯 仅看单岗直投官网
-          </button>
 
           <button
             type="button"
@@ -581,25 +589,50 @@ export default function DailyDirectJobsPage() {
             <>
               <button
                 type="button"
-                onClick={() => setBeginnerOnly((v) => !v)}
+                onClick={() => setAppFocusOnly((v) => !v)}
                 className={`rounded-full border px-3 py-1 font-semibold transition ${
-                  beginnerOnly
+                  appFocusOnly
                     ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
-                    : 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]'
+                    : 'border-[#D9D6CA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/50 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
                 }`}
               >
-                ✨ 仅看零实习新手友好
+                只看应用 / 工作流 / 评测方向
               </button>
               <button
                 type="button"
-                onClick={() => setHideResearch((v) => !v)}
+                onClick={() => setExcludeResearch((v) => !v)}
                 className={`rounded-full border px-3 py-1 font-semibold transition ${
-                  hideResearch
+                  excludeResearch
                     ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
                     : 'border-[#D9D6CA] bg-white text-[#3D5248] dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
                 }`}
+                title="按 JD 原文关键词排除提及论文、顶会、预训练、LoRA、微调、CUDA 算子的岗位"
               >
-                {hideResearch ? '✓ 已隐藏博士/顶会纯科研岗' : '显示纯科研/博士岗'}
+                {excludeResearch ? '✓ 已排除 JD 提论文/训练' : '排除 JD 提论文/训练'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setExcludeMasterPhd((v) => !v)}
+                className={`rounded-full border px-3 py-1 font-semibold transition ${
+                  excludeMasterPhd
+                    ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
+                    : 'border-[#D9D6CA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/50 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
+                }`}
+                title="按 JD 原文排除提及硕士/研究生/博士的岗位"
+              >
+                {excludeMasterPhd ? '✓ 已排除 JD 提硕博' : '排除 JD 提硕博'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setExcludeInternExp((v) => !v)}
+                className={`rounded-full border px-3 py-1 font-semibold transition ${
+                  excludeInternExp
+                    ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
+                    : 'border-[#D9D6CA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/50 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
+                }`}
+                title="按 JD 原文排除明确写着要求实习/相关工作经验的岗位（注：未提及不代表一定好过筛，请以实际为准）"
+              >
+                {excludeInternExp ? '✓ 已排除 JD 提实习经验' : '排除 JD 提实习经验'}
               </button>
             </>
           )}
@@ -636,7 +669,6 @@ export default function DailyDirectJobsPage() {
                         ? 'bg-[#0F3D2E] text-[#E8F7B4] dark:bg-[#1F7A5C]'
                         : 'text-[#5A6B62] hover:text-[#14261E] dark:text-[#9DB2A7]'
                     }`}
-                    title="岗位命中任意一个所选标签即展示，命中越多的排越靠前"
                   >
                     任一命中（命中越多越靠前）
                   </button>
@@ -648,7 +680,6 @@ export default function DailyDirectJobsPage() {
                         ? 'bg-[#0F3D2E] text-[#E8F7B4] dark:bg-[#1F7A5C]'
                         : 'text-[#5A6B62] hover:text-[#14261E] dark:text-[#9DB2A7]'
                     }`}
-                    title="岗位必须同时包含所有已选标签"
                   >
                     同时满足全部
                   </button>
@@ -711,15 +742,17 @@ export default function DailyDirectJobsPage() {
             当前筛选条件下暂无匹配岗位
           </p>
           <p className="text-sm text-[#65786E] dark:text-[#889E94]">
-            可以放宽城市、技术栈或批次筛选（比如切到「全部批次」或清空关键词）。
+            可以放宽原文排除条件、城市或技术栈筛选后重试。
           </p>
           <button
             type="button"
             onClick={() => {
               setRecruitType('all');
-              setOnlyDirectJob(false);
               setOnlyNewToday(false);
-              setBeginnerOnly(false);
+              setAppFocusOnly(false);
+              setExcludeResearch(false);
+              setExcludeMasterPhd(false);
+              setExcludeInternExp(false);
               setTopMobileOnly(false);
               setSelectedTags([]);
               setCity('');
@@ -735,17 +768,14 @@ export default function DailyDirectJobsPage() {
           {jobs.map((job) => {
             const expanded = Boolean(expandedIds[job.id]);
             const isAdded = Boolean(addedIds[job.id]);
-            const fitNote =
-              persona === 'android-exp'
-                ? job.androidReason || job.beginnerReason
-                : job.beginnerReason || job.androidReason;
+            const focusMeta = ROLE_FOCUS_LABEL[job.roleFocus] || ROLE_FOCUS_LABEL.general_eng;
 
             return (
               <div
                 key={job.id}
                 className="minimal-card space-y-3 rounded-2xl p-5 transition hover:border-[#0F3D2E]/35"
               >
-                {/* 第一行：公司 + 标题 + 关键标签 */}
+                {/* 第一行：公司 + 客观分类标签 + 直投按钮 */}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -756,15 +786,6 @@ export default function DailyDirectJobsPage() {
                         {job.companyCategory}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          job.linkKind === 'direct_job'
-                            ? 'border border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
-                            : 'border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
-                        }`}
-                      >
-                        {job.linkKind === 'direct_job' ? '🎯 单岗直投官网' : '🔎 官网定向筛选直达'}
-                      </span>
-                      <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                           job.recruitType === 'intern'
                             ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300'
@@ -773,11 +794,9 @@ export default function DailyDirectJobsPage() {
                       >
                         {job.recruitType === 'intern' ? '实习岗' : '27 届正式校招'}
                       </span>
-                      {job.beginnerFriendly && (
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-300">
-                          ✨ 零实习新手友好
-                        </span>
-                      )}
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${focusMeta.cls}`}>
+                        {focusMeta.text}
+                      </span>
                       {job.isNewToday && (
                         <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
                           🆕 今日新入库
@@ -800,23 +819,30 @@ export default function DailyDirectJobsPage() {
                     </div>
                   </div>
 
-                  {/* 主行动按钮：直接跳到该岗位官方投递页 */}
+                  {/* 主行动按钮：自然区分单岗直投 vs 官网职位列表 */}
                   <a
                     href={job.directApplyUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="minimal-btn-primary inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold shadow-xs"
                   >
-                    去官网直投
+                    {job.linkKind === 'direct_job' ? '去官网直投' : '去官网职位列'}
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 </div>
 
-                {/* 双画像匹配大白话提示 */}
-                {fitNote && (
-                  <div className="rounded-xl border border-[#CBE0D5]/80 bg-[#F4F9F6] px-3.5 py-2 text-xs leading-relaxed text-[#0F3D2E] dark:border-[#1F7A5C]/35 dark:bg-[#132922] dark:text-[#9DE0C3]">
-                    <strong>适配建议：</strong>
-                    {fitNote}
+                {/* 100% 源自 JD 原文的门槛事实摘录（原文提及才显示，绝不主观担保） */}
+                {job.jdSignals && job.jdSignals.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    <span>原文门槛摘录（可在完整 JD 核验）：</span>
+                    {job.jdSignals.map((sig) => (
+                      <span
+                        key={sig}
+                        className="rounded-md bg-white/90 px-2 py-0.5 text-amber-950 shadow-2xs dark:bg-amber-950/50 dark:text-amber-200"
+                      >
+                        {sig}
+                      </span>
+                    ))}
                   </div>
                 )}
 
@@ -850,12 +876,14 @@ export default function DailyDirectJobsPage() {
                   {job.jdSummary}
                 </p>
 
-                {/* 可展开完整 JD 原文 + 笔试参考 */}
+                {/* 可展开完整 JD 原文 */}
                 {expanded && (
                   <div className="space-y-2.5 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] p-4 text-xs leading-relaxed text-[#2D4036] dark:border-[#20362F] dark:bg-[#14221D] dark:text-[#D1DDD7]">
-                    <div className="font-bold text-[#0F3D2E] dark:text-[#9DE0C3]">
-                      📝 笔试与流程参考：{job.writtenTestHint}
-                    </div>
+                    {job.publicBatchNote && (
+                      <div className="font-semibold text-[#5A6B62] dark:text-[#9DB2A7]">
+                        公开批次参考：{job.publicBatchNote}
+                      </div>
+                    )}
                     <pre className="whitespace-pre-wrap font-sans text-[13px] leading-6">
                       {job.jdFull}
                     </pre>

@@ -1,11 +1,12 @@
 import type {
   RadarJobItem,
   RadarRecruitType,
+  RadarRoleFocus,
   RadarTrack,
   RawFetchedJob,
 } from './types';
 
-// 严格剔除非计算机技术岗噪音（参考 Offerbiu 实测中混入的图书编辑/运营/财务/HR/销售等）
+// 严格剔除非计算机技术岗噪音
 const HARD_NON_TECH_TITLE_RE =
   /(财务|会计|审计|法务|合规|人力|HRBP|招聘实习生|行政|前台|销售|大客户|客户经理|商务拓展|市场营销|品牌|公关|媒介|主播|直播运营|达人|招商|供应链|采购|物流专员|仓储|药剂|临床|生物信息以外|医药代表|制造工艺|产线|质检|品控|证券|投行|基金经理|柜员|管培生(?!.*(研发|技术|AI|算法|软件|开发))|文案|编辑|记者|翻译|客服|风控审批|培训生(?!.*(研发|技术|AI|算法|软件|开发))|注册运营|行业运营|商业分析|用户增长(?!.*(开发|研发|工程))|关卡策划|美术|原画|动效|平面设计|视觉设计|品牌设计|游戏发行|内容审核)/i;
 
@@ -31,11 +32,23 @@ const BACKEND_FULLSTACK_RE =
 const ALGORITHM_RE =
   /(算法|机器学习|深度学习|nlp|自然语言|cv|计算机视觉|多模态|推荐系统|搜广推|强化学习|rlhf|大模型训练|预训练|语音识别|自动驾驶算法|具身智能算法)/i;
 
-const RESEARCH_HEAVY_RE =
-  /(博士|phd|顶会|neurips|icml|iclr|cvpr|acl|emnlp|aaai|sigir|kdd|预训练|底层算子|cuda|triton|tensorrt|推理引擎|推理加速|千卡|万卡|分布式训练|量化压缩|编译器|研究科学家|研究员|基座大模型|核心模型训练|强化学习|rlhf|post-?training|超星计划|北斗|top\s?seed|算法研究|大模型研究|学术论文)/i;
+// 100% 基于 JD 原文文本的可核验硬门槛正则
+const MASTER_OR_PHD_RE = /(硕士|研究生|博士|\bphd\b|\bm\.?s\.?\b)/i;
 
-const BEGINNER_APP_SIGNAL_RE =
-  /(应用|agent|智能体|工作流|workflow|python|prompt|提示词|知识库|rag|mcp|评测|eval|工具|自动化|全栈|后端|前端|数据|coze|dify|平台|业务|落地|对话|助手|开发|工程|脚本|测试|qa|标注)/i;
+const PAPER_OR_TRAINING_RE =
+  /(顶会|论文|neurips|icml|iclr|cvpr|acl|emnlp|aaai|sigir|kdd|预训练|微调|\blora\b|rlhf|post-?training|底层算子|\bcuda\b|triton|tensorrt|推理引擎|推理加速|千卡|万卡|分布式训练|量化压缩|编译器|研究科学家|研究员|基座大模型|核心模型训练|强化学习|超星计划|北斗|top\s?seed|算法研究|大模型研究)/i;
+
+const INTERN_EXP_RE =
+  /(?:有|具备|具有|拥有|需要).{0,12}(?:实习经验|实习经历|相关实习|开发经验|工作经验|项目经验)|(?:实习经验|实习经历|相关经验|项目经验)(?:者)?优先/i;
+
+const HIGH_BAR_SYS_RE =
+  /(高并发|分布式系统|分布式架构|\bacm\b|\bicpc\b|信息学竞赛|算法竞赛)/i;
+
+const EVAL_DATA_TITLE_RE =
+  /(评测|eval|数据运营|数据生产|数据工程|标注|质量评估|badcase)/i;
+
+const APP_WORKFLOW_SIGNAL_RE =
+  /(应用开发|agent|智能体|工作流|workflow|prompt|提示词|知识库|rag|mcp|coze|dify|langchain|langgraph|自动化|ai应用|ai工具|ai全栈|ai开发|对话|助手|产品实习)/i;
 
 export function cleanText(raw: string | undefined | null): string {
   if (!raw) return '';
@@ -54,7 +67,6 @@ export function cleanText(raw: string | undefined | null): string {
 export function isValidDirectUrl(url: string): boolean {
   if (!url) return false;
   const trimmed = url.trim();
-  // 防御 Offerbiu 实测中出现的重复拼接 URL Bug（如 https://a.comhttps://a.com）
   if ((trimmed.match(/https?:\/\//gi) || []).length !== 1) return false;
   try {
     const parsed = new URL(trimmed);
@@ -116,6 +128,70 @@ export function extractTechTags(title: string, jdFull: string): string[] {
   return found;
 }
 
+/**
+ * 100% 源自官方标题与 JD 原文的客观门槛事实摘录（绝不做任何无法核验的主观猜测）
+ */
+export function extractJdSignals(title: string, jdFull: string): {
+  jdSignals: string[];
+  mentionsMasterOrPhd: boolean;
+  mentionsPaperOrTraining: boolean;
+  mentionsInternExp: boolean;
+  mentionsHighBarSys: boolean;
+} {
+  const full = `${title}\n${jdFull}`;
+  const mentionsMasterOrPhd = MASTER_OR_PHD_RE.test(full);
+  const mentionsPaperOrTraining = PAPER_OR_TRAINING_RE.test(full);
+  const mentionsInternExp = INTERN_EXP_RE.test(full);
+  const mentionsHighBarSys = HIGH_BAR_SYS_RE.test(full);
+
+  const jdSignals: string[] = [];
+  if (mentionsMasterOrPhd) jdSignals.push('JD提及：硕博/研究生');
+  if (mentionsPaperOrTraining) jdSignals.push('JD提及：论文/模型训练');
+  if (mentionsInternExp) jdSignals.push('JD提及：实习/项目经验');
+  if (mentionsHighBarSys) jdSignals.push('JD提及：高并发/分布式/竞赛');
+
+  return {
+    jdSignals,
+    mentionsMasterOrPhd,
+    mentionsPaperOrTraining,
+    mentionsInternExp,
+    mentionsHighBarSys,
+  };
+}
+
+export function classifyRoleFocus(
+  title: string,
+  jdFull: string,
+  tracks: RadarTrack[],
+  mentionsPaperOrTraining: boolean
+): RadarRoleFocus {
+  const titleAndHead = `${title}\n${jdFull.slice(0, 800)}`;
+
+  if (tracks.includes('android') && !/agent|大模型应用/i.test(title)) {
+    return 'mobile_client';
+  }
+  if (
+    mentionsPaperOrTraining &&
+    (/算法|研究|训练|微调|预训练|强化学习|推理|算子|多模态/i.test(title) || !APP_WORKFLOW_SIGNAL_RE.test(title))
+  ) {
+    return 'model_research';
+  }
+  if (EVAL_DATA_TITLE_RE.test(title)) {
+    return 'eval_data';
+  }
+  if (
+    tracks.includes('ai-agent') ||
+    APP_WORKFLOW_SIGNAL_RE.test(title) ||
+    (tracks.includes('backend-fullstack') && /ai|大模型|agent|python|自动化/i.test(titleAndHead))
+  ) {
+    return 'app_workflow';
+  }
+  if (tracks.includes('algorithm')) {
+    return 'model_research';
+  }
+  return 'general_eng';
+}
+
 export function classifyRawJob(
   raw: RawFetchedJob,
   syncDate: string,
@@ -142,7 +218,6 @@ export function classifyRawJob(
   const recruitType = normalizeRecruitType(title, raw.recruitTypeHint, jdFull);
   if (!recruitType) return null;
 
-  // 排除混进来的社招资深/专家/总监（除非标题明确写了实习/校招/27届）
   if (
     SENIOR_SOCIAL_TITLE_RE.test(title) &&
     !/实习|校招|应届|27届|2027/i.test(title)
@@ -161,7 +236,8 @@ export function classifyRawJob(
     tracks.push('ai-agent');
   }
 
-  const matchesAndroidTitle = ANDROID_RE.test(title) || (/客户端开发/i.test(title) && !NON_ANDROID_CLIENT_RE.test(title));
+  const matchesAndroidTitle =
+    ANDROID_RE.test(title) || (/客户端开发/i.test(title) && !NON_ANDROID_CLIENT_RE.test(title));
   const matchesAndroidBody =
     /android|安卓|kotlin|jetpack/i.test(titleAndHead) &&
     /客户端|移动|app|端侧|座舱|车机|sdk|android|安卓/i.test(title);
@@ -180,9 +256,9 @@ export function classifyRawJob(
     tracks.push('algorithm');
   }
 
-  // 不命中任何 CS 核心研发/AI/Android 赛道的直接淘汰
   if (tracks.length === 0) return null;
 
+  // 3. 技术栈标签 + 100% 源自原文的客观门槛摘录
   const techTags = extractTechTags(title, jdFull);
   if (tracks.includes('android') && !techTags.includes('Android')) {
     techTags.unshift('Android');
@@ -190,92 +266,42 @@ export function classifyRawJob(
   if (tracks.includes('ai-agent') && !techTags.includes('AI Agent') && /agent|智能体/i.test(titleAndHead)) {
     techTags.unshift('AI Agent');
   }
-  const isResearchHeavy = RESEARCH_HEAVY_RE.test(`${title}\n${jdFull.slice(0, 900)}`);
 
-  // 3. 用户 A（零实习 AI Agent 入门实习）友好度判定（严格限制在 AI/Agent/Python 应用实习，绝不混入纯 Android 或科研算法）
-  const isPureMobileOrResearch = tracks.includes('android') && !/agent|大模型|ai应用/i.test(title);
-  const isAiOrPythonIntern =
-    recruitType === 'intern' &&
-    !isPureMobileOrResearch &&
-    (tracks.includes('ai-agent') ||
-      (tracks.includes('backend-fullstack') && /ai|大模型|llm|python|agent|自动化/i.test(title)));
+  const {
+    jdSignals,
+    mentionsMasterOrPhd,
+    mentionsPaperOrTraining,
+    mentionsInternExp,
+    mentionsHighBarSys,
+  } = extractJdSignals(title, jdFull);
 
-  const beginnerFriendly =
-    isAiOrPythonIntern &&
-    !isResearchHeavy &&
-    BEGINNER_APP_SIGNAL_RE.test(`${title}\n${jdFull.slice(0, 800)}`);
+  const roleFocus = classifyRoleFocus(title, jdFull, tracks, mentionsPaperOrTraining);
 
-  let beginnerReason = '';
-  if (beginnerFriendly) {
-    if (/数据|评测|eval|标注|运营/i.test(title)) {
-      beginnerReason = 'AI Agent 评测/数据落地型实习，工程门槛温和、重业务理解，零实习极易破冰';
-    } else if (/工作流|workflow|prompt|coze|dify|自动化|应用|助手/i.test(titleAndHead)) {
-      beginnerReason = '偏向 Agent 工作流与 AI 应用落地，不要求发顶会论文，适合零实习切入';
-    } else {
-      beginnerReason = '偏向 Python / AI 工程应用开发日常实习，看重动手作品而非科研论文';
-    }
-  } else if (tracks.includes('ai-agent') && isResearchHeavy) {
-    beginnerReason = '偏基座训练/顶会算法研究向，建议优先投递标有「新手友好」的 AI 应用实习';
-  }
-
-  // 4. 用户 B（1 年 Android 实习经验 27 届求职者）匹配度判定
-  const androidExpMatch = tracks.includes('android');
-  let androidReason = '';
-  if (androidExpMatch) {
-    if (raw.companyCategory === '手机与端侧') {
-      androidReason = '手机/端侧大厂核心客户端通道，重点考察 Framework 与性能优化，1 年实习经历直接加分';
-    } else if (raw.companyCategory === '车企与智驾' || /车机|座舱|车载/i.test(titleAndHead)) {
-      androidReason = '智能座舱 Android 车机高景气方向，27 届 HC 充足，有客户端实习经验极具优势';
-    } else if (raw.companyCategory === '一线大厂') {
-      androidReason =
-        recruitType === 'campus_2027'
-          ? '一线大厂 27 届校招客户端主航道，建议结合实习性能排查/稳定性沉淀直投'
-          : '一线大厂客户端转正/日常实习，可直接承接上一份实习经历冲转正';
-    } else if (/音视频|播放器|sdk/i.test(titleAndHead)) {
-      androidReason = '移动端 SDK / 音视频硬核赛道，技术壁垒高、竞争比纯业务页更友好';
-    } else {
-      androidReason = '目标方向高度契合 Android 客户端背景，支持一键按 JD 精修项目亮点后直投';
-    }
-  }
-
-  // 5. 笔试/免笔试参考融合
+  // 4. 仅在开源 27 届台账确实有公开批次记录时保留客观参考，绝不自行猜测免笔试
   const companyNorm = raw.company.replace(/(集团|科技|汽车|创新|有限.*|app)$/i, '').trim();
   const assessment =
     assessmentMap?.get(raw.company) ||
     assessmentMap?.get(companyNorm) ||
     undefined;
+  const publicBatchNote = assessment?.hint ? `${assessment.hint}（具体流程以官网与 HR 通知为准）` : '';
 
-  const noWrittenTest =
-    Boolean(raw.noWrittenTestHint) ||
-    Boolean(assessment?.noWrittenTest) ||
-    (recruitType === 'intern' &&
-      raw.companyCategory !== '一线大厂' &&
-      !/笔试|机试/i.test(jdFull));
-
-  const writtenTestHint =
-    raw.writtenTestHint ||
-    assessment?.hint ||
-    (noWrittenTest
-      ? '日常实习多为简历直推面试（大概率免统一笔试）'
-      : '校招批次通常含在线算法笔试，建议先去「面试准备」刷高频题');
-
-  // 6. 首次入库日与今日新增判断
+  // 5. 首次入库日与今日新增判断
   const prevFirstSeen = prevFirstSeenMap.get(raw.id);
   const firstSeenDate = prevFirstSeen || syncDate;
   const isNewToday = !prevFirstSeen || prevFirstSeen === syncDate;
 
-  // 7. 摘要与排序分
+  // 6. 摘要与排序分
   const summaryBase = (descClean || reqClean || title).replace(/\n+/g, ' ');
   const jdSummary =
     summaryBase.length > 170 ? `${summaryBase.slice(0, 170)}...` : summaryBase;
 
   let relevanceScore = 50;
   if (raw.linkKind === 'direct_job') relevanceScore += 22;
-  if (beginnerFriendly) relevanceScore += 18;
-  if (androidExpMatch) relevanceScore += 16;
+  if (roleFocus === 'app_workflow' || roleFocus === 'eval_data') relevanceScore += 14;
+  if (roleFocus === 'mobile_client') relevanceScore += 14;
   if (isNewToday) relevanceScore += 8;
   if (raw.companyCategory === '一线大厂' || raw.companyCategory === '手机与端侧') relevanceScore += 6;
-  if (isResearchHeavy) relevanceScore -= 12;
+  if (roleFocus === 'model_research') relevanceScore -= 10;
 
   const cities = Array.from(
     new Set(
@@ -294,18 +320,18 @@ export function classifyRawJob(
     linkKind: raw.linkKind,
     recruitType,
     tracks,
+    roleFocus,
     cities: cities.length > 0 ? cities : ['全国/待确认'],
     department: cleanText(raw.department || '').slice(0, 40),
     jdSummary,
     jdFull: jdFull || title,
     techTags,
-    beginnerFriendly,
-    beginnerReason,
-    isResearchHeavy,
-    androidExpMatch,
-    androidReason,
-    noWrittenTest,
-    writtenTestHint,
+    jdSignals,
+    mentionsMasterOrPhd,
+    mentionsPaperOrTraining,
+    mentionsInternExp,
+    mentionsHighBarSys,
+    publicBatchNote,
     publishedAt: raw.publishedAt || syncDate,
     firstSeenDate,
     isNewToday,

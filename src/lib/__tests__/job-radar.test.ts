@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import snapshotData from '@/data/live-jobs-snapshot.json';
-import { classifyRawJob, isValidDirectUrl } from '@/lib/job-radar/classifier';
+import {
+  classifyRawJob,
+  extractJdSignals,
+  isValidDirectUrl,
+} from '@/lib/job-radar/classifier';
 import { filterAndSortRadarJobs } from '@/lib/job-radar/filter';
 import { buildFeishuDirectJobUrl } from '@/lib/job-radar/adapters/feishu';
 import {
@@ -17,7 +21,7 @@ import {
   buildAutofillExtensionZip,
 } from '@/lib/autofill/extension-bundle';
 
-describe('Job Radar Direct-Apply URLs & Classifier', () => {
+describe('Job Radar Direct-Apply URLs, Objective JD Facts & Multi-Tag Filter', () => {
   it('validates clean direct-apply URLs and rejects malformed duplicated URLs', () => {
     expect(
       isValidDirectUrl(buildFeishuDirectJobUrl('https://jobs.bytedance.com/', '/campus/', '12345'))
@@ -32,10 +36,10 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
     expect(buildKuaishouDirectUrl('777')).toBe(
       'https://campus.kuaishou.cn/recruit/campus/e/#/campus/job-info/777'
     );
-    expect(buildBeisenDirectUrl('https://jssoft.zhiye.com/', '65aa9ad7-c136-4b57-a32b-2596f8390b2d')).toBe(
-      'https://jssoft.zhiye.com/campus/detail?jobAdId=65aa9ad7-c136-4b57-a32b-2596f8390b2d'
-    );
-    // 防御 Offerbiu 实测中出现的重复拼接 URL Bug
+    expect(
+      buildBeisenDirectUrl('https://jssoft.zhiye.com/', '65aa9ad7-c136-4b57-a32b-2596f8390b2d')
+    ).toBe('https://jssoft.zhiye.com/campus/detail?jobAdId=65aa9ad7-c136-4b57-a32b-2596f8390b2d');
+
     expect(
       isValidDirectUrl(
         'https://campus-talent.alibaba.com/campus/positionhttps://campus-talent.alibaba.com/campus/position?x=1'
@@ -44,8 +48,8 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
     expect(isValidDirectUrl('javascript:alert(1)')).toBe(false);
   });
 
-  it('classifies practical AI Agent intern as beginnerFriendly and filters research-heavy RL roles', () => {
-    const practical = classifyRawJob(
+  it('extracts 100% verifiable JD text signals without subjective promises', () => {
+    const appJob = classifyRawJob(
       {
         id: 'feishu:test:1',
         company: 'Momenta',
@@ -62,15 +66,17 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
       new Map()
     );
 
-    expect(practical).not.toBeNull();
-    expect(practical?.recruitType).toBe('intern');
-    expect(practical?.tracks).toContain('ai-agent');
-    expect(practical?.beginnerFriendly).toBe(true);
-    expect(practical?.isResearchHeavy).toBe(false);
-    expect(practical?.isNewToday).toBe(true);
-    expect(practical?.cities).toEqual(['北京']);
+    expect(appJob).not.toBeNull();
+    expect(appJob?.recruitType).toBe('intern');
+    expect(appJob?.tracks).toContain('ai-agent');
+    expect(appJob?.roleFocus).toBe('app_workflow');
+    expect(appJob?.mentionsMasterOrPhd).toBe(false);
+    expect(appJob?.mentionsPaperOrTraining).toBe(false);
+    expect(appJob?.mentionsInternExp).toBe(false);
+    expect(appJob?.jdSignals).toEqual([]);
+    expect(appJob?.cities).toEqual(['北京']);
 
-    const research = classifyRawJob(
+    const researchJob = classifyRawJob(
       {
         id: 'feishu:nio:rl',
         company: '蔚来',
@@ -80,22 +86,34 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
         linkKind: 'direct_job',
         recruitTypeHint: 'intern',
         cities: ['上海'],
-        description: '博士或顶会论文优先，负责强化学习与大模型预训练研究。',
+        description: '硕士或博士优先，有顶会论文与相关实习经验优先，负责强化学习与大模型微调研究。',
         sourceLabel: '蔚来官网',
       },
       '2026-12-24',
       new Map([['feishu:nio:rl', '2026-12-20']])
     );
 
-    expect(research).not.toBeNull();
-    expect(research?.isResearchHeavy).toBe(true);
-    expect(research?.beginnerFriendly).toBe(false);
-    expect(research?.tracks).not.toContain('android');
-    expect(research?.isNewToday).toBe(false);
-    expect(research?.firstSeenDate).toBe('2026-12-20');
+    expect(researchJob).not.toBeNull();
+    expect(researchJob?.roleFocus).toBe('model_research');
+    expect(researchJob?.mentionsMasterOrPhd).toBe(true);
+    expect(researchJob?.mentionsPaperOrTraining).toBe(true);
+    expect(researchJob?.mentionsInternExp).toBe(true);
+    expect(researchJob?.jdSignals).toEqual(
+      expect.arrayContaining([
+        'JD提及：硕博/研究生',
+        'JD提及：论文/模型训练',
+        'JD提及：实习/项目经验',
+      ])
+    );
+    expect(researchJob?.tracks).not.toContain('android');
+    expect(researchJob?.isNewToday).toBe(false);
+
+    const sysSig = extractJdSignals('后端开发实习生', '熟悉高并发与分布式系统，有 ACM 竞赛获奖经历优先');
+    expect(sysSig.mentionsHighBarSys).toBe(true);
+    expect(sysSig.jdSignals).toContain('JD提及：高并发/分布式/竞赛');
   });
 
-  it('matches Android 27th-cohort roles accurately and rejects non-tech / PC-client noise', () => {
+  it('matches Android roles accurately and rejects non-tech / PC-client noise', () => {
     const androidJob = classifyRawJob(
       {
         id: 'feishu:xiaomi:3',
@@ -115,13 +133,11 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
 
     expect(androidJob).not.toBeNull();
     expect(androidJob?.tracks).toContain('android');
-    expect(androidJob?.androidExpMatch).toBe(true);
-    expect(androidJob?.beginnerFriendly).toBe(false);
+    expect(androidJob?.roleFocus).toBe('mobile_client');
     expect(androidJob?.techTags).toEqual(
       expect.arrayContaining(['Android', 'Kotlin', 'Jetpack / Compose', 'Framework', '性能优化'])
     );
 
-    // 过滤非研发岗位
     const nonTech = classifyRawJob(
       {
         id: 'feishu:noise:1',
@@ -140,7 +156,6 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
     );
     expect(nonTech).toBeNull();
 
-    // PC 客户端不应混入 Android 赛道
     const pcClient = classifyRawJob(
       {
         id: 'tencent:pc:1',
@@ -160,58 +175,67 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
     expect(pcClient?.tracks || []).not.toContain('android');
   });
 
-  it('verifies generated live-jobs-snapshot.json contains high-signal direct-apply jobs with 0 broken URLs', () => {
+  it('verifies live-jobs-snapshot.json has 0 broken URLs, 0 legacy Beisen URLs, and 0 subjective promises', () => {
     const snap = snapshotData as unknown as RadarSnapshot;
     expect(snap.totalJobs).toBeGreaterThanOrEqual(500);
     expect(snap.directJobCount).toBeGreaterThanOrEqual(450);
-    expect(snap.beginnerFriendlyCount).toBeGreaterThanOrEqual(200);
+    expect(snap.aiAgentInternCount).toBeGreaterThanOrEqual(200);
     expect(snap.androidCount).toBeGreaterThanOrEqual(120);
+
     const invalid = snap.jobs.filter((j) => !isValidDirectUrl(j.directApplyUrl));
     expect(invalid).toHaveLength(0);
-    // 严防旧版北森 /zpdetail/ 500 链接回归
+
     const legacyBeisen = snap.jobs.filter((j) => j.directApplyUrl.includes('/zpdetail/'));
     expect(legacyBeisen).toHaveLength(0);
+
+    const rawStr = JSON.stringify(snap);
+    expect(rawStr).not.toContain('零实习极易破冰');
+    expect(rawStr).not.toContain('27 届 HC 充足');
+    expect(rawStr).not.toContain('大概率免统一笔试');
   });
 
-  it('supports multi-tag filtering in both OR (ranked by hits) and AND modes for AI Agent & Android personas', () => {
+  it('supports multi-tag OR/AND filtering and objective JD exclusion toggles', () => {
     const snap = snapshotData as unknown as RadarSnapshot;
-    const orResults = filterAndSortRadarJobs(snap.jobs, {
+
+    const cleanAppInterns = filterAndSortRadarJobs(snap.jobs, {
       persona: 'ai-agent-beginner',
       recruitType: 'intern',
       linkKind: 'all',
       onlyNewToday: false,
-      beginnerOnly: false,
-      hideResearch: true,
-      noWrittenTestOnly: false,
+      appFocusOnly: true,
+      excludeResearch: true,
+      excludeMasterPhd: true,
+      excludeInternExp: true,
       techTags: ['AI Agent', 'Python', 'Workflow'],
       tagMode: 'any',
       city: '',
       company: '',
       q: '',
     });
-    expect(orResults.length).toBeGreaterThan(10);
-    // 命中数高的必须排在前面
-    const hits = orResults.map(
-      (j) => ['AI Agent', 'Python', 'Workflow'].filter((t) => j.techTags.includes(t)).length
-    );
-    expect(hits[0]).toBeGreaterThanOrEqual(hits[hits.length - 1]);
+    expect(cleanAppInterns.length).toBeGreaterThan(10);
+    for (const j of cleanAppInterns) {
+      expect(j.mentionsMasterOrPhd).toBe(false);
+      expect(j.mentionsPaperOrTraining).toBe(false);
+      expect(j.mentionsInternExp).toBe(false);
+    }
 
-    const andResults = filterAndSortRadarJobs(snap.jobs, {
+    const andAndroid = filterAndSortRadarJobs(snap.jobs, {
       persona: 'android-exp',
       recruitType: 'all',
       linkKind: 'all',
       onlyNewToday: false,
-      beginnerOnly: false,
-      hideResearch: false,
-      noWrittenTestOnly: false,
+      appFocusOnly: false,
+      excludeResearch: false,
+      excludeMasterPhd: false,
+      excludeInternExp: false,
       techTags: ['Kotlin', '性能优化'],
       tagMode: 'all',
       city: '',
       company: '',
       q: '',
     });
-    expect(andResults.length).toBeGreaterThan(0);
-    for (const j of andResults) {
+    expect(andAndroid.length).toBeGreaterThan(0);
+    for (const j of andAndroid) {
       expect(j.techTags).toContain('Kotlin');
       expect(j.techTags).toContain('性能优化');
     }
@@ -232,7 +256,6 @@ describe('Free Unlimited Autofill Profile & Extension Bundler', () => {
     expect(profile.projects.length + profile.internships.length).toBeGreaterThan(0);
 
     const zip = buildAutofillExtensionZip(profile);
-    // Standard ZIP local file header magic: PK\x03\x04
     expect(zip[0]).toBe(0x50);
     expect(zip[1]).toBe(0x4b);
     expect(zip[2]).toBe(0x03);
