@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
+  Sparkles,
   Square,
   Volume2,
   VolumeX,
@@ -28,7 +29,11 @@ import { RadarPanel } from '@/components/RadarPanel';
 import { InterviewerInspectorDrawer } from '@/components/InterviewerInspectorDrawer';
 import { TermChipsBar } from '@/components/TermChipsBar';
 import { useWorkspace } from '@/components/WorkspaceProvider';
-import { getByokHeaders } from '@/lib/client-settings';
+import {
+  getAsrHeaders,
+  getByokHeaders,
+  loadAsrSettings,
+} from '@/lib/client-settings';
 import type {
   AgentTraceStep,
   DebriefReport,
@@ -79,7 +84,13 @@ interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
-  onresult: ((ev: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  maxAlternatives?: number;
+  onresult:
+    | ((ev: {
+        resultIndex?: number;
+        results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+      }) => void)
+    | null;
   onerror: ((ev: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -134,11 +145,24 @@ export default function InterviewRoomPage() {
   // 思考计时器
   const [elapsedSec, setElapsedSec] = useState(0);
 
-  // 浏览器原生语音转文字 + 可选朗读
+  // 双引擎语音识别：高精度大模型 ASR (SenseVoice/Whisper) + 修复版浏览器实时语音 + DeepSeek 技术词纠错
   const [voiceSupported, setVoiceSupported] = useState(false);
+  const [mediaRecorderSupported, setMediaRecorderSupported] = useState(false);
+  const [serverAsrReady, setServerAsrReady] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const [transcribing, setTranscribing] = useState(false);
+  const [polishing, setPolishing] = useState(false);
+  const [interimPreview, setInterimPreview] = useState('');
+  const [voiceTip, setVoiceTip] = useState('');
   const [ttsEnabled, setTtsEnabled] = useState(false);
+
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const speechBaseInputRef = useRef('');
+  const finalSpeechRef = useRef('');
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   // 「我卡壳了 · 3 句大白话救命卡」
   const [rescuing, setRescuing] = useState(false);
@@ -154,7 +178,42 @@ export default function InterviewRoomPage() {
         webkitSpeechRecognition?: new () => SpeechRecognitionLike;
       };
       setVoiceSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
+      setMediaRecorderSupported(
+        Boolean(
+          typeof navigator.mediaDevices?.getUserMedia === 'function' &&
+            typeof MediaRecorder !== 'undefined'
+        )
+      );
+      fetch('/api/asr/transcribe')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.serverConfigured) setServerAsrReady(true);
+        })
+        .catch(() => {});
     }
+  }, []);
+
+  // 录音秒表
+  useEffect(() => {
+    if (!recording) {
+      setRecordingSec(0);
+      return;
+    }
+    const t = setInterval(() => setRecordingSec((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [recording]);
+
+  // 页面卸载时释放麦克风
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+        mediaRecorderRef.current?.stop();
+        mediaStreamRef.current?.getTracks().forEach((tr) => tr.stop());
+      } catch {
+        // ignore
+      }
+    };
   }, []);
 
   const loadData = async () => {
@@ -206,44 +265,221 @@ export default function InterviewRoomPage() {
     }
   };
 
-  const toggleVoiceInput = () => {
+  const isProAsrAvailable = () => {
+    const localAsr = loadAsrSettings();
+    return mediaRecorderSupported && (serverAsrReady || (localAsr.enabled && Boolean(localAsr.apiKey.trim())));
+  };
+
+  const polishSpokenText = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (trimmed.length < 4 || polishing) return;
+    setPolishing(true);
+    try {
+      const lastAssistantMsg =
+        [...(session?.messages || [])].reverse().find((m) => m.role === 'assistant')?.content || '';
+      const res = await fetch('/api/asr/polish', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...getByokHeaders(byok) },
+        body: JSON.stringify({
+          rawText: trimmed,
+          contextRole: session?.targetRole || '计算机研发',
+          lastQuestion: lastAssistantMsg.slice(0, 300),
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.polishedText && data.polishedText.trim()) {
+        setInput(data.polishedText.trim());
+        setVoiceTip(data.changed ? '✓ 已自动纠正中英技术词并补全标点' : '');
+      }
+    } catch {
+      // ignore polish errors gracefully
+    } finally {
+      setPolishing(false);
+    }
+  };
+
+  const stopAllRecording = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    setRecording(false);
+    setInterimPreview('');
+  };
+
+  const toggleVoiceInput = async () => {
     if (typeof window === 'undefined') return;
-    if (recording && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setRecording(false);
+    setError('');
+    setVoiceTip('');
+
+    if (recording) {
+      stopAllRecording();
       return;
     }
 
+    // 引擎 1：高精度大模型 ASR（MediaRecorder -> /api/asr/transcribe，支持硅基流动 SenseVoiceSmall / Groq Whisper）
+    if (isProAsrAvailable()) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        mediaStreamRef.current = stream;
+        audioChunksRef.current = [];
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+        const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        mediaRecorderRef.current = mr;
+
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+        };
+
+        mr.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+          setRecording(false);
+          const blob = new Blob(audioChunksRef.current, { type: mr.mimeType || 'audio/webm' });
+          audioChunksRef.current = [];
+          if (blob.size < 800) {
+            setVoiceTip('录音时间太短，请再试一次');
+            return;
+          }
+
+          setTranscribing(true);
+          try {
+            const fd = new FormData();
+            fd.append('file', blob, 'answer.webm');
+            fd.append(
+              'prompt',
+              `计算机面试回答：${session?.targetRole || ''} Agent RAG Prompt FastAPI Python Kotlin Android Framework Handler Binder Redis MySQL`
+            );
+            const res = await fetch('/api/asr/transcribe', {
+              method: 'POST',
+              headers: { ...getAsrHeaders() },
+              body: fd,
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              setError(data.error || '高精度语音转写失败');
+            } else if (data.text) {
+              setInput((prev) => (prev.trim() ? `${prev.trim()} ${data.text}` : data.text));
+              setVoiceTip(`✓ 已通过 ${data.model || '大模型 ASR'} 完成高精度转写`);
+            } else {
+              setVoiceTip('未检测到清晰人声，请靠近麦克风重试');
+            }
+          } catch {
+            setError('音频上传转写异常，请检查网络后重试');
+          } finally {
+            setTranscribing(false);
+          }
+        };
+
+        mr.start(250);
+        setRecording(true);
+        return;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        setError(
+          msg.toLowerCase().includes('denied') || msg.toLowerCase().includes('permission')
+            ? '浏览器麦克风权限被拒绝，请在地址栏左侧允许访问麦克风后重试'
+            : '无法启动麦克风录音，请检查系统麦克风设备'
+        );
+        return;
+      }
+    }
+
+    // 引擎 2：零配置修复版浏览器实时流式语音 + 说完自动 DeepSeek 纠技术词/补标点
     const w = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionLike;
       webkitSpeechRecognition?: new () => SpeechRecognitionLike;
     };
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Ctor) {
-      setError('当前浏览器暂不支持语音转文字（建议使用 Chrome 或 Edge 桌面版），可以直接打字作答');
+      setError('当前浏览器不支持原生语音识别；建议在右上角「模型设置 → 高精度语音识别」填入硅基流动 Key，或使用 Edge / Win+H 系统语音输入');
       return;
     }
+
+    speechBaseInputRef.current = input.trim();
+    finalSpeechRef.current = '';
+    setInterimPreview('');
 
     const rec = new Ctor();
     rec.lang = 'zh-CN';
     rec.continuous = true;
-    rec.interimResults = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
     rec.onresult = (ev) => {
-      let appended = '';
-      for (let i = 0; i < ev.results.length; i++) {
+      const startIdx = typeof ev.resultIndex === 'number' ? ev.resultIndex : 0;
+      let interim = '';
+      for (let i = startIdx; i < ev.results.length; i++) {
+        const piece = ev.results[i][0]?.transcript || '';
         if (ev.results[i].isFinal) {
-          appended += ev.results[i][0].transcript;
+          finalSpeechRef.current += piece;
+        } else {
+          interim += piece;
         }
       }
-      if (appended) {
-        setInput((prev) => (prev ? `${prev}${appended}` : appended));
+      setInterimPreview(interim);
+      const base = speechBaseInputRef.current;
+      const combined = [base, `${finalSpeechRef.current}${interim}`.trim()]
+        .filter(Boolean)
+        .join(' ');
+      setInput(combined);
+    };
+
+    rec.onerror = (ev) => {
+      setRecording(false);
+      setInterimPreview('');
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        setError('麦克风权限未开启：请点浏览器地址栏左侧图标允许麦克风访问');
+      } else if (ev.error === 'audio-capture') {
+        setError('未检测到可用麦克风，请检查电脑音频输入设备');
+      } else if (ev.error === 'network') {
+        setError('浏览器自带语音服务网络连接不稳定（Chrome 国内常见问题）。建议在右上角「模型设置」配一个硅基流动 Key（SenseVoiceSmall 国内直连），或直接按键盘 Win+H 使用系统自带高精度听写！');
+      } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        setError(`语音识别中断（${ev.error}），请重试或按 Win+H 系统语音输入`);
       }
     };
-    rec.onerror = () => setRecording(false);
-    rec.onend = () => setRecording(false);
+
+    rec.onend = () => {
+      setRecording(false);
+      setInterimPreview('');
+      const spoken = finalSpeechRef.current.trim();
+      if (spoken.length >= 6) {
+        const fullText = [speechBaseInputRef.current, spoken].filter(Boolean).join(' ');
+        setInput(fullText);
+        // 说完自动走 DeepSeek-Flash 修正中英技术术语并加标点
+        polishSpokenText(fullText);
+      }
+    };
+
     recognitionRef.current = rec;
     setRecording(true);
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      setRecording(false);
+      setError('启动语音识别失败，请重试');
+    }
   };
 
   const handleRequestRescue = async () => {
@@ -267,9 +503,8 @@ export default function InterviewRoomPage() {
 
   const sendMessage = async (text: string) => {
     if (!session || !text.trim() || streaming) return;
-    if (recording && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setRecording(false);
+    if (recording) {
+      stopAllRecording();
     }
     setError('');
     setRescueCard(null);
@@ -846,11 +1081,50 @@ export default function InterviewRoomPage() {
                   {rescuing ? '正在生成 3 句大白话救命卡...' : '我卡壳了 · 教我 3 句大白话'}
                 </button>
 
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {voiceSupported
-                    ? '推荐点右侧麦克风直接开口练表达（浏览器免费实时转文字）'
-                    : '直接打字作答（回车发送，Shift+回车换行）'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  {recording ? (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-rose-600 dark:text-rose-400">
+                      <span className="h-2 w-2 animate-ping rounded-full bg-rose-500" />
+                      {isProAsrAvailable()
+                        ? `高精度录音中 ${formatTimer(recordingSec)} · 点麦克风停止并 AI 转写`
+                        : `实时听写中 ${formatTimer(recordingSec)}${interimPreview ? `（${interimPreview.slice(-14)}）` : ' · 说完点麦克风自动纠技术词'}`}
+                    </span>
+                  ) : transcribing ? (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F3D2E] dark:text-[#9DE0C3]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      正在调用高精度语音大模型转写中...
+                    </span>
+                  ) : polishing ? (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F3D2E] dark:text-[#9DE0C3]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      DeepSeek 正在纠正技术术语并补全标点...
+                    </span>
+                  ) : voiceTip ? (
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      {voiceTip}
+                    </span>
+                  ) : (
+                    <span>
+                      {isProAsrAvailable()
+                        ? '🎙️ 已启用高精度大模型语音（SenseVoice/Whisper）'
+                        : voiceSupported
+                        ? '🎙️ 实时语音 + DeepSeek 自动纠技术词（可在右上角模型设置升级 SenseVoice；Win 也可按 Win+H 听写）'
+                        : '直接打字作答，或按 Win+H 使用系统听写（回车发送，Shift+回车换行）'}
+                    </span>
+                  )}
+
+                  {input.trim().length >= 6 && !recording && !polishing && !transcribing && (
+                    <button
+                      type="button"
+                      onClick={() => polishSpokenText(input)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#CBE0D5] bg-[#EBF4F0] px-2 py-0.5 text-[11px] font-semibold text-[#0F3D2E] hover:bg-[#DCECE5] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]"
+                      title="仅修正谐音技术术语与标点，不篡改原意"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      纠技术词/补标点
+                    </button>
+                  )}
+                </div>
               </div>
 
               <form
@@ -882,15 +1156,27 @@ export default function InterviewRoomPage() {
                   <button
                     type="button"
                     onClick={toggleVoiceInput}
-                    disabled={streaming}
-                    title={voiceSupported ? '语音口述转文字（推荐开口练）' : '当前浏览器不支持语音识别'}
+                    disabled={streaming || transcribing}
+                    title={
+                      isProAsrAvailable()
+                        ? '高精度大模型语音输入（点一下开始录音，再点一下转写）'
+                        : voiceSupported
+                        ? '实时语音转文字（说完自动用 DeepSeek 纠技术词补标点）'
+                        : '当前浏览器不支持原生语音识别，可配置高精度 ASR Key 或按 Win+H'
+                    }
                     className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
                       recording
                         ? 'animate-pulse border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0F3D2E] hover:text-[#0F3D2E] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
-                    {recording ? <MicOff className="h-4.5 w-4.5" /> : <Mic className="h-4.5 w-4.5" />}
+                    {transcribing ? (
+                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                    ) : recording ? (
+                      <MicOff className="h-4.5 w-4.5" />
+                    ) : (
+                      <Mic className="h-4.5 w-4.5" />
+                    )}
                   </button>
 
                   {streaming ? (

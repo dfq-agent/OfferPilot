@@ -9,6 +9,46 @@ export interface ByokSettings {
   apiKey: string;
 }
 
+export interface AsrSettings {
+  enabled: boolean;
+  presetId: string;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
+export interface AsrProviderPreset {
+  id: string;
+  name: string;
+  baseUrl: string;
+  defaultModel: string;
+  note: string;
+}
+
+export const ASR_PROVIDER_PRESETS: AsrProviderPreset[] = [
+  {
+    id: 'siliconflow',
+    name: '硅基流动 SenseVoiceSmall（国内直连 · 中英混说极准）',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    defaultModel: 'FunAudioLLM/SenseVoiceSmall',
+    note: '阿里通义开源 SOTA 语音模型，国内直连延迟低、自动加标点，对 Agent/RAG/Kotlin 等技术词识别极准',
+  },
+  {
+    id: 'groq',
+    name: 'Groq Whisper-v3-Turbo（海外极速）',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'whisper-large-v3-turbo',
+    note: 'Whisper 大模型极速推理版，中英混说精准',
+  },
+  {
+    id: 'openai',
+    name: 'OpenAI Whisper',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'whisper-1',
+    note: 'OpenAI 官方语音转文字接口',
+  },
+];
+
 export interface CardMasteryRecord {
   cardId: string;
   level: number; // 0=未学, 1=初懂(1天后复习), 2=稳固(3天后复习), 3=精通(7天后复习)
@@ -203,6 +243,7 @@ export const CLIENT_PROVIDER_PRESETS: ClientProviderPreset[] = [
 ];
 
 const BYOK_KEY = 'offerpilot_byok_config_v2';
+const ASR_KEY = 'offerpilot_asr_config_v1';
 const LEARN_KEY = 'offerpilot_learn_progress_v2';
 const ACTIVE_TARGET_KEY = 'offerpilot_active_target_v21';
 const STUDIO_UI_KEY = 'offerpilot_studio_ui_v21';
@@ -221,6 +262,40 @@ export const DEFAULT_BYOK: ByokSettings = {
   model: 'deepseek-flash',
   apiKey: '',
 };
+
+export const DEFAULT_ASR: AsrSettings = {
+  enabled: false,
+  presetId: 'siliconflow',
+  baseUrl: 'https://api.siliconflow.cn/v1',
+  model: 'FunAudioLLM/SenseVoiceSmall',
+  apiKey: '',
+};
+
+export function loadAsrSettings(): AsrSettings {
+  if (typeof window === 'undefined') return DEFAULT_ASR;
+  try {
+    const raw = window.localStorage.getItem(ASR_KEY);
+    if (!raw) return DEFAULT_ASR;
+    return { ...DEFAULT_ASR, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_ASR;
+  }
+}
+
+export function saveAsrSettings(cfg: AsrSettings) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(ASR_KEY, JSON.stringify(cfg));
+}
+
+export function getAsrHeaders(cfg?: AsrSettings): Record<string, string> {
+  const effective = cfg || loadAsrSettings();
+  if (!effective.enabled || !effective.apiKey.trim()) return {};
+  return {
+    'x-op-asr-base-url': effective.baseUrl.trim(),
+    'x-op-asr-model': effective.model.trim(),
+    'x-op-asr-api-key': effective.apiKey.trim(),
+  };
+}
 
 export function loadByokSettings(): ByokSettings {
   if (typeof window === 'undefined') return DEFAULT_BYOK;

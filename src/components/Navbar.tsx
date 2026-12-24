@@ -22,7 +22,12 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import {
+  ASR_PROVIDER_PRESETS,
   CLIENT_PROVIDER_PRESETS,
+  DEFAULT_ASR,
+  loadAsrSettings,
+  saveAsrSettings,
+  type AsrSettings,
   type ByokSettings,
 } from '@/lib/client-settings';
 
@@ -60,12 +65,17 @@ export function Navbar() {
 
   const [showModelModal, setShowModelModal] = useState(false);
   const [draftByok, setDraftByok] = useState<ByokSettings>(byok);
+  const [draftAsr, setDraftAsr] = useState<AsrSettings>(DEFAULT_ASR);
   const [testingKey, setTestingKey] = useState(false);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setDraftByok(byok);
   }, [byok]);
+
+  useEffect(() => {
+    setDraftAsr(loadAsrSettings());
+  }, []);
 
   const loadMe = async () => {
     try {
@@ -235,6 +245,7 @@ export function Navbar() {
 
   const handleSaveModel = () => {
     setByok(draftByok);
+    saveAsrSettings(draftAsr);
     setShowModelModal(false);
   };
 
@@ -331,6 +342,7 @@ export function Navbar() {
               type="button"
               onClick={() => {
                 setDraftByok(byok);
+                setDraftAsr(loadAsrSettings());
                 setTestMsg(null);
                 setShowModelModal(true);
               }}
@@ -540,6 +552,84 @@ export function Navbar() {
                 >
                   保存设置
                 </button>
+              </div>
+
+              {/* 可选：高精度大模型语音识别设置（硅基流动 SenseVoiceSmall / Groq Whisper） */}
+              <div className="mt-4 space-y-3 border-t border-[#E5E3DA] pt-4 dark:border-[#20362F]">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-[#14261E] dark:text-white">
+                      高精度语音识别（模拟面试口述）
+                    </div>
+                    <div className="text-xs text-[#65786E] dark:text-[#889E94]">
+                      不填也能用浏览器实时语音 + DeepSeek 自动纠错；填入硅基流动 Key 后切为 SenseVoiceSmall 大模型级中英混说识别
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDraftAsr((p) => ({ ...p, enabled: !p.enabled }))}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                      draftAsr.enabled ? 'bg-[#0F3D2E] dark:bg-[#1F7A5C]' : 'bg-[#CFCDC2] dark:bg-[#2D4A40]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${
+                        draftAsr.enabled ? 'left-5.5' : 'left-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {draftAsr.enabled && (
+                  <div className="space-y-2.5 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] p-3.5 dark:border-[#20362F] dark:bg-[#182823]">
+                    <select
+                      value={draftAsr.presetId}
+                      onChange={(e) => {
+                        const preset = ASR_PROVIDER_PRESETS.find((p) => p.id === e.target.value);
+                        if (preset) {
+                          setDraftAsr((prev) => ({
+                            ...prev,
+                            presetId: preset.id,
+                            baseUrl: preset.baseUrl,
+                            model: preset.defaultModel,
+                            enabled: true,
+                          }));
+                        }
+                      }}
+                      className="minimal-input w-full rounded-xl px-3 py-2 text-xs"
+                    >
+                      {ASR_PROVIDER_PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="password"
+                      value={draftAsr.apiKey}
+                      onChange={(e) =>
+                        setDraftAsr((p) => ({
+                          ...p,
+                          apiKey: e.target.value,
+                          enabled: e.target.value.trim().length > 0 ? true : p.enabled,
+                        }))
+                      }
+                      placeholder="填入硅基流动 / Groq / OpenAI API Key（仅存本机浏览器）"
+                      className="minimal-input w-full rounded-xl px-3 py-2 font-mono text-xs"
+                    />
+                    <div className="flex items-center justify-between text-[11px] text-[#65786E] dark:text-[#889E94]">
+                      <span>模型：{draftAsr.model}</span>
+                      <a
+                        href="https://cloud.siliconflow.cn/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#0F3D2E] hover:underline dark:text-[#9DE0C3]"
+                      >
+                        去硅基流动获取 Key ↗
+                      </a>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
