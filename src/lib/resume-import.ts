@@ -104,13 +104,17 @@ export function detectLooseSectionHeading(line: string): ImportBlockSection | nu
 
 function isPureContactLine(line: string): boolean {
   const trimmed = line.trim();
-  if (trimmed.length > 90) return false;
+  if (trimmed.length > 105) return false;
   const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(trimmed);
-  const hasPhone = /(?:\+?86[-\s]?)?1[3-9]\d[\s-]?\d{4}[\s-]?\d{4}/.test(trimmed);
-  const hasProfilePrefix = /^(求职意向|意向岗位|目标岗位|期望城市|电话|手机|邮箱|微信|年龄|性别|籍贯|GitHub|Gitee|个人主页|博客)[：:\s]/i.test(
-    trimmed
-  );
-  if (hasProfilePrefix) return true;
+  const hasPhone = /(?:\(?\+?86\)?[-\s]?)?1[3-9]\d[\s-]?\d{4}[\s-]?\d{4}/.test(trimmed);
+  const hasProfilePrefix =
+    /^[\W_]*(求职意向|意向岗位|目标岗位|期望城市|电话|手机|邮箱|微信|年龄|性别|籍贯|GitHub|Gitee|CSDN|掘金|个人主页|博客)[：:\s]/i.test(
+      trimmed
+    );
+  const hasProfileUrl =
+    /https?:\/\/(github\.com|gitee\.com|blog\.csdn\.net|juejin\.cn)/i.test(trimmed) &&
+    !/(负责|实现|开发|优化|设计|构建|上线|解决)/.test(trimmed);
+  if (hasProfilePrefix || hasProfileUrl) return true;
   if ((hasEmail || hasPhone) && !/(负责|实现|开发|优化|设计|构建|上线|解决)/.test(trimmed)) {
     return true;
   }
@@ -161,22 +165,32 @@ export function extractImportBlocks(rawText: string): ImportTextBlock[] {
 
   if (rawLines.length === 0) return [];
 
-  // 第一步：把明显的 PDF 异常断行碎片安全合并回上一行（绝不丢字）
+  // 第一步：把明显的 PDF 异常断行碎片，以及 LaTeX「• 小标题：\n 正文」两行格式安全拼接（绝不丢字）
   const stitched: string[] = [];
   for (const line of rawLines) {
     const prev = stitched[stitched.length - 1];
     const isHeading = detectLooseSectionHeading(line) !== null;
     const isContact = isPureContactLine(line);
+    const prevIsStandaloneBulletTitle =
+      Boolean(prev) &&
+      !detectLooseSectionHeading(prev) &&
+      /^[-•·*]\s*[^：:]{2,36}[：:]\s*$/.test(prev);
+    const curIsNewBulletOrHeading = isHeading || isContact || /^[-•·*]/.test(line);
+
     const isOrphanContinuation =
       Boolean(prev) &&
       !isHeading &&
       !isContact &&
       !detectLooseSectionHeading(prev) &&
       (/^[\/|,，、)）\]】]/.test(line) ||
-        (/^[:：]\s*\S+/.test(line) && prev.length <= 22 && !/[。；;.]$/.test(prev)));
+        (/^[:：]\s*\S+/.test(line) && prev.length <= 22 && !/[。；;.]$/.test(prev)) ||
+        (prevIsStandaloneBulletTitle && !curIsNewBulletOrHeading));
 
     if (isOrphanContinuation) {
-      stitched[stitched.length - 1] = `${prev} ${line}`.replace(/\s+([:：,，、])/g, '$1').trim();
+      const glue = prevIsStandaloneBulletTitle ? '' : ' ';
+      stitched[stitched.length - 1] = `${prev}${glue}${line}`
+        .replace(/\s+([:：,，、])/g, '$1')
+        .trim();
     } else {
       stitched.push(line);
     }

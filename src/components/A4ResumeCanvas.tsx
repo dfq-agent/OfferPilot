@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  DEFAULT_SECTION_ORDER,
   isDuplicateProfileLine,
+  type ResumeSectionKey,
   type ResumeTemplateId,
   type StructuredResume,
 } from '@/lib/resume-schema';
@@ -16,13 +18,44 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function formatBulletBoldHtml(text: string): string {
-  const safe = escapeHtml(text);
-  const idx = safe.search(/[：:]/);
-  if (idx > 0 && idx <= 20) {
-    return `<strong>${safe.slice(0, idx + 1)}</strong>${safe.slice(idx + 1)}`;
+function splitBulletTitleAndBody(text: string): { title: string; body: string } | null {
+  const clean = text.trim();
+  const idx = clean.search(/[：:]/);
+  if (idx > 0 && idx <= 28) {
+    const title = clean.slice(0, idx + 1).trim();
+    const body = clean.slice(idx + 1).trim();
+    if (body.length > 0) {
+      return { title, body };
+    }
   }
-  return safe;
+  return null;
+}
+
+function resolveSectionOrder(resume: StructuredResume): ResumeSectionKey[] {
+  const custom = resume.sectionOrder;
+  if (!custom || custom.length === 0) return DEFAULT_SECTION_ORDER;
+  const seen = new Set<ResumeSectionKey>();
+  const ordered: ResumeSectionKey[] = [];
+  for (const k of custom) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      ordered.push(k);
+    }
+  }
+  for (const k of DEFAULT_SECTION_ORDER) {
+    if (!seen.has(k)) ordered.push(k);
+  }
+  return ordered;
+}
+
+function formatBulletHtml(text: string, stackedTitle: boolean): string {
+  const split = splitBulletTitleAndBody(text);
+  if (!split) return escapeHtml(text);
+  // 参考顶级中文 LaTeX 技术简历：当正文较长时，无衬线加粗小标题独占一行，下方微缩进清秀宋体正文，一眼扫清重点不糊眼
+  if (stackedTitle && split.body.length >= 22) {
+    return `<div class="b-head">${escapeHtml(split.title)}</div><div class="b-body">${escapeHtml(split.body)}</div>`;
+  }
+  return `<strong class="b-inline-head">${escapeHtml(split.title)}</strong>${escapeHtml(split.body)}`;
 }
 
 function getTemplateTheme(templateId: ResumeTemplateId) {
@@ -31,12 +64,13 @@ function getTemplateTheme(templateId: ResumeTemplateId) {
       accent: '#1d4ed8',
       headerBg: 'transparent',
       headerBorderLeft: '',
-      headerBottom: '1.5pt solid #1d4ed8',
+      headerBottom: '1.4pt solid #1d4ed8',
       secBorderLeft: '',
-      secBorderBottom: '1.2pt solid #1d4ed8',
+      secBorderBottom: '1pt solid #1d4ed8',
       leftAlignHeader: false,
       serif: false,
       photoEmphasis: false,
+      stackedBullets: true,
     };
   }
   if (templateId === 'photo-modern') {
@@ -46,10 +80,11 @@ function getTemplateTheme(templateId: ResumeTemplateId) {
       headerBorderLeft: '3.5pt solid #1e40af',
       headerBottom: '0.8pt solid #dbe4f3',
       secBorderLeft: '3pt solid #1e40af',
-      secBorderBottom: '0.9pt solid #cbd5e1',
+      secBorderBottom: '0.85pt solid #cbd5e1',
       leftAlignHeader: true,
       serif: false,
       photoEmphasis: true,
+      stackedBullets: true,
     };
   }
   if (templateId === 'forest-editorial') {
@@ -57,12 +92,13 @@ function getTemplateTheme(templateId: ResumeTemplateId) {
       accent: '#0f3d2e',
       headerBg: '#f6f8f5',
       headerBorderLeft: '',
-      headerBottom: '1.6pt solid #0f3d2e',
+      headerBottom: '1.5pt solid #0f3d2e',
       secBorderLeft: '3pt solid #0f3d2e',
-      secBorderBottom: '0.9pt solid #c9dcd2',
+      secBorderBottom: '0.85pt solid #c9dcd2',
       leftAlignHeader: true,
-      serif: false,
+      serif: true,
       photoEmphasis: false,
+      stackedBullets: true,
     };
   }
   if (templateId === 'compact-geek') {
@@ -70,25 +106,27 @@ function getTemplateTheme(templateId: ResumeTemplateId) {
       accent: '#111111',
       headerBg: 'transparent',
       headerBorderLeft: '',
-      headerBottom: '1pt solid #222222',
+      headerBottom: '0.9pt solid #222222',
       secBorderLeft: '',
-      secBorderBottom: '0.9pt solid #1a1a1a',
+      secBorderBottom: '0.85pt solid #1a1a1a',
       leftAlignHeader: false,
       serif: false,
       photoEmphasis: false,
+      stackedBullets: false,
     };
   }
-  // latex-minimal
+  // latex-minimal（对标顶级 XeLaTeX 中文工程简历：黑体粗标 + 清秀宋体正文 + 利落细黑线 + 舒展留白）
   return {
     accent: '#111111',
     headerBg: 'transparent',
     headerBorderLeft: '',
     headerBottom: '',
     secBorderLeft: '',
-    secBorderBottom: '0.85pt solid #1a1a1a',
+    secBorderBottom: '0.85pt solid #222222',
     leftAlignHeader: false,
     serif: true,
     photoEmphasis: false,
+    stackedBullets: true,
   };
 }
 
@@ -102,31 +140,37 @@ export function buildA4ResumeHtml(
   const theme = getTemplateTheme(templateId);
 
   const bodyFont = theme.serif
-    ? '"SimSun", "Songti SC", "Noto Serif CJK SC", "Times New Roman", serif'
-    : '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", -apple-system, sans-serif';
-  const headFont = '"SimHei", "Microsoft YaHei", "PingFang SC", sans-serif';
-  const marginCss = isCompact ? '9.5mm 13mm 9mm 13mm' : '11.5mm 15mm 11mm 15mm';
-  const fontSize = isCompact ? '9.1pt' : '9.7pt';
-  const lineHeight = isCompact ? '1.36' : '1.46';
-  const secGap = isCompact ? '6pt' : '9pt';
-  const liGap = isCompact ? '1.8pt' : '3pt';
+    ? '"Songti SC", "SimSun", "Noto Serif CJK SC", "Times New Roman", serif'
+    : '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif';
+  const headFont = '"PingFang SC", "Microsoft YaHei", "SimHei", -apple-system, sans-serif';
+  const marginCss = isCompact ? '10mm 13mm 9.5mm 13mm' : '13mm 16mm 12mm 16mm';
+  const fontSize = isCompact ? '9.1pt' : '9.6pt';
+  const lineHeight = isCompact ? '1.42' : '1.56';
+  const secGap = isCompact ? '7.5pt' : '11.5pt';
+  const liGap = isCompact ? '2.5pt' : '4.5pt';
 
   const p = resume.profile;
   const headerLeft = Boolean(p.photoDataUrl) || theme.leftAlignHeader;
 
-  const contactItems = [p.targetRole ? `求职意向：${p.targetRole}` : '', p.phone, p.email, p.city]
-    .filter(Boolean)
-    .map(escapeHtml)
-    .join(' &nbsp;&middot;&nbsp; ');
+  const primaryContacts = [p.phone, p.email, p.city].filter(Boolean).map(escapeHtml);
+  const roleChip = p.targetRole ? `求职意向：${escapeHtml(p.targetRole)}` : '';
+  const contactLine = [roleChip, ...primaryContacts].filter(Boolean).join(' &nbsp;&middot;&nbsp; ');
 
   const linkItems = [
     p.github ? `GitHub：<a href="${escapeHtml(p.github)}">${escapeHtml(p.github)}</a>` : '',
-    p.website ? `在线作品：<a href="${escapeHtml(p.website)}">${escapeHtml(p.website)}</a>` : '',
+    p.website ? `个人主页：<a href="${escapeHtml(p.website)}">${escapeHtml(p.website)}</a>` : '',
   ]
     .filter(Boolean)
     .join(' &nbsp;&middot;&nbsp; ');
 
-  const renderExperiences = (
+  const internships = resume.experiences.filter((e) => e.type === 'internship');
+  const projects = resume.experiences.filter((e) => e.type !== 'internship');
+  const validSkills = resume.skills.filter((s) => s.items.trim());
+  const validSummary = resume.summary.filter((s) => s.trim());
+  const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));
+  const sectionOrder = resolveSectionOrder(resume);
+
+  const renderExperiencesHtml = (
     list: StructuredResume['experiences'],
     heading: string
   ) => {
@@ -139,22 +183,24 @@ export function buildA4ResumeHtml(
             (exp) => `
           <div class="entry">
             <div class="entry-head">
-              <div class="entry-title"><strong>${escapeHtml(exp.title || '未命名经历')}</strong>${
-                exp.role ? `<span class="entry-role"> · ${escapeHtml(exp.role)}</span>` : ''
-              }</div>
-              ${exp.period ? `<div class="entry-period">${escapeHtml(exp.period)}</div>` : ''}
+              <div class="entry-title"><strong>${escapeHtml(exp.title || '未命名经历')}</strong></div>
+              <div class="entry-meta-right">
+                ${exp.role ? `<span class="entry-role">${escapeHtml(exp.role)}</span>` : ''}
+                ${exp.role && exp.period ? '<span class="sep"> · </span>' : ''}
+                ${exp.period ? `<span class="entry-period">${escapeHtml(exp.period)}</span>` : ''}
+              </div>
             </div>
             ${exp.summary ? `<p class="entry-summary">${escapeHtml(exp.summary)}</p>` : ''}
             ${
               exp.link
-                ? `<p class="entry-link">链接：<a href="${escapeHtml(exp.link)}">${escapeHtml(exp.link)}</a></p>`
+                ? `<p class="entry-link"><a href="${escapeHtml(exp.link)}">${escapeHtml(exp.link)}</a></p>`
                 : ''
             }
             ${
               exp.bullets.length > 0
                 ? `<ul class="bullets">${exp.bullets
                     .filter((b) => b.trim())
-                    .map((b) => `<li>${formatBulletBoldHtml(b)}</li>`)
+                    .map((b) => `<li>${formatBulletHtml(b, theme.stackedBullets)}</li>`)
                     .join('')}</ul>`
                 : ''
             }
@@ -164,118 +210,8 @@ export function buildA4ResumeHtml(
       </section>`;
   };
 
-  const internships = resume.experiences.filter((e) => e.type === 'internship');
-  const projects = resume.experiences.filter((e) => e.type !== 'internship');
-  const validSkills = resume.skills.filter((s) => s.items.trim());
-  const validSummary = resume.summary.filter((s) => s.trim());
-  const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));
-
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(p.name || '简历')} - ${escapeHtml(p.targetRole || '求职简历')}</title>
-  <style>
-    @page { size: A4; margin: ${marginCss}; }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0;
-      background: #e5e7eb;
-      color: #111111;
-      font-family: ${bodyFont};
-      font-size: ${fontSize};
-      line-height: ${lineHeight};
-      -webkit-font-smoothing: antialiased;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .sheet {
-      width: 210mm; min-height: 297mm;
-      margin: 16px auto;
-      padding: ${marginCss};
-      background: #ffffff;
-      box-shadow: 0 8px 30px rgba(0,0,0,0.14);
-    }
-    a { color: #111111; text-decoration: none; }
-    .header {
-      display: flex;
-      justify-content: ${headerLeft ? 'space-between' : 'center'};
-      align-items: center;
-      gap: 12pt;
-      text-align: ${headerLeft ? 'left' : 'center'};
-      margin-bottom: ${isCompact ? '5pt' : '8pt'};
-      ${theme.headerBg !== 'transparent' ? `background: ${theme.headerBg}; padding: 9pt 12pt; border-radius: 4pt;` : ''}
-      ${theme.headerBorderLeft ? `border-left: ${theme.headerBorderLeft};` : ''}
-      ${theme.headerBottom ? `border-bottom: ${theme.headerBottom}; padding-bottom: 7pt;` : ''}
-    }
-    .header-main { flex: 1; }
-    .name {
-      margin: 0 0 3pt;
-      font-family: ${headFont};
-      font-size: ${isCompact ? '19pt' : '21pt'};
-      font-weight: 700;
-      letter-spacing: 2pt;
-      color: ${templateId === 'forest-editorial' || templateId === 'photo-modern' ? theme.accent : '#000'};
-      line-height: 1.15;
-    }
-    .meta { margin: 1.5pt 0; font-size: ${isCompact ? '8.9pt' : '9.3pt'}; color: #222; }
-    .photo {
-      width: ${theme.photoEmphasis ? '25mm' : '24mm'};
-      height: ${theme.photoEmphasis ? '33mm' : '32mm'};
-      object-fit: cover;
-      border-radius: ${theme.photoEmphasis ? '4pt' : '3pt'};
-      border: ${theme.photoEmphasis ? '1.5pt solid #ffffff' : '0.5pt solid #d4d4d8'};
-      box-shadow: ${theme.photoEmphasis ? '0 2pt 6pt rgba(15,23,42,0.12)' : 'none'};
-      flex-shrink: 0;
-    }
-    .sec { margin-top: ${secGap}; }
-    .sec-title {
-      margin: 0 0 ${isCompact ? '3pt' : '4.5pt'};
-      padding-bottom: 1.8pt;
-      ${theme.secBorderLeft ? `border-left: ${theme.secBorderLeft}; padding-left: 6pt;` : ''}
-      border-bottom: ${theme.secBorderBottom};
-      font-family: ${headFont};
-      font-size: ${isCompact ? '10.6pt' : '11.2pt'};
-      font-weight: 700;
-      color: ${theme.accent};
-      letter-spacing: 0.5pt;
-    }
-    .edu-row, .entry-head {
-      display: flex; justify-content: space-between; align-items: baseline; gap: 8pt;
-    }
-    .edu-left, .entry-title { font-size: ${isCompact ? '9.5pt' : '10pt'}; color: #000; }
-    .edu-left strong, .entry-title strong { font-family: ${headFont}; font-weight: 700; }
-    .entry-role { font-weight: 400; color: #333; font-size: 9.2pt; }
-    .edu-right, .entry-period {
-      font-family: "Times New Roman", "SimSun", serif;
-      font-size: 9pt; color: #333; white-space: nowrap;
-    }
-    .edu-detail { margin: 1.5pt 0 2pt; color: #222; font-size: 9.2pt; }
-    .entry { margin-top: ${isCompact ? '4pt' : '5.5pt'}; page-break-inside: avoid; }
-    .entry:first-of-type { margin-top: 2pt; }
-    .entry-summary { margin: 1.5pt 0 2pt; color: #222; }
-    .entry-link { margin: 0 0 2pt; font-size: 8.8pt; color: #333; font-family: "Times New Roman", serif; }
-    .bullets { margin: 2pt 0 0; padding-left: 14pt; }
-    .bullets li { margin: ${liGap} 0; text-align: left; }
-    .bullets li strong { font-family: ${headFont}; color: #000; }
-    @media print {
-      html, body { background: #fff; }
-      .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
-    }
-  </style>
-</head>
-<body>
-  <main class="sheet"${options.editable ? ' contenteditable="true"' : ''}>
-    <header class="header">
-      <div class="header-main">
-        <h1 class="name">${escapeHtml(p.name || '待填写姓名')}</h1>
-        ${contactItems ? `<div class="meta">${contactItems}</div>` : ''}
-        ${linkItems ? `<div class="meta">${linkItems}</div>` : ''}
-      </div>
-      ${p.photoDataUrl ? `<img class="photo" src="${escapeHtml(p.photoDataUrl)}" alt="证件照" />` : ''}
-    </header>
-
-    ${
+  const sectionHtmlMap: Record<ResumeSectionKey, string> = {
+    education:
       resume.education.length > 0
         ? `<section class="sec">
             <h2 class="sec-title">教育背景</h2>
@@ -292,49 +228,159 @@ export function buildA4ResumeHtml(
               )
               .join('')}
           </section>`
-        : ''
-    }
-
-    ${renderExperiences(internships, '实习经历')}
-    ${renderExperiences(projects, '项目经历')}
-
-    ${
+        : '',
+    experiences: `${renderExperiencesHtml(internships, '实习经历')}${renderExperiencesHtml(projects, '项目经历')}`,
+    skills:
       validSkills.length > 0
         ? `<section class="sec">
             <h2 class="sec-title">专业技术</h2>
-            <ul class="bullets">
+            <ul class="bullets bullets-compact">
               ${validSkills
                 .map(
                   (s) =>
-                    `<li><strong>${escapeHtml(s.category)}：</strong>${escapeHtml(s.items)}</li>`
+                    `<li><strong class="b-inline-head">${escapeHtml(s.category)}：</strong>${escapeHtml(s.items)}</li>`
                 )
                 .join('')}
             </ul>
           </section>`
-        : ''
-    }
-
-    ${
+        : '',
+    summary:
       validSummary.length > 0
         ? `<section class="sec">
             <h2 class="sec-title">个人总结</h2>
-            <ul class="bullets">
-              ${validSummary.map((s) => `<li>${formatBulletBoldHtml(s)}</li>`).join('')}
+            <ul class="bullets bullets-compact">
+              ${validSummary.map((s) => `<li>${formatBulletHtml(s, false)}</li>`).join('')}
             </ul>
           </section>`
-        : ''
-    }
+        : '',
+  };
 
-    ${
-      validOther.length > 0
-        ? `<section class="sec">
-            <h2 class="sec-title">其他</h2>
-            <ul class="bullets">
-              ${validOther.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}
-            </ul>
-          </section>`
-        : ''
+  const otherHtml =
+    validOther.length > 0
+      ? `<section class="sec">
+          <h2 class="sec-title">其他</h2>
+          <ul class="bullets bullets-compact">
+            ${validOther.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}
+          </ul>
+        </section>`
+      : '';
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(p.name || '简历')}${p.targetRole ? ` - ${escapeHtml(p.targetRole)}` : ''}</title>
+  <style>
+    @page { size: A4; margin: ${marginCss}; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: #e5e7eb;
+      color: #222222;
+      font-family: ${bodyFont};
+      font-size: ${fontSize};
+      line-height: ${lineHeight};
+      -webkit-font-smoothing: antialiased;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
+    .sheet {
+      width: 210mm; min-height: 297mm;
+      margin: 16px auto;
+      padding: ${marginCss};
+      background: #ffffff;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.14);
+    }
+    a { color: #222222; text-decoration: none; }
+    .header {
+      display: flex;
+      justify-content: ${headerLeft ? 'space-between' : 'center'};
+      align-items: center;
+      gap: 14pt;
+      text-align: ${headerLeft ? 'left' : 'center'};
+      margin-bottom: ${isCompact ? '6pt' : '10pt'};
+      ${theme.headerBg !== 'transparent' ? `background: ${theme.headerBg}; padding: 10pt 13pt; border-radius: 4pt;` : ''}
+      ${theme.headerBorderLeft ? `border-left: ${theme.headerBorderLeft};` : ''}
+      ${theme.headerBottom ? `border-bottom: ${theme.headerBottom}; padding-bottom: 7pt;` : ''}
+    }
+    .header-main { flex: 1; }
+    .name {
+      margin: 0 0 4pt;
+      font-family: ${headFont};
+      font-size: ${isCompact ? '20pt' : '23pt'};
+      font-weight: 700;
+      letter-spacing: 3pt;
+      color: ${templateId === 'forest-editorial' || templateId === 'photo-modern' ? theme.accent : '#111'};
+      line-height: 1.15;
+    }
+    .meta { margin: 2pt 0; font-size: ${isCompact ? '8.9pt' : '9.4pt'}; color: #333; font-family: "Times New Roman", ${bodyFont}; }
+    .photo {
+      width: ${theme.photoEmphasis ? '25mm' : '23.5mm'};
+      height: ${theme.photoEmphasis ? '33mm' : '31.5mm'};
+      object-fit: cover;
+      border-radius: ${theme.photoEmphasis ? '4pt' : '3pt'};
+      border: ${theme.photoEmphasis ? '1.5pt solid #ffffff' : '0.5pt solid #d4d4d8'};
+      box-shadow: ${theme.photoEmphasis ? '0 2pt 6pt rgba(15,23,42,0.12)' : 'none'};
+      flex-shrink: 0;
+    }
+    .sec { margin-top: ${secGap}; }
+    .sec-title {
+      margin: 0 0 ${isCompact ? '4pt' : '6pt'};
+      padding-bottom: 2.5pt;
+      ${theme.secBorderLeft ? `border-left: ${theme.secBorderLeft}; padding-left: 6pt;` : ''}
+      border-bottom: ${theme.secBorderBottom};
+      font-family: ${headFont};
+      font-size: ${isCompact ? '10.8pt' : '11.8pt'};
+      font-weight: 700;
+      color: ${theme.accent};
+      letter-spacing: 0.8pt;
+    }
+    .edu-row, .entry-head {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10pt;
+    }
+    .edu-left, .entry-title { font-size: ${isCompact ? '9.6pt' : '10.2pt'}; color: #111; }
+    .edu-left strong, .entry-title strong { font-family: ${headFont}; font-weight: 700; }
+    .entry-meta-right { white-space: nowrap; font-size: 9.2pt; color: #333; }
+    .entry-role { font-style: italic; color: #333; }
+    .edu-right, .entry-period {
+      font-family: "Times New Roman", "Songti SC", serif;
+      font-size: 9.2pt; color: #333; white-space: nowrap;
+    }
+    .edu-detail { margin: 2pt 0 2pt; color: #333; font-size: 9.2pt; }
+    .entry { margin-top: ${isCompact ? '5.5pt' : '8pt'}; page-break-inside: avoid; }
+    .entry:first-of-type { margin-top: 2pt; }
+    .entry-summary { margin: 2.5pt 0 3pt; color: #2b2b2b; }
+    .entry-link { margin: 1pt 0 2pt; font-size: 8.8pt; color: #444; font-family: "Times New Roman", serif; }
+    .bullets { margin: 3.5pt 0 0; padding-left: 14pt; }
+    .bullets li { margin: ${liGap} 0; text-align: justify; }
+    .bullets-compact li { margin: ${isCompact ? '2pt' : '3pt'} 0; }
+    .b-head {
+      font-family: ${headFont};
+      font-weight: 700;
+      color: #111;
+      font-size: ${isCompact ? '9.2pt' : '9.7pt'};
+      margin-bottom: 1.5pt;
+    }
+    .b-body { color: #262626; }
+    .b-inline-head { font-family: ${headFont}; font-weight: 700; color: #111; }
+    @media print {
+      html, body { background: #fff; }
+      .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet"${options.editable ? ' contenteditable="true"' : ''}>
+    <header class="header">
+      <div class="header-main">
+        <h1 class="name">${escapeHtml(p.name || '待填写姓名')}</h1>
+        ${contactLine ? `<div class="meta">${contactLine}</div>` : ''}
+        ${linkItems ? `<div class="meta">${linkItems}</div>` : ''}
+      </div>
+      ${p.photoDataUrl ? `<img class="photo" src="${escapeHtml(p.photoDataUrl)}" alt="证件照" />` : ''}
+    </header>
+    ${sectionOrder.map((k) => sectionHtmlMap[k]).join('')}
+    ${otherHtml}
   </main>
   ${options.autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print()},240)};</script>' : ''}
 </body>
@@ -351,7 +397,7 @@ interface A4ResumeCanvasProps {
 
 /**
  * 1:1 真实 A4 纸张实时预览画布（210mm × 297mm）
- * 支持 5 套单页模板（含带证件照版式），内置 ResizeObserver 实时测算单页占用百分比
+ * 对标顶级 XeLaTeX 中文技术简历视觉：黑体粗标 + 清秀宋体正文 + 两段式清晰条目 + 自定义版块顺序
  */
 export function A4ResumeCanvas({
   resume,
@@ -406,12 +452,19 @@ export function A4ResumeCanvas({
   const validSkills = resume.skills.filter((s) => s.items.trim());
   const validSummary = resume.summary.filter((s) => s.trim());
   const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));
+  const sectionOrder = resolveSectionOrder(resume);
+
+  const headFont = '"PingFang SC", "Microsoft YaHei", "SimHei", -apple-system, sans-serif';
+  const bodyFont = theme.serif
+    ? '"Songti SC", "SimSun", "Noto Serif CJK SC", "Times New Roman", serif'
+    : '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif';
 
   const sectionHeadingStyle: React.CSSProperties = {
-    fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-    fontSize: isCompact ? '14px' : '15px',
+    fontFamily: headFont,
+    fontSize: isCompact ? '14.5px' : '15.8px',
     fontWeight: 700,
     color: theme.accent,
+    letterSpacing: '0.8px',
     borderBottom: theme.secBorderBottom.replace('pt', 'px'),
     ...(theme.secBorderLeft
       ? {
@@ -419,21 +472,187 @@ export function A4ResumeCanvas({
           paddingLeft: '8px',
         }
       : {}),
-    paddingBottom: '3px',
-    marginBottom: isCompact ? '4px' : '6px',
+    paddingBottom: '3.5px',
+    marginBottom: isCompact ? '6px' : '8px',
   };
 
-  const renderBoldPrefix = (text: string) => {
-    const idx = text.search(/[：:]/);
-    if (idx > 0 && idx <= 20) {
+  const renderBulletItem = (text: string, allowStacked: boolean) => {
+    const split = splitBulletTitleAndBody(text);
+    if (!split) return <span style={{ color: '#262626' }}>{text}</span>;
+    if (allowStacked && theme.stackedBullets && split.body.length >= 22) {
       return (
-        <>
-          <strong style={{ fontWeight: 700, color: '#000' }}>{text.slice(0, idx + 1)}</strong>
-          {text.slice(idx + 1)}
-        </>
+        <div>
+          <div
+            style={{
+              fontFamily: headFont,
+              fontWeight: 700,
+              color: '#111111',
+              fontSize: isCompact ? '12.4px' : '13px',
+              marginBottom: '2px',
+            }}
+          >
+            {split.title}
+          </div>
+          <div style={{ color: '#262626', textAlign: 'justify' }}>{split.body}</div>
+        </div>
       );
     }
-    return text;
+    return (
+      <>
+        <strong style={{ fontFamily: headFont, fontWeight: 700, color: '#111111' }}>
+          {split.title}
+        </strong>
+        <span style={{ color: '#262626' }}>{split.body}</span>
+      </>
+    );
+  };
+
+  const renderSection = (key: ResumeSectionKey) => {
+    if (key === 'education') {
+      if (resume.education.length === 0) return null;
+      return (
+        <div key="education" style={{ marginTop: isCompact ? '10px' : '15px' }}>
+          <div style={sectionHeadingStyle}>教育背景</div>
+          {resume.education.map((e) => (
+            <div key={e.id} style={{ marginBottom: '5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px' }}>
+                <div style={{ fontSize: isCompact ? '12.8px' : '13.5px', color: '#111' }}>
+                  <strong style={{ fontFamily: headFont, fontWeight: 700 }}>{e.school}</strong>
+                  {e.major ? `    ${e.major}` : ''}
+                  {e.degree ? `（${e.degree}）` : ''}
+                </div>
+                <div
+                  style={{
+                    whiteSpace: 'nowrap',
+                    color: '#333',
+                    fontFamily: '"Times New Roman", "Songti SC", serif',
+                    fontSize: '12.4px',
+                  }}
+                >
+                  {e.period}
+                </div>
+              </div>
+              {e.details && (
+                <div style={{ marginTop: '3px', color: '#333', fontSize: '12.4px' }}>
+                  {e.details}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (key === 'experiences') {
+      return (
+        <React.Fragment key="experiences">
+          {[
+            { title: '实习经历', list: internships },
+            { title: '项目经历', list: projects },
+          ].map(
+            (group) =>
+              group.list.length > 0 && (
+                <div key={group.title} style={{ marginTop: isCompact ? '10px' : '15px' }}>
+                  <div style={sectionHeadingStyle}>{group.title}</div>
+                  {group.list.map((exp, eIdx) => (
+                    <div
+                      key={exp.id}
+                      style={{ marginTop: eIdx === 0 ? '3px' : isCompact ? '8px' : '12px' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'baseline',
+                          gap: '10px',
+                        }}
+                      >
+                        <div style={{ fontSize: isCompact ? '13px' : '13.8px', color: '#111' }}>
+                          <strong style={{ fontFamily: headFont, fontWeight: 700 }}>
+                            {exp.title || '未命名经历'}
+                          </strong>
+                        </div>
+                        <div style={{ whiteSpace: 'nowrap', color: '#333', fontSize: '12.4px' }}>
+                          {exp.role && <span style={{ fontStyle: 'italic' }}>{exp.role}</span>}
+                          {exp.role && exp.period ? ' · ' : ''}
+                          {exp.period && (
+                            <span style={{ fontFamily: '"Times New Roman", "Songti SC", serif' }}>
+                              {exp.period}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {exp.summary && (
+                        <div style={{ margin: '3px 0 4px', color: '#2b2b2b' }}>{exp.summary}</div>
+                      )}
+                      {exp.link && (
+                        <div
+                          style={{
+                            fontSize: '11.8px',
+                            color: '#444',
+                            marginTop: '1px',
+                            fontFamily: '"Times New Roman", serif',
+                          }}
+                        >
+                          {exp.link}
+                        </div>
+                      )}
+                      {exp.bullets.length > 0 && (
+                        <ul style={{ margin: '5px 0 0', paddingLeft: '18px' }}>
+                          {exp.bullets
+                            .filter((b) => b.trim())
+                            .map((b, idx) => (
+                              <li key={idx} style={{ margin: isCompact ? '3.5px 0' : '6px 0' }}>
+                                {renderBulletItem(b, true)}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )
+          )}
+        </React.Fragment>
+      );
+    }
+
+    if (key === 'skills') {
+      if (validSkills.length === 0) return null;
+      return (
+        <div key="skills" style={{ marginTop: isCompact ? '10px' : '15px' }}>
+          <div style={sectionHeadingStyle}>专业技术</div>
+          <ul style={{ margin: 0, paddingLeft: '18px' }}>
+            {validSkills.map((s) => (
+              <li key={s.id} style={{ margin: isCompact ? '2.5px 0' : '4px 0' }}>
+                <strong style={{ fontFamily: headFont, fontWeight: 700, color: '#111' }}>
+                  {s.category}：
+                </strong>
+                <span style={{ color: '#262626' }}>{s.items}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    if (key === 'summary') {
+      if (validSummary.length === 0) return null;
+      return (
+        <div key="summary" style={{ marginTop: isCompact ? '10px' : '15px' }}>
+          <div style={sectionHeadingStyle}>个人总结</div>
+          <ul style={{ margin: 0, paddingLeft: '18px' }}>
+            {validSummary.map((s, idx) => (
+              <li key={idx} style={{ margin: isCompact ? '2.5px 0' : '4px 0' }}>
+                {renderBulletItem(s, false)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    return null;
   };
 
   return (
@@ -449,15 +668,15 @@ export function A4ResumeCanvas({
           transform: `scale(${scale})`,
           transformOrigin: 'top center',
         }}
-        className="relative bg-white text-[#111] shadow-xl ring-1 ring-slate-900/5"
+        className="relative bg-white text-[#222] shadow-xl ring-1 ring-slate-900/5"
       >
         {usagePct > 96 && (
           <div
-            className="pointer-events-none absolute right-0 left-0 z-10 border-t-2 border-dashed border-rose-500/80"
+            className="pointer-events-none absolute right-0 left-0 z-10 border-t-2 border-dashed border-rose-500/75"
             style={{ top: `${A4_HEIGHT_PX}px` }}
           >
             <span className="absolute right-2 -top-5 rounded bg-rose-600 px-2 py-0.5 font-sans text-[11px] font-semibold text-white">
-              ↑ 第 1 页 A4 底线（下方内容将溢出至第 2 页）
+              ↑ 第 1 页 A4 底线（下方内容将自动排到第 2 页）
             </span>
           </div>
         )}
@@ -465,12 +684,10 @@ export function A4ResumeCanvas({
         <div
           ref={contentRef}
           style={{
-            padding: isCompact ? '36px 48px 34px 48px' : '44px 56px 42px 56px',
-            fontFamily: theme.serif
-              ? '"SimSun", "Songti SC", "Times New Roman", serif'
-              : '"Microsoft YaHei", "PingFang SC", sans-serif',
-            fontSize: isCompact ? '12.2px' : '13px',
-            lineHeight: isCompact ? 1.38 : 1.48,
+            padding: isCompact ? '38px 48px 36px 48px' : '48px 60px 44px 60px',
+            fontFamily: bodyFont,
+            fontSize: isCompact ? '12.2px' : '12.9px',
+            lineHeight: isCompact ? 1.44 : 1.58,
           }}
         >
           {/* Header */}
@@ -479,13 +696,13 @@ export function A4ResumeCanvas({
               display: 'flex',
               justifyContent: headerLeft ? 'space-between' : 'center',
               alignItems: 'center',
-              gap: '16px',
+              gap: '18px',
               textAlign: headerLeft ? 'left' : 'center',
-              marginBottom: isCompact ? '8px' : '12px',
+              marginBottom: isCompact ? '10px' : '14px',
               ...(theme.headerBg !== 'transparent'
                 ? {
                     backgroundColor: theme.headerBg,
-                    padding: '12px 16px',
+                    padding: '13px 18px',
                     borderRadius: '6px',
                   }
                 : {}),
@@ -495,7 +712,7 @@ export function A4ResumeCanvas({
               ...(theme.headerBottom
                 ? {
                     borderBottom: theme.headerBottom.replace('pt', 'px'),
-                    paddingBottom: theme.headerBg !== 'transparent' ? '12px' : '8px',
+                    paddingBottom: theme.headerBg !== 'transparent' ? '13px' : '9px',
                   }
                 : {}),
             }}
@@ -503,33 +720,46 @@ export function A4ResumeCanvas({
             <div style={{ flex: 1 }}>
               <h1
                 style={{
-                  margin: '0 0 4px 0',
-                  fontFamily: '"SimHei", "Microsoft YaHei", sans-serif',
-                  fontSize: isCompact ? '25px' : '28px',
+                  margin: '0 0 6px 0',
+                  fontFamily: headFont,
+                  fontSize: isCompact ? '26px' : '30px',
                   fontWeight: 700,
-                  letterSpacing: '2.5px',
+                  letterSpacing: '3.5px',
                   color:
                     templateId === 'forest-editorial' || templateId === 'photo-modern'
                       ? theme.accent
-                      : '#000',
+                      : '#111111',
                   lineHeight: 1.15,
                 }}
               >
                 {p.name || '待填写姓名'}
               </h1>
-              <div style={{ fontSize: '12.2px', color: '#222' }}>
+              <div
+                style={{
+                  fontSize: '12.5px',
+                  color: '#333',
+                  fontFamily: `"Times New Roman", ${bodyFont}`,
+                }}
+              >
                 {[p.targetRole ? `求职意向：${p.targetRole}` : '', p.phone, p.email, p.city]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join('  ·  ')}
               </div>
               {(p.github || p.website) && (
-                <div style={{ marginTop: '2px', fontSize: '12px', color: '#222' }}>
+                <div
+                  style={{
+                    marginTop: '3px',
+                    fontSize: '12.2px',
+                    color: '#333',
+                    fontFamily: `"Times New Roman", ${bodyFont}`,
+                  }}
+                >
                   {[
                     p.github ? `GitHub: ${p.github}` : '',
-                    p.website ? `在线作品: ${p.website}` : '',
+                    p.website ? `个人主页: ${p.website}` : '',
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join('  ·  ')}
                 </div>
               )}
             </div>
@@ -540,8 +770,8 @@ export function A4ResumeCanvas({
                 src={p.photoDataUrl}
                 alt="证件照"
                 style={{
-                  width: theme.photoEmphasis ? '94px' : '88px',
-                  height: theme.photoEmphasis ? '124px' : '118px',
+                  width: theme.photoEmphasis ? '94px' : '86px',
+                  height: theme.photoEmphasis ? '124px' : '114px',
                   objectFit: 'cover',
                   borderRadius: theme.photoEmphasis ? '6px' : '4px',
                   border: theme.photoEmphasis ? '2px solid #fff' : '1px solid #d4d4d8',
@@ -579,111 +809,15 @@ export function A4ResumeCanvas({
             )}
           </div>
 
-          {/* Education */}
-          {resume.education.length > 0 && (
-            <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div style={sectionHeadingStyle}>教育背景</div>
-              {resume.education.map((e) => (
-                <div key={e.id} style={{ marginBottom: '4px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-                    <div>
-                      <strong style={{ fontWeight: 700 }}>{e.school}</strong>
-                      {e.major ? `  ${e.major}` : ''}
-                      {e.degree ? `（${e.degree}）` : ''}
-                    </div>
-                    <div style={{ whiteSpace: 'nowrap', color: '#333' }}>{e.period}</div>
-                  </div>
-                  {e.details && (
-                    <div style={{ marginTop: '2px', color: '#222', fontSize: '12.2px' }}>
-                      {e.details}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* 2. Internships & Projects */}
-          {[
-            { title: '实习经历', list: internships },
-            { title: '项目经历', list: projects },
-          ].map(
-            (group) =>
-              group.list.length > 0 && (
-                <div key={group.title} style={{ marginTop: isCompact ? '8px' : '12px' }}>
-                  <div style={sectionHeadingStyle}>{group.title}</div>
-                  {group.list.map((exp) => (
-                    <div key={exp.id} style={{ marginTop: isCompact ? '5px' : '7px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                        <div style={{ fontSize: isCompact ? '12.8px' : '13.4px' }}>
-                          <strong style={{ fontWeight: 700 }}>{exp.title || '未命名经历'}</strong>
-                          {exp.role ? <span style={{ color: '#333' }}> · {exp.role}</span> : ''}
-                        </div>
-                        <div style={{ whiteSpace: 'nowrap', color: '#333', fontSize: '12px' }}>
-                          {exp.period}
-                        </div>
-                      </div>
-                      {exp.summary && (
-                        <div style={{ margin: '2px 0', color: '#222' }}>{exp.summary}</div>
-                      )}
-                      {exp.link && (
-                        <div style={{ fontSize: '11.8px', color: '#333', marginBottom: '2px' }}>
-                          链接：{exp.link}
-                        </div>
-                      )}
-                      {exp.bullets.length > 0 && (
-                        <ul style={{ margin: '2px 0 0', paddingLeft: '18px' }}>
-                          {exp.bullets
-                            .filter((b) => b.trim())
-                            .map((b, idx) => (
-                              <li key={idx} style={{ margin: isCompact ? '2px 0' : '3.5px 0' }}>
-                                {renderBoldPrefix(b)}
-                              </li>
-                            ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )
-          )}
-
-          {/* 3. Skills */}
-          {validSkills.length > 0 && (
-            <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div style={sectionHeadingStyle}>专业技术</div>
-              <ul style={{ margin: 0, paddingLeft: '18px' }}>
-                {validSkills.map((s) => (
-                  <li key={s.id} style={{ margin: isCompact ? '2px 0' : '3.5px 0' }}>
-                    <strong style={{ fontWeight: 700 }}>{s.category}：</strong>
-                    {s.items}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* 4. Summary */}
-          {validSummary.length > 0 && (
-            <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
-              <div style={sectionHeadingStyle}>个人总结</div>
-              <ul style={{ margin: 0, paddingLeft: '18px' }}>
-                {validSummary.map((s, idx) => (
-                  <li key={idx} style={{ margin: isCompact ? '2px 0' : '3px 0' }}>
-                    {renderBoldPrefix(s)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {sectionOrder.map((k) => renderSection(k))}
 
           {/* Other (only non-duplicate items) */}
           {validOther.length > 0 && (
-            <div style={{ marginTop: isCompact ? '8px' : '12px' }}>
+            <div style={{ marginTop: isCompact ? '10px' : '15px' }}>
               <div style={sectionHeadingStyle}>其他</div>
               <ul style={{ margin: 0, paddingLeft: '18px' }}>
                 {validOther.map((o, idx) => (
-                  <li key={idx} style={{ margin: '2px 0' }}>
+                  <li key={idx} style={{ margin: '2.5px 0' }}>
                     {o}
                   </li>
                 ))}

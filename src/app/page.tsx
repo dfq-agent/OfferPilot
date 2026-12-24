@@ -34,8 +34,10 @@ import {
 } from 'lucide-react';
 import {
   cleanResumeBloat,
+  DEFAULT_SECTION_ORDER,
   STRUCTURED_PRESETS,
   structuredResumeToPlainText,
+  type ResumeSectionKey,
   type ResumeTemplateId,
   type StructuredResume,
 } from '@/lib/resume-schema';
@@ -139,12 +141,19 @@ interface BulletExplainResult {
 }
 
 const TEMPLATES: Array<{ id: ResumeTemplateId; label: string; desc: string; photoFriendly?: boolean }> = [
-  { id: 'latex-minimal', label: '极简黑白', desc: '仿 LaTeX 学术工程师经典感（1:1 HTML/A4）' },
+  { id: 'latex-minimal', label: 'LaTeX 黑宋', desc: '对标 XeLaTeX 工程简历：黑体粗标 + 清秀宋体两段条目' },
   { id: 'tech-clean', label: '经典蓝线', desc: '互联网校招高辨识度款' },
   { id: 'photo-modern', label: '清爽证件照', desc: '专为带一寸证件照打造的清爽现代版式', photoFriendly: true },
-  { id: 'forest-editorial', label: '墨绿编辑风', desc: '深森林绿质感排版，有无证件照均大气', photoFriendly: true },
-  { id: 'compact-geek', label: '紧凑极客', desc: '内容较多时首选高密度单页' },
+  { id: 'forest-editorial', label: '墨绿编辑风', desc: '深森林绿细线 + 宋体正文，有无证件照均高级', photoFriendly: true },
+  { id: 'compact-geek', label: '紧凑单页', desc: '内容较多时首选高密度单页' },
 ];
+
+const SECTION_LABELS: Record<ResumeSectionKey, string> = {
+  education: '教育',
+  experiences: '实习与项目',
+  skills: '专业技术',
+  summary: '个人总结',
+};
 
 export default function ResumeStudioPage() {
   const router = useRouter();
@@ -2254,8 +2263,50 @@ export default function ResumeStudioPage() {
               </div>
             </div>
 
-            <div className="text-[11px] text-[#65786E] dark:text-[#889E94]">
-              右侧为 1:1 HTML/A4 实时打印画布（支持直出 1 页 PDF、可编辑 HTML 及 Overleaf 专用 .tex 源码）
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#65786E] dark:text-[#889E94]">
+              <span>1:1 A4 实时画布（支持 PDF / HTML / Overleaf .tex）</span>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="font-semibold text-[#3D5248] dark:text-[#C5D4CD]">版块顺序：</span>
+                {(doc.data.sectionOrder && doc.data.sectionOrder.length > 0
+                  ? doc.data.sectionOrder
+                  : DEFAULT_SECTION_ORDER
+                ).map((secKey, idx, arr) => (
+                  <span
+                    key={secKey}
+                    className="inline-flex items-center gap-0.5 rounded-lg border border-[#E5E3DA] bg-[#FAF9F5] px-1.5 py-0.5 text-[11px] font-medium text-[#14261E] dark:border-[#243D35] dark:bg-[#14221D] dark:text-[#E9F1ED]"
+                  >
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextOrder = [...arr];
+                          [nextOrder[idx - 1], nextOrder[idx]] = [nextOrder[idx], nextOrder[idx - 1]];
+                          updateMasterData((p) => ({ ...p, sectionOrder: nextOrder }));
+                        }}
+                        className="px-0.5 text-[#65786E] hover:text-[#0F3D2E] dark:hover:text-[#9DE0C3]"
+                        title={`把「${SECTION_LABELS[secKey]}」往前移`}
+                      >
+                        ←
+                      </button>
+                    )}
+                    <span>{SECTION_LABELS[secKey]}</span>
+                    {idx < arr.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextOrder = [...arr];
+                          [nextOrder[idx], nextOrder[idx + 1]] = [nextOrder[idx + 1], nextOrder[idx]];
+                          updateMasterData((p) => ({ ...p, sectionOrder: nextOrder }));
+                        }}
+                        className="px-0.5 text-[#65786E] hover:text-[#0F3D2E] dark:hover:text-[#9DE0C3]"
+                        title={`把「${SECTION_LABELS[secKey]}」往后移`}
+                      >
+                        →
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
             </div>
 
             {/* 1 页 A4 占用百分比预警条 */}

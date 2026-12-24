@@ -26,6 +26,21 @@ export const ResumeExperienceSchema = z.object({
   bullets: z.array(z.string()).default([]),
 });
 
+export const RESUME_SECTION_KEYS = [
+  'education',
+  'experiences',
+  'skills',
+  'summary',
+] as const;
+export type ResumeSectionKey = (typeof RESUME_SECTION_KEYS)[number];
+
+export const DEFAULT_SECTION_ORDER: ResumeSectionKey[] = [
+  'education',
+  'experiences',
+  'skills',
+  'summary',
+];
+
 export const StructuredResumeSchema = z.object({
   profile: z.object({
     name: z.string().default(''),
@@ -42,6 +57,7 @@ export const StructuredResumeSchema = z.object({
   experiences: z.array(ResumeExperienceSchema).default([]),
   summary: z.array(z.string()).default([]),
   other: z.array(z.string()).default([]),
+  sectionOrder: z.array(z.enum(RESUME_SECTION_KEYS)).optional(),
 });
 
 export type StructuredResume = z.infer<typeof StructuredResumeSchema>;
@@ -82,7 +98,7 @@ export function parseRawTextToStructuredResume(
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const phoneMatch = rawText.match(/(?:\+?86[-\s]?)?(1[3-9]\d[-\s]?\d{4}[-\s]?\d{4})/);
+  const phoneMatch = rawText.match(/(?:\(?\+?86\)?[-\s]?)?(1[3-9]\d[-\s]?\d{4}[-\s]?\d{4})/);
   const emailMatch = rawText.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
   const githubMatch = rawText.match(/https?:\/\/github\.com\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)?/i);
   const siteMatch = rawText.match(/https?:\/\/(?!github\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}[^\s)）]*/i);

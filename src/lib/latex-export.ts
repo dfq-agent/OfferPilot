@@ -1,4 +1,9 @@
-import { isDuplicateProfileLine, type StructuredResume } from '@/lib/resume-schema';
+import {
+  DEFAULT_SECTION_ORDER,
+  isDuplicateProfileLine,
+  type ResumeSectionKey,
+  type StructuredResume,
+} from '@/lib/resume-schema';
 
 const LATEX_ESCAPE_MAP: Record<string, string> = {
   '\\': '\\textbackslash{}',
@@ -20,11 +25,14 @@ export function escapeLatex(text: string): string {
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => LATEX_ESCAPE_MAP[ch] || ch);
 }
 
-function formatBulletLatex(text: string): string {
+function formatBulletLatex(text: string, stacked = false): string {
   const idx = text.search(/[：:]/);
-  if (idx > 0 && idx <= 20) {
+  if (idx > 0 && idx <= 28) {
     const head = escapeLatex(text.slice(0, idx + 1));
-    const tail = escapeLatex(text.slice(idx + 1));
+    const tail = escapeLatex(text.slice(idx + 1).trim());
+    if (stacked && tail.length >= 22) {
+      return `\\textbf{${head}}\\\\\n    ${tail}`;
+    }
     return `\\textbf{${head}}${tail}`;
   }
   return escapeLatex(text);
@@ -76,79 +84,102 @@ export function buildLatexResumeSource(resume: StructuredResume): string {
   }
   lines.push('\\end{center}', '');
 
-  if (resume.education.length > 0) {
-    lines.push('\\section{教育背景}');
-    for (const e of resume.education) {
-      const left = [
-        `\\textbf{${escapeLatex(e.school)}}`,
-        e.major ? escapeLatex(e.major) : '',
-        e.degree ? `（${escapeLatex(e.degree)}）` : '',
-      ]
-        .filter(Boolean)
-        .join(' \\quad ');
-      lines.push(`\\noindent ${left} \\hfill ${escapeLatex(e.period)}\\\\`);
-      if (e.details) {
-        lines.push(`{\\small ${escapeLatex(e.details)}}\\\\[2pt]`);
-      }
-    }
-    lines.push('');
-  }
-
   const renderExpSection = (
     title: string,
     list: StructuredResume['experiences']
-  ) => {
-    if (list.length === 0) return;
-    lines.push(`\\section{${title}}`);
+  ): string[] => {
+    if (list.length === 0) return [];
+    const out: string[] = [`\\section{${title}}`];
     for (const exp of list) {
-      const roleStr = exp.role ? ` \\cdot\\ ${escapeLatex(exp.role)}` : '';
-      lines.push(
-        `\\noindent \\textbf{${escapeLatex(exp.title || '未命名经历')}}${roleStr} \\hfill ${escapeLatex(exp.period)}\\\\`
+      const rightParts = [
+        exp.role ? `\\textit{${escapeLatex(exp.role)}}` : '',
+        exp.period ? escapeLatex(exp.period) : '',
+      ].filter(Boolean);
+      out.push(
+        `\\noindent \\textbf{${escapeLatex(exp.title || '未命名经历')}} \\hfill ${rightParts.join(' \\cdot\\ ')}\\\\`
       );
       if (exp.summary) {
-        lines.push(`{\\small ${escapeLatex(exp.summary)}}\\\\`);
+        out.push(`{\\small ${escapeLatex(exp.summary)}}\\\\`);
       }
       if (exp.link) {
-        lines.push(`{\\small 链接：\\href{${escapeLatex(exp.link)}}{${escapeLatex(exp.link)}}}\\\\`);
+        out.push(`{\\small \\href{${escapeLatex(exp.link)}}{${escapeLatex(exp.link)}}}\\\\`);
       }
       const bullets = exp.bullets.filter((b) => b.trim());
       if (bullets.length > 0) {
-        lines.push('\\begin{itemize}');
+        out.push('\\begin{itemize}');
         for (const b of bullets) {
-          lines.push(`  \\item ${formatBulletLatex(b)}`);
+          out.push(`  \\item ${formatBulletLatex(b, true)}`);
         }
-        lines.push('\\end{itemize}');
+        out.push('\\end{itemize}');
       }
-      lines.push('\\vspace{3pt}');
+      out.push('\\vspace{4pt}');
     }
-    lines.push('');
+    out.push('');
+    return out;
   };
 
-  renderExpSection(
-    '实习经历',
-    resume.experiences.filter((e) => e.type === 'internship')
-  );
-  renderExpSection(
-    '项目经历',
-    resume.experiences.filter((e) => e.type !== 'internship')
-  );
+  const sectionBlocks: Record<ResumeSectionKey, () => string[]> = {
+    education: () => {
+      if (resume.education.length === 0) return [];
+      const out: string[] = ['\\section{教育背景}'];
+      for (const e of resume.education) {
+        const left = [
+          `\\textbf{${escapeLatex(e.school)}}`,
+          e.major ? escapeLatex(e.major) : '',
+          e.degree ? `（${escapeLatex(e.degree)}）` : '',
+        ]
+          .filter(Boolean)
+          .join(' \\quad ');
+        out.push(`\\noindent ${left} \\hfill ${escapeLatex(e.period)}\\\\`);
+        if (e.details) {
+          out.push(`{\\small ${escapeLatex(e.details)}}\\\\[2pt]`);
+        }
+      }
+      out.push('');
+      return out;
+    },
+    experiences: () => [
+      ...renderExpSection(
+        '实习经历',
+        resume.experiences.filter((e) => e.type === 'internship')
+      ),
+      ...renderExpSection(
+        '项目经历',
+        resume.experiences.filter((e) => e.type !== 'internship')
+      ),
+    ],
+    skills: () => {
+      const validSkills = resume.skills.filter((s) => s.items.trim());
+      if (validSkills.length === 0) return [];
+      return [
+        '\\section{专业技术}',
+        '\\begin{itemize}',
+        ...validSkills.map(
+          (s) => `  \\item \\textbf{${escapeLatex(s.category)}：}${escapeLatex(s.items)}`
+        ),
+        '\\end{itemize}',
+        '',
+      ];
+    },
+    summary: () => {
+      const validSummary = resume.summary.filter((s) => s.trim());
+      if (validSummary.length === 0) return [];
+      return [
+        '\\section{个人总结}',
+        '\\begin{itemize}',
+        ...validSummary.map((s) => `  \\item ${formatBulletLatex(s, false)}`),
+        '\\end{itemize}',
+        '',
+      ];
+    },
+  };
 
-  const validSkills = resume.skills.filter((s) => s.items.trim());
-  if (validSkills.length > 0) {
-    lines.push('\\section{专业技术}', '\\begin{itemize}');
-    for (const s of validSkills) {
-      lines.push(`  \\item \\textbf{${escapeLatex(s.category)}：}${escapeLatex(s.items)}`);
-    }
-    lines.push('\\end{itemize}', '');
-  }
-
-  const validSummary = resume.summary.filter((s) => s.trim());
-  if (validSummary.length > 0) {
-    lines.push('\\section{个人总结}', '\\begin{itemize}');
-    for (const s of validSummary) {
-      lines.push(`  \\item ${formatBulletLatex(s)}`);
-    }
-    lines.push('\\end{itemize}', '');
+  const order =
+    resume.sectionOrder && resume.sectionOrder.length > 0
+      ? resume.sectionOrder
+      : DEFAULT_SECTION_ORDER;
+  for (const key of order) {
+    lines.push(...sectionBlocks[key]());
   }
 
   const validOther = resume.other.filter((o) => !isDuplicateProfileLine(o, resume));

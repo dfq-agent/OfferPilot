@@ -90,4 +90,28 @@ describe('resume-import: messy PDF fragment cleaning & manual block calibration'
     expect(JSON.stringify(cleaned)).not.toContain('[待实测');
     expect(cleaned.other).toHaveLength(0);
   });
+
+  it('stitches standalone LaTeX bullet headings with following body paragraphs', () => {
+    const latexStyleText = [
+      '陈同学',
+      '(+86) 138-0013-8000 · demo.user@example.com',
+      'CSDN 主页: https://blog.csdn.net/demo_user',
+      '教育背景',
+      '某大学 软件工程 (本科) 2023.09 – 2027.06',
+      '实习经历',
+      '某科技公司 Android 开发工程师',
+      '• 模块化分层架构：',
+      '以 common 为共享框架，各产品线独立成模块，新增机型不改主流程。',
+      '• 后端配置驱动测试：',
+      '测试项由云端配置驱动，支持多协议扩展。',
+    ].join('\n');
+
+    const blocks = extractImportBlocks(latexStyleText);
+    const contactBlock = blocks.find((b) => b.text.includes('blog.csdn.net'));
+    expect(contactBlock?.section).toBe('profile');
+
+    const stitchedBullet = blocks.find((b) => b.text.includes('模块化分层架构'));
+    expect(stitchedBullet?.section).toBe('internship');
+    expect(stitchedBullet?.text).toContain('新增机型不改主流程');
+  });
 });
