@@ -209,10 +209,10 @@ export function buildAutofillExtensionZip(profile: AutofillProfile): Uint8Array 
   const manifest = JSON.stringify(
     {
       manifest_version: 3,
-      name: 'OfferPilot 网申极速自动填表助手（免费无限次）',
+      name: 'OfferPilot 网申自动填表助手',
       version: '1.0.0',
       description:
-        '完全免费、不限次数、数据 100% 留本地：一键将 OfferPilot 校招/实习网申档案自动填入飞书招聘、Moka、北森、腾讯、美团等网申表单。',
+        '数据 100% 留本地：一键将 OfferPilot 校招/实习网申档案自动填入飞书招聘、Moka、北森、腾讯、美团等网申表单。',
       permissions: ['activeTab', 'scripting', 'storage'],
       action: {
         default_title: 'OfferPilot 一键网申填表',
@@ -243,8 +243,8 @@ export function buildAutofillExtensionZip(profile: AutofillProfile): Uint8Array 
   </style>
 </head>
 <body>
-  <h1>OfferPilot 免费网申自动填表</h1>
-  <p>当前内置档案已打包进来。打开任意大厂网申页（飞书/Moka/北森/腾讯/美团等）点下方按钮即可无限次自动填表，数据 100% 留本地。</p>
+  <h1>OfferPilot 网申自动填表</h1>
+  <p>当前内置档案已打包进来。打开任意校招/实习网申页（飞书/Moka/北森/腾讯/美团等）点下方按钮即可自动填表，数据 100% 留本地。</p>
   <button id="fillBtn" class="primary">⚡ 一键填充当前网申表单</button>
   <div id="status" class="status"></div>
   <details style="margin-top:10px;">
@@ -318,7 +318,7 @@ document.getElementById('fillBtn').addEventListener('click', async () => {
 });
 `;
 
-  const readmeTxt = `OfferPilot 免费无限次网申自动填表插件（Chrome / Edge 通用）
+  const readmeTxt = `OfferPilot 网申自动填表插件（Chrome / Edge 通用）
 ================================================================
 1. 解压本压缩包到任意文件夹（例如桌面 offerpilot-autofill 文件夹）；
 2. 打开 Edge (edge://extensions) 或 Chrome (chrome://extensions)；
@@ -329,7 +329,7 @@ document.getElementById('fillBtn').addEventListener('click', async () => {
 隐私承诺：
 - 插件代码完全开源透明，仅包含本文件夹内 5 个纯文本文件；
 - 你的简历与个人信息 100% 保存在本机浏览器，绝不联网上传任何第三方服务器；
-- 永久免费，零次数上限（可在插件弹窗内随时粘贴替换你在 OfferPilot 里更新的档案 JSON）。
+- 可在插件弹窗内随时粘贴替换你在 OfferPilot 里更新的档案 JSON。
 `;
 
   return createSimpleZip([

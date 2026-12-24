@@ -137,7 +137,7 @@ export function AutofillWorkspace() {
     const next = [created, ...profiles];
     updateProfiles(next);
     setActiveId(created.id);
-    flash(`已新建免费网申档案「${presetName}」（不限份数）`);
+    flash(`已新建网申档案「${presetName}」`);
   };
 
   const handleDuplicateProfile = () => {
@@ -198,11 +198,11 @@ export function AutofillWorkspace() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'OfferPilot-网申免费自动填表插件.zip';
+    a.download = 'OfferPilot-网申自动填表插件.zip';
     a.click();
     URL.revokeObjectURL(url);
     flash(
-      '✓ 已下载 Chrome/Edge 通用插件包！解压后在浏览器扩展管理打开「开发者模式 → 加载已解压的扩展」，永久免费无限次填表！'
+      '✓ 已下载 Chrome/Edge 通用插件包！解压后在浏览器扩展管理打开「开发者模式 → 加载已解压的扩展」即可使用。'
     );
   };
 
@@ -217,16 +217,16 @@ export function AutofillWorkspace() {
 
   return (
     <div className="space-y-5">
-      {/* 顶部优势横幅 + 隐私声明 + 免费插件下载 */}
+      {/* 顶部说明横幅 + 隐私声明 + 浏览器插件下载 */}
       <div className="minimal-card space-y-4 rounded-2xl border-[#CBE0D5] bg-[#F4F9F6] p-5 dark:border-[#1F7A5C]/40 dark:bg-[#132620]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0F3D2E] px-2.5 py-0.5 text-[11px] font-bold text-[#E8F7B4] dark:bg-[#1F7A5C]">
               <Lock className="h-3 w-3" />
-              永久免费 · 不限份数 · 不限填表次数 · 100% 本地隐私存储
+              支持多套档案 · 100% 本地隐私存储 · 不上传云端
             </div>
             <h2 className="text-lg font-bold text-[#14261E] dark:text-white">
-              网申极速填表档案 & 免费浏览器自动填表插件
+              网申极速填表档案 & 浏览器自动填表插件
             </h2>
             <p className="text-xs leading-relaxed text-[#3D5248] dark:text-[#B9CFC5]">
               针对飞书招聘（字节/小米/蔚来/小鹏）、Moka、北森、腾讯、美团网申表单设计。身份证号、家庭/紧急联系人等敏感信息<strong>仅存你本机浏览器，绝不上传云端</strong>。
@@ -253,7 +253,7 @@ export function AutofillWorkspace() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#0F3D2E] bg-white px-4 py-2.5 text-xs font-bold text-[#0F3D2E] transition hover:bg-[#EBF4F0] dark:border-[#26916D] dark:bg-[#121E1A] dark:text-[#9DE0C3]"
             >
               <Download className="h-3.5 w-3.5" />
-              下载免费 Chrome/Edge 填表插件 (.zip)
+              下载 Chrome/Edge 填表插件 (.zip)
             </button>
             <button
               type="button"
@@ -274,7 +274,7 @@ export function AutofillWorkspace() {
           </div>
         </div>
 
-        {/* 多套档案切换条（打破 Offerbiu 仅 1 份限制） */}
+        {/* 多套档案切换条 */}
         <div className="flex flex-wrap items-center gap-2 border-t border-[#CBE0D5]/70 pt-3 text-xs dark:border-[#1F7A5C]/30">
           <span className="font-bold text-[#3D5248] dark:text-[#C5D4CD]">我的多套档案：</span>
           {profiles.map((p) => (

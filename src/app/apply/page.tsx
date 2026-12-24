@@ -395,7 +395,7 @@ export default function ApplyWarRoomPage() {
     a.download = `OfferPilot-投递记录-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    flash('ok', `已免费导出 ${apps.length} 条投递记录 CSV 表格！`);
+    flash('ok', `已导出 ${apps.length} 条投递记录 CSV 表格！`);
   };
 
   return (
@@ -450,7 +450,7 @@ export default function ApplyWarRoomPage() {
               type="button"
               onClick={handleExportCsv}
               className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
-              title="免费一键导出全部投递记录 Excel/CSV"
+              title="一键导出全部投递记录 Excel/CSV"
             >
               <Download className="h-4 w-4" />
               导出 CSV
@@ -527,7 +527,7 @@ export default function ApplyWarRoomPage() {
             }`}
           >
             <Zap className="h-4 w-4" />
-            网申自动填表（永久免费无限次）
+            网申自动填表
           </button>
         </div>
       </div>

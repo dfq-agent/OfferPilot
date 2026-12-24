@@ -357,7 +357,7 @@ export default function DailyDirectJobsPage() {
             className="minimal-btn-primary flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold"
           >
             <Briefcase className="h-4 w-4" />
-            去投递台 & 免费自动填表
+            去投递台 & 网申填表
           </Link>
         </div>
       </div>
