@@ -127,7 +127,7 @@ function getDeadlineDaysLeft(deadline: string): number | null {
   return Math.ceil((ts - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
-const CHANNELS = ['Boss直聘', 'Offerbiu 情报库', '牛客实习', '官网直投', 'V2EX / 掘金', '小红书研发直招', '校友内推'];
+const CHANNELS = ['Boss直聘', '官网直投', '官网职位列', '牛客实习', 'V2EX / 掘金', '小红书研发直招', '校友内推'];
 
 export default function ApplyWarRoomPage() {
   const router = useRouter();
@@ -446,16 +446,6 @@ export default function ApplyWarRoomPage() {
               <Compass className="h-4 w-4" />
               去每日单岗直投库挑岗
             </Link>
-            <a
-              href="https://www.offerbiu.com/companies/"
-              target="_blank"
-              rel="noreferrer"
-              className="minimal-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
-              title="补充查阅 Offerbiu 校招企业目录与内推码"
-            >
-              Offerbiu 查内推码
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
             <button
               type="button"
               onClick={handleExportCsv}

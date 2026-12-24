@@ -947,6 +947,33 @@ export default function DailyDirectJobsPage() {
                     <Target className="h-3.5 w-3.5" />
                     设目标查面经 & 练面试
                   </button>
+
+                  <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={`https://www.nowcoder.com/search/all?query=${encodeURIComponent(
+                        `${job.company.split('/')[0].trim()} ${job.recruitType === 'intern' ? '实习' : '27届'} 内推`
+                      )}&type=post`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] px-2.5 py-2 font-semibold text-[#3D5248] transition hover:border-[#0F3D2E]/40 hover:text-[#0F3D2E] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD] dark:hover:text-[#9DE0C3]"
+                      title="跳转牛客网搜索该司最新在职员工内推帖（建议按最新发布排序找 7 天内新帖）"
+                    >
+                      牛客找最新内推
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <a
+                      href={`https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(
+                        `${job.company.split('/')[0].trim()} ${job.tracks.includes('android') ? 'Android' : job.tracks.includes('ai-agent') ? 'AI' : ''} ${job.recruitType === 'intern' ? '实习内推' : '27届内推'}`
+                      )}&source=web_search_result_notes`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] px-2.5 py-2 font-semibold text-[#3D5248] transition hover:border-[#0F3D2E]/40 hover:text-[#0F3D2E] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD] dark:hover:text-[#9DE0C3]"
+                      title="跳转小红书搜索该司业务组直招与在职员工内推帖"
+                    >
+                      小红书找直招内推
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
                 </div>
               </div>
             );
