@@ -407,11 +407,21 @@ export default function ResumeStudioPage() {
           ...prev,
           profile: { ...prev.profile, photoDataUrl: dataUrl },
         }));
-        flash('ok', '证件照已嵌入简历右上角（随时可点击移除）');
+        if (photoInputRef.current) photoInputRef.current.value = '';
+        flash('ok', '证件照已嵌入简历右上角（随时可点击「删证件照」移除）');
       };
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleRemovePhoto = () => {
+    updateMasterData((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, photoDataUrl: '' },
+    }));
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    flash('ok', '已删除证件照，右侧简历已恢复无照片排版');
   };
 
   // 导出 1 页 A4 PDF / 可编辑 HTML
@@ -1241,24 +1251,13 @@ export default function ResumeStudioPage() {
                     {doc.data.profile.photoDataUrl && (
                       <button
                         type="button"
-                        onClick={() =>
-                          updateMasterData((p) => ({ ...p, profile: { ...p.profile, photoDataUrl: '' } }))
-                        }
-                        className="text-xs font-medium text-rose-600 hover:underline dark:text-rose-400"
+                        onClick={handleRemovePhoto}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300"
                       >
-                        移除
+                        <Trash2 className="h-3.5 w-3.5" />
+                        删证件照
                       </button>
                     )}
-                    <input
-                      ref={photoInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handlePhotoUpload(f);
-                      }}
-                      className="hidden"
-                    />
                   </div>
                 </div>
 
@@ -2130,6 +2129,16 @@ export default function ResumeStudioPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handlePhotoUpload(f);
+                  }}
+                  className="hidden"
+                />
                 <button
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
@@ -2139,6 +2148,17 @@ export default function ResumeStudioPage() {
                   <ImagePlus className="h-3.5 w-3.5" />
                   {doc.data.profile.photoDataUrl ? '换证件照' : '加证件照'}
                 </button>
+                {doc.data.profile.photoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300"
+                    title="移除当前简历中的证件照"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    删证件照
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
