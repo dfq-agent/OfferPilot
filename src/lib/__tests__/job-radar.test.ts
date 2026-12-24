@@ -32,8 +32,8 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
     expect(buildKuaishouDirectUrl('777')).toBe(
       'https://campus.kuaishou.cn/recruit/campus/e/#/campus/job-info/777'
     );
-    expect(buildBeisenDirectUrl('https://jssoft.zhiye.com/', '666')).toBe(
-      'https://jssoft.zhiye.com/zpdetail/666'
+    expect(buildBeisenDirectUrl('https://jssoft.zhiye.com/', '65aa9ad7-c136-4b57-a32b-2596f8390b2d')).toBe(
+      'https://jssoft.zhiye.com/campus/detail?jobAdId=65aa9ad7-c136-4b57-a32b-2596f8390b2d'
     );
     // 防御 Offerbiu 实测中出现的重复拼接 URL Bug
     expect(
@@ -162,12 +162,15 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
 
   it('verifies generated live-jobs-snapshot.json contains high-signal direct-apply jobs with 0 broken URLs', () => {
     const snap = snapshotData as unknown as RadarSnapshot;
-    expect(snap.totalJobs).toBeGreaterThanOrEqual(150);
-    expect(snap.directJobCount).toBeGreaterThanOrEqual(150);
-    expect(snap.beginnerFriendlyCount).toBeGreaterThanOrEqual(30);
-    expect(snap.androidCount).toBeGreaterThanOrEqual(30);
+    expect(snap.totalJobs).toBeGreaterThanOrEqual(500);
+    expect(snap.directJobCount).toBeGreaterThanOrEqual(450);
+    expect(snap.beginnerFriendlyCount).toBeGreaterThanOrEqual(200);
+    expect(snap.androidCount).toBeGreaterThanOrEqual(120);
     const invalid = snap.jobs.filter((j) => !isValidDirectUrl(j.directApplyUrl));
     expect(invalid).toHaveLength(0);
+    // 严防旧版北森 /zpdetail/ 500 链接回归
+    const legacyBeisen = snap.jobs.filter((j) => j.directApplyUrl.includes('/zpdetail/'));
+    expect(legacyBeisen).toHaveLength(0);
   });
 
   it('supports multi-tag filtering in both OR (ranked by hits) and AND modes for AI Agent & Android personas', () => {

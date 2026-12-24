@@ -8,6 +8,7 @@ export interface FeishuPortalConfig {
   websitePath: string;
   keywords: string[];
   limitPerKeyword: number;
+  pagesPerKeyword?: number;
   defaultRecruitHint: 'intern' | 'campus_2027' | 'unknown';
 }
 
@@ -18,39 +19,116 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: '一线大厂',
     host: 'https://jobs.bytedance.com',
     websitePath: 'campus',
-    keywords: ['Agent实习', 'AI应用实习', 'Agent', 'Android实习', 'Android'],
-    limitPerKeyword: 18,
+    keywords: [
+      'Agent实习',
+      'AI应用实习',
+      '大模型实习',
+      'AI产品实习',
+      'Prompt实习',
+      'Agent',
+      'Android实习',
+      '安卓实习',
+      '客户端实习',
+      '移动端实习',
+      'Android',
+      '安卓',
+      '客户端',
+      'Flutter',
+    ],
+    limitPerKeyword: 40,
+    pagesPerKeyword: 3,
     defaultRecruitHint: 'campus_2027',
   },
   {
-    slug: 'xiaomi',
+    slug: 'xiaomi-campus',
     company: '小米',
     companyCategory: '手机与端侧',
     host: 'https://xiaomi.jobs.f.mioffice.cn',
     websitePath: 'campus',
-    keywords: ['Agent', '大模型', 'Android', '客户端'],
-    limitPerKeyword: 16,
+    keywords: ['Agent', '大模型', 'AI', 'Android', '安卓', '客户端', '车机', '手机软件', '实习'],
+    limitPerKeyword: 35,
+    pagesPerKeyword: 2,
     defaultRecruitHint: 'campus_2027',
   },
   {
-    slug: 'xiaopeng',
+    slug: 'xiaomi-index',
+    company: '小米',
+    companyCategory: '手机与端侧',
+    host: 'https://xiaomi.jobs.f.mioffice.cn',
+    websitePath: 'index',
+    keywords: ['实习 Agent', '实习 大模型', '实习 AI', '实习 Android', '实习 客户端'],
+    limitPerKeyword: 25,
+    defaultRecruitHint: 'unknown',
+  },
+  {
+    slug: 'momenta',
+    company: 'Momenta',
+    companyCategory: '车企与智驾',
+    host: 'https://momenta.jobs.feishu.cn',
+    websitePath: 'campus',
+    keywords: ['Agent', 'AI', '大模型', 'Python', 'Android', '开发', '实习'],
+    limitPerKeyword: 20,
+    defaultRecruitHint: 'campus_2027',
+  },
+  {
+    slug: 'modelbest',
+    company: '面壁智能',
+    companyCategory: 'AI 独角兽',
+    host: 'https://modelbest.jobs.feishu.cn',
+    websitePath: 'campus',
+    keywords: ['Agent', '大模型', 'AI', 'Android', '端侧', '开发', '实习'],
+    limitPerKeyword: 20,
+    defaultRecruitHint: 'campus_2027',
+  },
+  {
+    slug: 'dewu',
+    company: '得物',
+    companyCategory: '中厂与垂类',
+    host: 'https://campus.dewu.com',
+    websitePath: '578078',
+    keywords: ['Agent', 'AI', '大模型', 'Android', '安卓', '客户端', '移动端', '开发', '实习'],
+    limitPerKeyword: 35,
+    defaultRecruitHint: 'campus_2027',
+  },
+  {
+    slug: 'xiaopeng-campus',
     company: '小鹏汽车',
     companyCategory: '车企与智驾',
     host: 'https://xiaopeng.jobs.feishu.cn',
     websitePath: 'campus',
-    keywords: ['Android', '座舱', 'Agent', '大模型'],
-    limitPerKeyword: 12,
+    keywords: ['Android', '座舱', '客户端', 'Agent', '大模型', 'AI', '实习'],
+    limitPerKeyword: 20,
     defaultRecruitHint: 'campus_2027',
   },
   {
-    slug: 'nio',
+    slug: 'xiaopeng-index',
+    company: '小鹏汽车',
+    companyCategory: '车企与智驾',
+    host: 'https://xiaopeng.jobs.feishu.cn',
+    websitePath: 'index',
+    keywords: ['实习 Android', '实习 座舱', '实习 Agent', '实习 AI'],
+    limitPerKeyword: 18,
+    defaultRecruitHint: 'unknown',
+  },
+  {
+    slug: 'nio-campus',
     company: '蔚来',
     companyCategory: '车企与智驾',
     host: 'https://nio.jobs.feishu.cn',
     websitePath: 'campus',
-    keywords: ['Android', '车载', '座舱', 'AI', '大模型'],
-    limitPerKeyword: 12,
+    keywords: ['Android', '车载', '座舱', '客户端', 'Agent', 'AI', '大模型'],
+    limitPerKeyword: 20,
     defaultRecruitHint: 'campus_2027',
+  },
+  {
+    slug: 'nio-index',
+    company: '蔚来',
+    companyCategory: '车企与智驾',
+    host: 'https://nio.jobs.feishu.cn',
+    websitePath: 'index',
+    keywords: ['实习 Android', '实习 座舱', '实习 Agent', '实习 AI'],
+    limitPerKeyword: 18,
+    defaultRecruitHint: 'unknown',
   },
   {
     slug: 'li-auto',
@@ -58,8 +136,8 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: '车企与智驾',
     host: 'https://li.jobs.feishu.cn',
     websitePath: 'index',
-    keywords: ['实习 Agent', '实习 Android', '实习 大模型', '座舱 实习'],
-    limitPerKeyword: 10,
+    keywords: ['实习 Agent', '实习 Android', '实习 大模型', '座舱 实习', '实习 AI'],
+    limitPerKeyword: 18,
     defaultRecruitHint: 'unknown',
   },
   {
@@ -68,8 +146,8 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: '智能硬件',
     host: 'https://bambulab.jobs.feishu.cn',
     websitePath: 'campus',
-    keywords: ['移动端', 'Android', 'AI', '软件开发'],
-    limitPerKeyword: 12,
+    keywords: ['移动端', 'Android', '客户端', 'AI', '软件开发', '实习'],
+    limitPerKeyword: 16,
     defaultRecruitHint: 'campus_2027',
   },
   {
@@ -78,8 +156,8 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: '智能硬件',
     host: 'https://arashivision.jobs.feishu.cn',
     websitePath: 'campus',
-    keywords: ['Android', '客户端', 'AI', '算法'],
-    limitPerKeyword: 12,
+    keywords: ['Android', '客户端', '移动端', 'AI', '算法', '实习'],
+    limitPerKeyword: 18,
     defaultRecruitHint: 'campus_2027',
   },
   {
@@ -88,8 +166,8 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: '车企与智驾',
     host: 'https://yesv-desaysv.jobs.feishu.cn',
     websitePath: 'campus',
-    keywords: ['Android', '座舱', 'AI', '软件'],
-    limitPerKeyword: 12,
+    keywords: ['Android', '座舱', '车机', 'AI', '软件', '实习'],
+    limitPerKeyword: 18,
     defaultRecruitHint: 'campus_2027',
   },
   {
@@ -98,8 +176,8 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: 'AI 独角兽',
     host: 'https://agirobot.jobs.feishu.cn',
     websitePath: 'campusrecruitment',
-    keywords: ['AI', 'Agent', '大模型', '开发'],
-    limitPerKeyword: 10,
+    keywords: ['AI', 'Agent', '大模型', '开发', '实习'],
+    limitPerKeyword: 16,
     defaultRecruitHint: 'campus_2027',
   },
   {
@@ -108,8 +186,8 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: 'AI 独角兽',
     host: 'https://01ai.jobs.feishu.cn',
     websitePath: 'index',
-    keywords: ['实习', 'Agent', 'Android'],
-    limitPerKeyword: 10,
+    keywords: ['实习', 'Agent', 'Android', 'AI'],
+    limitPerKeyword: 18,
     defaultRecruitHint: 'unknown',
   },
   {
@@ -118,18 +196,18 @@ export const VERIFIED_FEISHU_PORTALS: FeishuPortalConfig[] = [
     companyCategory: '中厂与垂类',
     host: 'https://lilithgames.jobs.feishu.cn',
     websitePath: 'campus',
-    keywords: ['客户端', 'Android', 'AI', 'Agent'],
-    limitPerKeyword: 10,
+    keywords: ['客户端', 'Android', 'AI', 'Agent', '实习'],
+    limitPerKeyword: 15,
     defaultRecruitHint: 'campus_2027',
   },
   {
-    slug: 'qunar',
-    company: '去哪儿',
-    companyCategory: '中厂与垂类',
-    host: 'https://hf7l9aiqzx.jobs.feishu.cn',
-    websitePath: '704852',
-    keywords: ['Android', '客户端', 'AI', '研发'],
-    limitPerKeyword: 10,
+    slug: 'carizon',
+    company: '酷睿程',
+    companyCategory: '车企与智驾',
+    host: 'https://carizon.jobs.feishu.cn',
+    websitePath: '421026',
+    keywords: ['AI', 'Android', '软件', '实习'],
+    limitPerKeyword: 12,
     defaultRecruitHint: 'campus_2027',
   },
 ];
@@ -185,7 +263,7 @@ export async function fetchSingleFeishuPortal(
       return {
         jobs: [],
         stat: {
-          source: `${cfg.company}(飞书ATS)`,
+          source: `${cfg.company}(飞书ATS:${cfg.websitePath})`,
           ok: false,
           fetchedCount: 0,
           keptCount: 0,
@@ -210,7 +288,7 @@ export async function fetchSingleFeishuPortal(
       return {
         jobs: [],
         stat: {
-          source: `${cfg.company}(飞书ATS)`,
+          source: `${cfg.company}(飞书ATS:${cfg.websitePath})`,
           ok: false,
           fetchedCount: 0,
           keptCount: 0,
@@ -221,82 +299,87 @@ export async function fetchSingleFeishuPortal(
     }
 
     const keywords = options?.fastMode ? cfg.keywords.slice(0, 2) : cfg.keywords;
-    const limit = options?.fastMode ? Math.min(cfg.limitPerKeyword, 8) : cfg.limitPerKeyword;
+    const limit = options?.fastMode ? Math.min(cfg.limitPerKeyword, 10) : cfg.limitPerKeyword;
+    const pages = options?.fastMode ? 1 : cfg.pagesPerKeyword || 1;
 
     for (const kw of keywords) {
-      try {
-        const res = await fetch(`${cfg.host}/api/v1/search/job/posts`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            'website-path': cfg.websitePath,
-            'x-csrf-token': token,
-            ...(cookieHeader ? { cookie: cookieHeader } : {}),
-          },
-          body: JSON.stringify({
-            keyword: kw,
-            limit,
-            offset: 0,
-            portal_type: 3,
-            portal_entrance: 1,
-          }),
-          signal: AbortSignal.timeout(8000),
-        });
-        if (!res.ok) continue;
+      for (let page = 0; page < pages; page++) {
+        try {
+          const res = await fetch(`${cfg.host}/api/v1/search/job/posts`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              'website-path': cfg.websitePath,
+              'x-csrf-token': token,
+              ...(cookieHeader ? { cookie: cookieHeader } : {}),
+            },
+            body: JSON.stringify({
+              keyword: kw,
+              limit,
+              offset: page * limit,
+              portal_type: 3,
+              portal_entrance: 1,
+            }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!res.ok) break;
 
-        const payload = (await res.json().catch(() => null)) as {
-          data?: { job_post_list?: FeishuJobPost[] };
-        } | null;
-        const list = payload?.data?.job_post_list || [];
+          const payload = (await res.json().catch(() => null)) as {
+            data?: { job_post_list?: FeishuJobPost[] };
+          } | null;
+          const list = payload?.data?.job_post_list || [];
+          if (list.length === 0) break;
 
-        for (const item of list) {
-          const jobId = item.id ? String(item.id) : '';
-          const title = (item.title || '').trim();
-          if (!jobId || !title) continue;
+          for (const item of list) {
+            const jobId = item.id ? String(item.id) : '';
+            const title = (item.title || '').trim();
+            if (!jobId || !title) continue;
 
-          const key = `feishu:${cfg.slug}:${jobId}`;
-          if (jobsMap.has(key)) continue;
+            const key = `feishu:${cfg.slug}:${jobId}`;
+            if (jobsMap.has(key)) continue;
 
-          const recruitName = `${item.recruit_type?.name || ''} ${item.recruit_type?.parent?.name || ''}`;
-          let recruitHint: RawFetchedJob['recruitTypeHint'] = cfg.defaultRecruitHint;
-          if (/实习|intern/i.test(recruitName) || /实习|intern/i.test(title)) {
-            recruitHint = 'intern';
-          } else if (/正式|应届|校招|校园/i.test(recruitName) || /27届|2027|校招/i.test(title)) {
-            recruitHint = 'campus_2027';
-          } else if (/全职|社招/i.test(recruitName) && cfg.websitePath === 'index') {
-            // 仅保留 index 门户里明确标注实习/校招的岗位
-            recruitHint = 'unknown';
+            const recruitName = `${item.recruit_type?.name || ''} ${item.recruit_type?.parent?.name || ''}`;
+            let recruitHint: RawFetchedJob['recruitTypeHint'] = cfg.defaultRecruitHint;
+            if (/实习|intern/i.test(recruitName) || /实习|intern/i.test(title)) {
+              recruitHint = 'intern';
+            } else if (/正式|应届|校招|校园/i.test(recruitName) || /27届|2027|校招/i.test(title)) {
+              recruitHint = 'campus_2027';
+            } else if (/全职|社招/i.test(recruitName) && cfg.websitePath === 'index') {
+              recruitHint = 'unknown';
+            }
+
+            const cities = [
+              ...(item.city_list || []).map((c) => c.name || ''),
+              item.city_info?.name || '',
+            ].filter(Boolean);
+
+            const subjectName =
+              typeof item.job_subject?.name === 'string'
+                ? item.job_subject.name
+                : item.job_subject?.name?.zh_cn || '';
+
+            jobsMap.set(key, {
+              id: key,
+              company: cfg.company,
+              companyCategory: cfg.companyCategory,
+              title,
+              directApplyUrl: buildFeishuDirectJobUrl(cfg.host, cfg.websitePath, jobId),
+              linkKind: 'direct_job',
+              recruitTypeHint: recruitHint,
+              cities,
+              department: item.job_category?.name || subjectName || '',
+              description: item.description || '',
+              requirement: item.requirement || '',
+              publishedAt: formatEpochMs(item.publish_time),
+              sourceLabel: `${cfg.company}官网（单岗直投）`,
+            });
           }
 
-          const cities = [
-            ...(item.city_list || []).map((c) => c.name || ''),
-            item.city_info?.name || '',
-          ].filter(Boolean);
-
-          const subjectName =
-            typeof item.job_subject?.name === 'string'
-              ? item.job_subject.name
-              : item.job_subject?.name?.zh_cn || '';
-
-          jobsMap.set(key, {
-            id: key,
-            company: cfg.company,
-            companyCategory: cfg.companyCategory,
-            title,
-            directApplyUrl: buildFeishuDirectJobUrl(cfg.host, cfg.websitePath, jobId),
-            linkKind: 'direct_job',
-            recruitTypeHint: recruitHint,
-            cities,
-            department: item.job_category?.name || subjectName || '',
-            description: item.description || '',
-            requirement: item.requirement || '',
-            publishedAt: formatEpochMs(item.publish_time),
-            sourceLabel: `${cfg.company}校招官网（单岗直投）`,
-          });
+          if (list.length < limit) break;
+        } catch {
+          break;
         }
-      } catch {
-        // 单关键词超时不影响其余关键词
       }
     }
 
@@ -304,7 +387,7 @@ export async function fetchSingleFeishuPortal(
     return {
       jobs,
       stat: {
-        source: `${cfg.company}(飞书ATS)`,
+        source: `${cfg.company}(飞书ATS:${cfg.websitePath})`,
         ok: true,
         fetchedCount: jobs.length,
         keptCount: jobs.length,
@@ -315,7 +398,7 @@ export async function fetchSingleFeishuPortal(
     return {
       jobs: [],
       stat: {
-        source: `${cfg.company}(飞书ATS)`,
+        source: `${cfg.company}(飞书ATS:${cfg.websitePath})`,
         ok: false,
         fetchedCount: 0,
         keptCount: 0,
@@ -330,7 +413,7 @@ export async function fetchAllFeishuJobs(options?: {
   fastMode?: boolean;
 }): Promise<{ jobs: RawFetchedJob[]; stats: AdapterSyncStat[] }> {
   const portals = options?.fastMode
-    ? VERIFIED_FEISHU_PORTALS.slice(0, 5)
+    ? VERIFIED_FEISHU_PORTALS.slice(0, 6)
     : VERIFIED_FEISHU_PORTALS;
 
   const settled = await Promise.all(

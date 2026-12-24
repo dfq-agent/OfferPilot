@@ -13,14 +13,147 @@ import { classifyRawJob } from './classifier';
 import type { AdapterSyncStat, RadarJobItem, RadarSnapshot, RawFetchedJob } from './types';
 
 function getBeijingDateString(date = new Date()): string {
-  // 北京时间 UTC+8，避免凌晨出现跨日偏差
   const bj = new Date(date.getTime() + 8 * 60 * 60 * 1000);
   return bj.toISOString().slice(0, 10);
+}
+
+/**
+ * 同步期自动死链守卫：
+ * 拦截返回 404/500/502 或重定向到 `/404` 或页面正文含 `Internal server error` / `Bad Gateway` 的失效链接，
+ * 避免用户点击「去官网直投」后看到报错页。
+ */
+export async function checkSingleUrlAlive(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(7000),
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      },
+    });
+    if (res.status >= 400) return false;
+    if (/\/404(\?|$|\/)/i.test(res.url)) return false;
+    const head = (await res.text()).slice(0, 1600);
+    if (/(500\s*-\s*Internal server error|502 Bad Gateway|404 Not Found|当前页面不存在)/i.test(head)) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function pruneBrokenLinks(jobs: RadarJobItem[]): Promise<{
+  healthyJobs: RadarJobItem[];
+  droppedCount: number;
+  brokenHosts: string[];
+}> {
+  // 1. 全量体检每一条 filtered_portal 定向直达链接
+  const portalUrls = Array.from(
+    new Set(jobs.filter((j) => j.linkKind === 'filtered_portal').map((j) => j.directApplyUrl))
+  );
+  const deadPortalUrls = new Set<string>();
+  await Promise.all(
+    portalUrls.map(async (u) => {
+      const ok = await checkSingleUrlAlive(u);
+      if (!ok) deadPortalUrls.add(u);
+    })
+  );
+
+  // 2. 按域名对每个 ATS 单岗直投源抽检首条样本（防止某个 ATS 模板改版导致整站 500/404）
+  const sampleByHost = new Map<string, string>();
+  for (const j of jobs) {
+    if (j.linkKind !== 'direct_job') continue;
+    try {
+      const host = new URL(j.directApplyUrl).host;
+      if (!sampleByHost.has(host)) {
+        sampleByHost.set(host, j.directApplyUrl);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const deadHosts = new Set<string>();
+  await Promise.all(
+    Array.from(sampleByHost.entries()).map(async ([host, sampleUrl]) => {
+      const ok = await checkSingleUrlAlive(sampleUrl);
+      if (!ok) deadHosts.add(host);
+    })
+  );
+
+  const healthyJobs = jobs.filter((j) => {
+    if (j.linkKind === 'filtered_portal' && deadPortalUrls.has(j.directApplyUrl)) {
+      return false;
+    }
+    if (j.linkKind === 'direct_job') {
+      try {
+        const host = new URL(j.directApplyUrl).host;
+        if (deadHosts.has(host)) return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  return {
+    healthyJobs,
+    droppedCount: jobs.length - healthyJobs.length,
+    brokenHosts: Array.from(deadHosts),
+  };
+}
+
+/**
+ * 平衡截断：确保 AI 新手友好实习、Android 27 届/实习、及其他高质量 CS 研发岗都不会被单一赛道挤占，
+ * 控制总库容在 900 岗以内，兼顾覆盖广度与秒开性能。
+ */
+export function selectBalancedJobs(jobs: RadarJobItem[], maxTotal = 900): RadarJobItem[] {
+  if (jobs.length <= maxTotal) return jobs;
+
+  const picked = new Map<string, RadarJobItem>();
+  const addBucket = (list: RadarJobItem[], cap: number) => {
+    let added = 0;
+    for (const j of list) {
+      if (picked.size >= maxTotal || added >= cap) break;
+      if (!picked.has(j.id)) {
+        picked.set(j.id, j);
+        added++;
+      }
+    }
+  };
+
+  // 优先级 1：AI Agent 新手友好实习（最多预留 320）
+  addBucket(
+    jobs.filter((j) => j.beginnerFriendly),
+    320
+  );
+  // 优先级 2：Android 实习与 27 届校招（最多预留 280）
+  addBucket(
+    jobs.filter((j) => j.tracks.includes('android')),
+    280
+  );
+  // 优先级 3：其余 AI Agent 岗（最多预留 160）
+  addBucket(
+    jobs.filter((j) => j.tracks.includes('ai-agent')),
+    160
+  );
+  // 优先级 4：其余计算机研发岗补满至 maxTotal
+  addBucket(jobs, maxTotal);
+
+  return Array.from(picked.values()).sort((a, b) => {
+    if (a.isNewToday !== b.isNewToday) return a.isNewToday ? -1 : 1;
+    if (a.relevanceScore !== b.relevanceScore) return b.relevanceScore - a.relevanceScore;
+    return b.publishedAt.localeCompare(a.publishedAt);
+  });
 }
 
 export async function runJobRadarSync(options?: {
   previousSnapshot?: RadarSnapshot | null;
   fastMode?: boolean;
+  verifyLinks?: boolean;
 }): Promise<RadarSnapshot> {
   const now = new Date();
   const syncDate = getBeijingDateString(now);
@@ -36,8 +169,8 @@ export async function runJobRadarSync(options?: {
     await Promise.all([
       fetchAllFeishuJobs({ fastMode: options?.fastMode }),
       fetchTencentJoinJobs(),
-      fetchMeituanCampusJobs(),
-      fetchKuaishouCampusJobs(),
+      fetchMeituanCampusJobs({ fastMode: options?.fastMode }),
+      fetchKuaishouCampusJobs({ fastMode: options?.fastMode }),
       options?.fastMode
         ? Promise.resolve({ jobs: [] as RawFetchedJob[], stats: [] as AdapterSyncStat[] })
         : fetchAllBeisenJobs(),
@@ -88,7 +221,6 @@ export async function runJobRadarSync(options?: {
       (job.linkKind === 'direct_job' && existing.linkKind !== 'direct_job') ||
       (job.linkKind === existing.linkKind && job.jdFull.length > existing.jdFull.length)
     ) {
-      // 合并城市
       const mergedCities = Array.from(new Set([...job.cities, ...existing.cities])).slice(0, 5);
       titleDeduped.set(sig, { ...job, cities: mergedCities });
     } else {
@@ -97,15 +229,34 @@ export async function runJobRadarSync(options?: {
     }
   }
 
-  const sortedJobs = Array.from(titleDeduped.values())
-    .sort((a, b) => {
-      if (a.isNewToday !== b.isNewToday) return a.isNewToday ? -1 : 1;
-      if (a.relevanceScore !== b.relevanceScore) return b.relevanceScore - a.relevanceScore;
-      return b.publishedAt.localeCompare(a.publishedAt);
-    })
-    .slice(0, 420);
+  let candidateJobs = Array.from(titleDeduped.values()).sort((a, b) => {
+    if (a.isNewToday !== b.isNewToday) return a.isNewToday ? -1 : 1;
+    if (a.relevanceScore !== b.relevanceScore) return b.relevanceScore - a.relevanceScore;
+    return b.publishedAt.localeCompare(a.publishedAt);
+  });
 
-  // 统计各适配器实际保留数量
+  // 全量同步模式默认开启死链守卫，自动过滤 404/500/502
+  let healthStat: AdapterSyncStat | null = null;
+  if (options?.verifyLinks ?? !options?.fastMode) {
+    const started = Date.now();
+    const { healthyJobs, droppedCount, brokenHosts } = await pruneBrokenLinks(candidateJobs);
+    candidateJobs = healthyJobs;
+    healthStat = {
+      source: '自动死链健康守卫',
+      ok: true,
+      fetchedCount: healthyJobs.length + droppedCount,
+      keptCount: healthyJobs.length,
+      durationMs: Date.now() - started,
+      ...(droppedCount > 0
+        ? {
+            error: `已自动拦截 ${droppedCount} 条失效链接${brokenHosts.length ? ` (${brokenHosts.join(',')})` : ''}`,
+          }
+        : {}),
+    };
+  }
+
+  const sortedJobs = selectBalancedJobs(candidateJobs, 900);
+
   const stats: AdapterSyncStat[] = [
     ...feishuRes.stats,
     tencentRes.stat,
@@ -120,12 +271,13 @@ export async function runJobRadarSync(options?: {
       durationMs: 1,
     },
     ...(assessmentRes.stat.fetchedCount > 0 ? [assessmentRes.stat] : []),
+    ...(healthStat ? [healthStat] : []),
   ];
 
   const companies = new Set(sortedJobs.map((j) => j.company));
 
   return {
-    version: 1,
+    version: 2,
     generatedAt: now.toISOString(),
     syncDate,
     totalJobs: sortedJobs.length,

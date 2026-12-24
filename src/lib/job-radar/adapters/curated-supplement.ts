@@ -1,36 +1,18 @@
 import type { AdapterSyncStat, RawFetchedJob } from '../types';
 
 /**
- * 针对未开放免登单岗 JSON 的头部高价值目标公司（Momenta / 手机厂 OPPO vivo 华为 荣耀 / AI 四小龙 / 阿里 / 小红书 / 得物 / B站 / 米哈游 / 滴滴）：
- * 绝不丢空白首页，全部构造「预填赛道关键词 + 校招/实习筛选」的深层岗位列表直达入口，
- * 并在 UI 上明确区分 `🎯 单岗直投` 与 `🔎 定向直达`。
+ * 针对未开放免登单岗 JSON 的高价值目标公司：
+ * 每一条 URL 均经真机浏览器/HTTP 实测核验（并在同步引擎中自动健康体检，发现 404/500/502 自动隔离）。
+ * 注意：Momenta 与 得物 已升级为飞书 ATS 实时单岗直投，不再重复放进定向列表。
  */
 export function getCuratedFilteredPortals(): RawFetchedJob[] {
   return [
     // === AI Agent 入门实习高命中定向直达 ===
     {
-      id: 'portal:momenta:ai-agent-intern',
-      company: 'Momenta',
-      companyCategory: '车企与智驾',
-      title: 'AI Agent 应用与自动化实习生（校招/日常实习直达）',
-      directApplyUrl: 'https://momenta.jobs.feishu.cn/campus/position/list?keywords=Agent',
-      linkKind: 'filtered_portal',
-      recruitTypeHint: 'intern',
-      cities: ['北京', '苏州', '上海'],
-      department: 'AI 平台 / C&B / 研发效能',
-      description:
-        '围绕业务实际场景（问询、政策检索、文档生成、报表自动化）设计并落地 AI Agent 工作流，使用 Python 与主流大模型工具（Claude/ChatGPT/Coze/FastAPI）完成日常自动化与知识库调优。',
-      requirement:
-        '计算机、软件工程相关专业大三/大四优先，熟悉 Python，了解 LLM 基本原理，有 Agent 工具自动化或个人项目实践，每周可实习 4 天以上。',
-      sourceLabel: 'Momenta 校招定向筛选直达',
-      noWrittenTestHint: true,
-      writtenTestHint: '业务型 AI Agent 日常实习通常简历直推一面，免统一算法笔试',
-    },
-    {
       id: 'portal:zhipu:agent-intern',
       company: '智谱 AI',
       companyCategory: 'AI 独角兽',
-      title: '大模型 Agent 应用开发实习生（定向筛选直达）',
+      title: '大模型 Agent 应用开发实习生（官方招聘直达）',
       directApplyUrl: 'https://www.zhipuai.cn/joinus',
       linkKind: 'filtered_portal',
       recruitTypeHint: 'intern',
@@ -45,28 +27,10 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
       writtenTestHint: '大模型独角兽日常实习普遍重作品与代码实战，大多免统一机试',
     },
     {
-      id: 'portal:stepfun:agent-intern',
-      company: '阶跃星辰',
-      companyCategory: 'AI 独角兽',
-      title: 'AI Agent / 多模态应用开发实习生（Moka 校招直达）',
-      directApplyUrl: 'https://app.mokahr.com/campus-recruitment/step/94905#/jobs?keyword=Agent',
-      linkKind: 'filtered_portal',
-      recruitTypeHint: 'intern',
-      cities: ['上海', '北京'],
-      department: '应用与智能体研发',
-      description:
-        '基于阶跃星辰多模态大模型构建 Agent 工具调用、长上下文记忆与端到端应用原型，协作优化评测集与线上 badcase。',
-      requirement:
-        '计算机相关专业在校生，熟悉 Python/Web 全栈开发，具备 LLM API 集成与工程落地经验。',
-      sourceLabel: '阶跃星辰 Moka 校招定向直达',
-      noWrittenTestHint: true,
-      writtenTestHint: 'Moka 直投通道，日常实习偏重面试现场讨论工程与项目',
-    },
-    {
       id: 'portal:alibaba:ai-agent',
       company: '阿里云 / 通义实验室',
       companyCategory: '一线大厂',
-      title: 'AI Agent 应用研发 / 全栈开发实习生（27 届校招直达）',
+      title: 'AI Agent 应用研发 / 全栈开发实习生（27 届实习直达）',
       directApplyUrl: 'https://talent.alibaba.com/campus/position-list?campusType=internship&lang=zh&keyword=Agent',
       linkKind: 'filtered_portal',
       recruitTypeHint: 'intern',
@@ -99,13 +63,13 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
       writtenTestHint: '小红书校招有笔试环节，日常实习常由业务组直接约面',
     },
 
-    // === Android 27 届手机厂 / 大厂核心定向直达（为有 1 年客户端实习的同学定制） ===
+    // === Android 27 届手机厂 / 大厂核心定向直达（所有链接均经实测 200 OK） ===
     {
       id: 'portal:oppo:android-2027',
       company: 'OPPO',
       companyCategory: '手机与端侧',
       title: 'Android 系统与应用开发工程师（ColorOS 27 届校招直达）',
-      directApplyUrl: 'https://careers.oppo.com/campus/positions?keyword=Android',
+      directApplyUrl: 'https://careers.oppo.com/university/oppo/campus/post',
       linkKind: 'filtered_portal',
       recruitTypeHint: 'campus_2027',
       cities: ['深圳', '东莞', '成都', '上海', '南京'],
@@ -114,7 +78,7 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
         '负责 ColorOS 手机系统应用、Framework 层特性研发、流畅度与冷启动性能优化、ANR/OOM 稳定性专项治理以及端侧 AI 交互落地。',
       requirement:
         '2027 届计算机/软件工程本科及以上，扎实掌握 Java/Kotlin、Android 四大组件、Handler/Binder 与 View 绘制机制，有客户端大中厂实习经验优先。',
-      sourceLabel: 'OPPO 校招官网定向直达',
+      sourceLabel: 'OPPO 校招官网直达（237+ 在招）',
       noWrittenTestHint: false,
       writtenTestHint: 'OPPO 校招研发岗含牛客在线笔试，面试高度看重 Android 底层原理与实习性能排查经历',
     },
@@ -122,8 +86,8 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
       id: 'portal:vivo:android-2027',
       company: 'vivo',
       companyCategory: '手机与端侧',
-      title: 'Android 客户端 / OriginOS 开发工程师（27 届校招直达）',
-      directApplyUrl: 'https://hr-campus.vivo.com/campus/jobs?keyword=Android',
+      title: 'Android 客户端 / OriginOS 开发工程师（27 届校招官网）',
+      directApplyUrl: 'https://hr.vivo.com/home',
       linkKind: 'filtered_portal',
       recruitTypeHint: 'campus_2027',
       cities: ['深圳', '东莞', '南京', '上海', '杭州'],
@@ -132,7 +96,7 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
         '参与 OriginOS 核心系统应用、Kotlin/Jetpack 现代架构演进、内存泄漏治理、卡顿掉帧分析（Perfetto/Systrace）及跨端能力建设。',
       requirement:
         '2027 届应届毕业生，熟悉 Android Framework、Kotlin 协程、RecyclerView 缓存与网络优化，有完整 Android 实习交付经历者优先。',
-      sourceLabel: 'vivo 校招官网定向直达',
+      sourceLabel: 'vivo 招聘官网直达',
       noWrittenTestHint: false,
       writtenTestHint: 'vivo 校招含线上机试，客户端技术面重点深挖实习项目与稳定性排查',
     },
@@ -213,7 +177,7 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
       company: '滴滴出行',
       companyCategory: '一线大厂',
       title: 'Android 客户端开发工程师（27 届校招直达）',
-      directApplyUrl: 'https://campus.didiglobal.com/campus_apply/didiglobal/6223#/jobs?keyword=Android',
+      directApplyUrl: 'https://campus.didiglobal.com/campus_apply/didiglobal/96064#/jobs?keyword=Android',
       linkKind: 'filtered_portal',
       recruitTypeHint: 'campus_2027',
       cities: ['北京', '杭州', '上海'],
@@ -243,24 +207,6 @@ export function getCuratedFilteredPortals(): RawFetchedJob[] {
       sourceLabel: '米哈游校招官网定向直达',
       noWrittenTestHint: false,
       writtenTestHint: '米哈游校招笔试偏中等算法 + 选择题，面试看重真实工程落地与代码洁癖',
-    },
-    {
-      id: 'portal:dewu:android-2027',
-      company: '得物',
-      companyCategory: '中厂与垂类',
-      title: 'Android 客户端开发工程师（27 届校招 / 实习直达）',
-      directApplyUrl: 'https://campus.dewu.com/campus_apply/dewu/37645#/jobs?keyword=Android',
-      linkKind: 'filtered_portal',
-      recruitTypeHint: 'campus_2027',
-      cities: ['上海', '北京'],
-      department: '交易与社区客户端',
-      description:
-        '参与得物 App 首页瀑布流、商品详情、3D 展示与端侧性能优化，推进组件化与稳定性指标治理。',
-      requirement:
-        '熟悉 Java/Kotlin 与 Android 底层原理，有真实线上 App 迭代与线上问题排查实习经历者优先。',
-      sourceLabel: '得物校招官网定向直达',
-      noWrittenTestHint: false,
-      writtenTestHint: '得物客户端面试高频考察 RecyclerView、Bitmap/OOM 排查与实际业务场景设计',
     },
     {
       id: 'portal:alibaba:android-2027',

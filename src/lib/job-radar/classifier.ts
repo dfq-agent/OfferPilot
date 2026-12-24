@@ -111,7 +111,7 @@ export function extractTechTags(title: string, jdFull: string): string[] {
     if (re.test(combined) && !found.includes(label)) {
       found.push(label);
     }
-    if (found.length >= 6) break;
+    if (found.length >= 10) break;
   }
   return found;
 }
