@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import snapshotData from '@/data/live-jobs-snapshot.json';
 import { classifyRawJob, isValidDirectUrl } from '@/lib/job-radar/classifier';
+import { filterAndSortRadarJobs } from '@/lib/job-radar/filter';
 import { buildFeishuDirectJobUrl } from '@/lib/job-radar/adapters/feishu';
 import {
   buildBeisenDirectUrl,
@@ -167,6 +168,50 @@ describe('Job Radar Direct-Apply URLs & Classifier', () => {
     expect(snap.androidCount).toBeGreaterThanOrEqual(30);
     const invalid = snap.jobs.filter((j) => !isValidDirectUrl(j.directApplyUrl));
     expect(invalid).toHaveLength(0);
+  });
+
+  it('supports multi-tag filtering in both OR (ranked by hits) and AND modes for AI Agent & Android personas', () => {
+    const snap = snapshotData as unknown as RadarSnapshot;
+    const orResults = filterAndSortRadarJobs(snap.jobs, {
+      persona: 'ai-agent-beginner',
+      recruitType: 'intern',
+      linkKind: 'all',
+      onlyNewToday: false,
+      beginnerOnly: false,
+      hideResearch: true,
+      noWrittenTestOnly: false,
+      techTags: ['AI Agent', 'Python', 'Workflow'],
+      tagMode: 'any',
+      city: '',
+      company: '',
+      q: '',
+    });
+    expect(orResults.length).toBeGreaterThan(10);
+    // 命中数高的必须排在前面
+    const hits = orResults.map(
+      (j) => ['AI Agent', 'Python', 'Workflow'].filter((t) => j.techTags.includes(t)).length
+    );
+    expect(hits[0]).toBeGreaterThanOrEqual(hits[hits.length - 1]);
+
+    const andResults = filterAndSortRadarJobs(snap.jobs, {
+      persona: 'android-exp',
+      recruitType: 'all',
+      linkKind: 'all',
+      onlyNewToday: false,
+      beginnerOnly: false,
+      hideResearch: false,
+      noWrittenTestOnly: false,
+      techTags: ['Kotlin', '性能优化'],
+      tagMode: 'all',
+      city: '',
+      company: '',
+      q: '',
+    });
+    expect(andResults.length).toBeGreaterThan(0);
+    for (const j of andResults) {
+      expect(j.techTags).toContain('Kotlin');
+      expect(j.techTags).toContain('性能优化');
+    }
   });
 });
 

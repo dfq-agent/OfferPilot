@@ -44,23 +44,43 @@ const PERSONA_STORAGE_KEY = 'offerpilot_radar_persona_v1';
 
 const ANDROID_STACK_CHIPS = [
   'Kotlin',
+  'Java',
   'Jetpack / Compose',
   'Framework',
-  'NDK / C++',
   '性能优化',
-  '音视频/SDK',
+  'NDK / C++',
   '智能座舱',
+  '音视频/SDK',
   '跨端/鸿蒙',
+  'AI Agent',
 ];
 
 const AI_STACK_CHIPS = [
   'AI Agent',
   'Python',
-  '大模型',
+  'Prompt工程',
+  'Workflow',
   'RAG',
   'MCP / Tool Use',
-  'Workflow',
   'Agent评测',
+  '大模型',
+  '前端/全栈',
+];
+
+const CS_ALL_STACK_CHIPS = [
+  'AI Agent',
+  'Python',
+  'Workflow',
+  'RAG',
+  'Prompt工程',
+  'Android',
+  'Kotlin',
+  'Java',
+  'Framework',
+  '性能优化',
+  '前端/全栈',
+  'Go',
+  'NDK / C++',
 ];
 
 const POPULAR_CITIES = ['北京', '上海', '深圳', '杭州', '广州', '成都', '南京', '武汉'];
@@ -76,7 +96,9 @@ export default function DailyDirectJobsPage() {
   const [beginnerOnly, setBeginnerOnly] = useState(false);
   const [hideResearch, setHideResearch] = useState(true);
   const [noWrittenTestOnly, setNoWrittenTestOnly] = useState(false);
-  const [techTag, setTechTag] = useState('');
+  const [topMobileOnly, setTopMobileOnly] = useState(false);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tagMode, setTagMode] = useState<'any' | 'all'>('any');
   const [city, setCity] = useState('');
   const [q, setQ] = useState('');
 
@@ -109,8 +131,9 @@ export default function DailyDirectJobsPage() {
 
   const switchPersona = (next: RadarPersona) => {
     setPersona(next);
-    setTechTag('');
+    setSelectedTags([]);
     setBeginnerOnly(false);
+    setTopMobileOnly(false);
     if (next === 'ai-agent-beginner') {
       setRecruitType('intern');
       setHideResearch(true);
@@ -126,6 +149,12 @@ export default function DailyDirectJobsPage() {
     } catch {
       // ignore
     }
+  };
+
+  const toggleTag = (chip: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(chip) ? prev.filter((item) => item !== chip) : [...prev, chip]
+    );
   };
 
   const flashNotice = (text: string) => {
@@ -146,7 +175,11 @@ export default function DailyDirectJobsPage() {
         if (beginnerOnly) params.set('beginnerOnly', '1');
         params.set('hideResearch', hideResearch ? '1' : '0');
         if (noWrittenTestOnly) params.set('noWrittenTest', '1');
-        if (techTag) params.set('techTag', techTag);
+        if (topMobileOnly) params.set('topMobileOnly', '1');
+        if (selectedTags.length > 0) {
+          params.set('techTags', selectedTags.join(','));
+          params.set('tagMode', tagMode);
+        }
         if (city) params.set('city', city);
         if (q.trim()) params.set('q', q.trim());
         params.set('limit', '90');
@@ -176,7 +209,9 @@ export default function DailyDirectJobsPage() {
       beginnerOnly,
       hideResearch,
       noWrittenTestOnly,
-      techTag,
+      topMobileOnly,
+      selectedTags,
+      tagMode,
       city,
       q,
     ]
@@ -262,7 +297,7 @@ export default function DailyDirectJobsPage() {
   const activeStackChips = useMemo(() => {
     if (persona === 'android-exp') return ANDROID_STACK_CHIPS;
     if (persona === 'ai-agent-beginner') return AI_STACK_CHIPS;
-    return [...AI_STACK_CHIPS.slice(0, 4), ...ANDROID_STACK_CHIPS.slice(0, 4)];
+    return CS_ALL_STACK_CHIPS;
   }, [persona]);
 
   return (
@@ -411,7 +446,7 @@ export default function DailyDirectJobsPage() {
                   : 'bg-[#EBF4F0] text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
               }`}
             >
-              有实习经验冲大中厂
+              有 1–2 段实习跳槽/校招
             </span>
           </div>
           <p
@@ -419,7 +454,7 @@ export default function DailyDirectJobsPage() {
               persona === 'android-exp' ? 'text-[#D6E8DF]' : 'text-[#5A6B62] dark:text-[#9DB2A7]'
             }`}
           >
-            聚焦手机厂（小米/OPPO/vivo/华为/荣耀）、大厂（字节/腾讯/美团/快手）与智能座舱车企，自动标出 Kotlin/Framework/车机栈。
+            聚焦手机厂（小米/OPPO/vivo/华为/荣耀）、一线大厂（字节/腾讯/美团/快手）与智能座舱车企，支持多选 Kotlin/Framework/性能优化/车机等栈。
           </p>
         </button>
 
@@ -584,39 +619,99 @@ export default function DailyDirectJobsPage() {
               </button>
             </>
           )}
+
+          {persona === 'android-exp' && (
+            <button
+              type="button"
+              onClick={() => setTopMobileOnly((v) => !v)}
+              className={`rounded-full border px-3 py-1 font-semibold transition ${
+                topMobileOnly
+                  ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
+                  : 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/20 dark:text-[#9DE0C3]'
+              }`}
+            >
+              📱 仅看手机厂 / 大厂 / 车机座舱
+            </button>
+          )}
         </div>
 
-        {/* 细分技术栈标签 */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E5E3DA] pt-3 text-xs dark:border-[#20362F]">
-          <span className="font-semibold text-[#65786E] dark:text-[#889E94]">按技术栈秒筛：</span>
-          <button
-            type="button"
-            onClick={() => setTechTag('')}
-            className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-              !techTag
-                ? 'bg-[#0F3D2E] text-[#E8F7B4]'
-                : 'bg-[#F1EFE8] text-[#3D5248] hover:bg-[#E5E3DA] dark:bg-[#182823] dark:text-[#C5D4CD]'
-            }`}
-          >
-            不限
-          </button>
-          {activeStackChips.map((chip) => (
+        {/* 多选技术栈标签（支持同时多选 + 任一命中/同时满足切换） */}
+        <div className="space-y-2 border-t border-[#E5E3DA] pt-3 text-xs dark:border-[#20362F]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-[#65786E] dark:text-[#889E94]">
+                多标签组合筛选（可同时多选）：
+              </span>
+              {selectedTags.length > 1 && (
+                <div className="inline-flex items-center rounded-lg border border-[#D9D6CA] bg-[#F7F6F1] p-0.5 text-[11px] font-semibold dark:border-[#20362F] dark:bg-[#182823]">
+                  <button
+                    type="button"
+                    onClick={() => setTagMode('any')}
+                    className={`rounded-md px-2 py-0.5 transition ${
+                      tagMode === 'any'
+                        ? 'bg-[#0F3D2E] text-[#E8F7B4] dark:bg-[#1F7A5C]'
+                        : 'text-[#5A6B62] hover:text-[#14261E] dark:text-[#9DB2A7]'
+                    }`}
+                    title="岗位命中任意一个所选标签即展示，命中越多的排越靠前"
+                  >
+                    任一命中（命中越多越靠前）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTagMode('all')}
+                    className={`rounded-md px-2 py-0.5 transition ${
+                      tagMode === 'all'
+                        ? 'bg-[#0F3D2E] text-[#E8F7B4] dark:bg-[#1F7A5C]'
+                        : 'text-[#5A6B62] hover:text-[#14261E] dark:text-[#9DB2A7]'
+                    }`}
+                    title="岗位必须同时包含所有已选标签"
+                  >
+                    同时满足全部
+                  </button>
+                </div>
+              )}
+            </div>
+            <span className="text-xs font-semibold text-[#65786E] dark:text-[#889E94]">
+              {selectedTags.length > 0 && (
+                <span className="mr-2 text-[#0F3D2E] dark:text-[#9DE0C3]">
+                  已选 {selectedTags.length} 个标签 ·
+                </span>
+              )}
+              当前匹配 <strong className="text-[#0F3D2E] dark:text-[#9DE0C3]">{matchedTotal}</strong> 个岗位
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
-              key={chip}
               type="button"
-              onClick={() => setTechTag((prev) => (prev === chip ? '' : chip))}
+              onClick={() => setSelectedTags([])}
               className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                techTag === chip
+                selectedTags.length === 0
                   ? 'bg-[#0F3D2E] text-[#E8F7B4]'
                   : 'bg-[#F1EFE8] text-[#3D5248] hover:bg-[#E5E3DA] dark:bg-[#182823] dark:text-[#C5D4CD]'
               }`}
             >
-              {chip}
+              不限{selectedTags.length > 0 ? '（清空）' : ''}
             </button>
-          ))}
-          <span className="ml-auto text-xs font-semibold text-[#65786E] dark:text-[#889E94]">
-            当前匹配 <strong className="text-[#0F3D2E] dark:text-[#9DE0C3]">{matchedTotal}</strong> 个岗位
-          </span>
+            {activeStackChips.map((chip) => {
+              const active = selectedTags.includes(chip);
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => toggleTag(chip)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition ${
+                    active
+                      ? 'bg-[#0F3D2E] text-[#E8F7B4] shadow-xs dark:bg-[#1F7A5C]'
+                      : 'bg-[#F1EFE8] text-[#3D5248] hover:bg-[#E5E3DA] dark:bg-[#182823] dark:text-[#C5D4CD]'
+                  }`}
+                >
+                  {active && <Check className="h-3 w-3" />}
+                  {chip}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -642,7 +737,8 @@ export default function DailyDirectJobsPage() {
               setOnlyNewToday(false);
               setBeginnerOnly(false);
               setNoWrittenTestOnly(false);
-              setTechTag('');
+              setTopMobileOnly(false);
+              setSelectedTags([]);
               setCity('');
               setQ('');
             }}
@@ -748,15 +844,27 @@ export default function DailyDirectJobsPage() {
 
                 {/* 技术栈标签 + JD 摘要 */}
                 {job.techTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {job.techTags.map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-md border border-[#E5E3DA] bg-[#F7F6F1] px-2 py-0.5 text-[11px] font-semibold text-[#3D5248] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD]"
-                      >
-                        {t}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedTags.length > 1 && (
+                      <span className="rounded-md bg-[#EBF4F0] px-2 py-0.5 text-[11px] font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
+                        命中 {selectedTags.filter((st) => job.techTags.includes(st)).length}/{selectedTags.length} 个所选标签
                       </span>
-                    ))}
+                    )}
+                    {job.techTags.map((t) => {
+                      const isHit = selectedTags.includes(t);
+                      return (
+                        <span
+                          key={t}
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                            isHit
+                              ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4] dark:border-[#26916D] dark:bg-[#1F7A5C]'
+                              : 'border-[#E5E3DA] bg-[#F7F6F1] text-[#3D5248] dark:border-[#20362F] dark:bg-[#182823] dark:text-[#C5D4CD]'
+                          }`}
+                        >
+                          {t}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
 
