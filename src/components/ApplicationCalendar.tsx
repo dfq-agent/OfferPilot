@@ -309,7 +309,6 @@ export function ApplicationCalendar({ apps }: { apps: CalendarAppItem[] }) {
                   <div className="mt-0.5 text-[#65786E] dark:text-[#889E94]">
                     {ev.app.channel}
                     {ev.app.city ? ` · ${ev.app.city}` : ''}
-                    {ev.app.noWrittenTest ? ' · 免笔试' : ''}
                   </div>
                 </div>
               ))}

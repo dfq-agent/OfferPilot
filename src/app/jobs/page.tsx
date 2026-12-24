@@ -95,7 +95,6 @@ export default function DailyDirectJobsPage() {
   const [onlyNewToday, setOnlyNewToday] = useState(false);
   const [beginnerOnly, setBeginnerOnly] = useState(false);
   const [hideResearch, setHideResearch] = useState(true);
-  const [noWrittenTestOnly, setNoWrittenTestOnly] = useState(false);
   const [topMobileOnly, setTopMobileOnly] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState<'any' | 'all'>('any');
@@ -174,7 +173,6 @@ export default function DailyDirectJobsPage() {
         if (onlyNewToday) params.set('onlyNewToday', '1');
         if (beginnerOnly) params.set('beginnerOnly', '1');
         params.set('hideResearch', hideResearch ? '1' : '0');
-        if (noWrittenTestOnly) params.set('noWrittenTest', '1');
         if (topMobileOnly) params.set('topMobileOnly', '1');
         if (selectedTags.length > 0) {
           params.set('techTags', selectedTags.join(','));
@@ -208,7 +206,6 @@ export default function DailyDirectJobsPage() {
       onlyNewToday,
       beginnerOnly,
       hideResearch,
-      noWrittenTestOnly,
       topMobileOnly,
       selectedTags,
       tagMode,
@@ -254,11 +251,10 @@ export default function DailyDirectJobsPage() {
     try {
       const notesEnvelope = JSON.stringify({
         __opAppMeta: 1,
-        noWrittenTest: job.noWrittenTest,
         deadline: '',
         referralCode: '',
         applyUrl: job.directApplyUrl,
-        memo: `${job.sourceLabel} · ${job.writtenTestHint}`,
+        memo: job.sourceLabel,
       });
 
       const res = await fetch('/api/applications', {
@@ -581,18 +577,6 @@ export default function DailyDirectJobsPage() {
             🆕 今日新增
           </button>
 
-          <button
-            type="button"
-            onClick={() => setNoWrittenTestOnly((v) => !v)}
-            className={`rounded-full border px-3 py-1 font-semibold transition ${
-              noWrittenTestOnly
-                ? 'border-[#0F3D2E] bg-[#0F3D2E] text-[#E8F7B4]'
-                : 'border-[#D9D6CA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/50 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
-            }`}
-          >
-            ✓ 优先免笔试/简历直推
-          </button>
-
           {persona === 'ai-agent-beginner' && (
             <>
               <button
@@ -736,7 +720,6 @@ export default function DailyDirectJobsPage() {
               setOnlyDirectJob(false);
               setOnlyNewToday(false);
               setBeginnerOnly(false);
-              setNoWrittenTestOnly(false);
               setTopMobileOnly(false);
               setSelectedTags([]);
               setCity('');
@@ -793,11 +776,6 @@ export default function DailyDirectJobsPage() {
                       {job.beginnerFriendly && (
                         <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-300">
                           ✨ 零实习新手友好
-                        </span>
-                      )}
-                      {job.noWrittenTest && (
-                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800 dark:bg-teal-500/15 dark:text-teal-300">
-                          ✓ 大概率免统一笔试
                         </span>
                       )}
                       {job.isNewToday && (

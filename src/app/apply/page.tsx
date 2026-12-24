@@ -138,7 +138,6 @@ export default function ApplyWarRoomPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'board' | 'calendar' | 'autofill'>('board');
   const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [onlyNoTest, setOnlyNoTest] = useState(false);
   const [onlyUrgent7d, setOnlyUrgent7d] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -151,7 +150,6 @@ export default function ApplyWarRoomPage() {
   const [city, setCity] = useState('');
   const [channel, setChannel] = useState('官网直投');
   const [status, setStatus] = useState<ApplicationItem['status']>('planned');
-  const [noWrittenTest, setNoWrittenTest] = useState(false);
   const [deadline, setDeadline] = useState('');
   const [referralCode, setReferralCode] = useState('');
   const [applyUrl, setApplyUrl] = useState('');
@@ -215,7 +213,7 @@ export default function ApplyWarRoomPage() {
           status,
           jdText: jdText.trim(),
           notes: serializeAppMeta({
-            noWrittenTest,
+            noWrittenTest: false,
             deadline,
             referralCode,
             applyUrl,
@@ -231,7 +229,6 @@ export default function ApplyWarRoomPage() {
       setCompany('');
       setRole('');
       setCity('');
-      setNoWrittenTest(false);
       setDeadline('');
       setReferralCode('');
       setApplyUrl('');
@@ -265,21 +262,6 @@ export default function ApplyWarRoomPage() {
   const handleDelete = async (id: string) => {
     setApps((prev) => prev.filter((a) => a.id !== id));
     await fetch(`/api/applications?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-  };
-
-  const handleToggleNoWrittenTest = async (app: ApplicationItem) => {
-    const cur = parseAppMeta(app.notes);
-    const nextNotes = serializeAppMeta({ ...cur, noWrittenTest: !cur.noWrittenTest });
-    setApps((prev) => prev.map((a) => (a.id === app.id ? { ...a, notes: nextNotes } : a)));
-    try {
-      await fetch('/api/applications', {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id: app.id, notes: nextNotes }),
-      });
-    } catch {
-      loadApps();
-    }
   };
 
   const handleStartMockForApp = async (app: ApplicationItem) => {
@@ -340,19 +322,13 @@ export default function ApplyWarRoomPage() {
     return apps.filter((a) => {
       if (filterStatus !== 'all' && a.status !== filterStatus) return false;
       const meta = parseAppMeta(a.notes);
-      if (onlyNoTest && !meta.noWrittenTest) return false;
       if (onlyUrgent7d) {
         const left = getDeadlineDaysLeft(meta.deadline);
         if (left === null || left < 0 || left > 7) return false;
       }
       return true;
     });
-  }, [apps, filterStatus, onlyNoTest, onlyUrgent7d]);
-
-  const noTestCount = useMemo(
-    () => apps.filter((a) => parseAppMeta(a.notes).noWrittenTest).length,
-    [apps]
-  );
+  }, [apps, filterStatus, onlyUrgent7d]);
 
   const urgent7dCount = useMemo(
     () =>
@@ -393,7 +369,7 @@ export default function ApplyWarRoomPage() {
   );
 
   const handleExportCsv = () => {
-    const headers = ['公司', '岗位', '城市', '渠道', '状态', '免笔试', '截止日期', '内推码', '直投链接', '投递时间'];
+    const headers = ['公司', '岗位', '城市', '渠道', '状态', '截止日期', '内推码', '直投链接', '投递时间'];
     const esc = (v: string) => `"${String(v || '').replace(/"/g, '""')}"`;
     const rows = apps.map((a) => {
       const m = parseAppMeta(a.notes);
@@ -403,7 +379,6 @@ export default function ApplyWarRoomPage() {
         a.city,
         a.channel,
         STATUS_META[a.status]?.label || a.status,
-        m.noWrittenTest ? '是' : '否',
         m.deadline,
         m.referralCode,
         m.applyUrl,
@@ -691,21 +666,8 @@ export default function ApplyWarRoomPage() {
             </div>
           </div>
 
-          {/* 免笔试 / 截止日期 / 内推码 标签行 */}
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] p-3.5 sm:grid-cols-3 dark:border-[#20362F] dark:bg-[#182823]">
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E5E3DA] bg-white px-3.5 py-2 text-sm font-semibold text-[#14261E] transition hover:border-[#0F3D2E] dark:border-[#20362F] dark:bg-[#121E1A] dark:text-white">
-              <input
-                type="checkbox"
-                checked={noWrittenTest}
-                onChange={(e) => setNoWrittenTest(e.target.checked)}
-                className="h-4 w-4 accent-[#0F3D2E]"
-              />
-              <span>免笔试岗位</span>
-              <span className="ml-auto rounded-full bg-[#EBF4F0] px-2 py-0.5 text-[11px] font-bold text-[#0F3D2E] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]">
-                优先冲
-              </span>
-            </label>
-
+          {/* 截止日期 / 内推码 标签行 */}
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E5E3DA] bg-[#F7F6F1] p-3.5 sm:grid-cols-2 dark:border-[#20362F] dark:bg-[#182823]">
             <div className="flex items-center gap-2 rounded-xl border border-[#E5E3DA] bg-white px-3 py-1.5 dark:border-[#20362F] dark:bg-[#121E1A]">
               <Calendar className="h-4 w-4 shrink-0 text-[#65786E]" />
               <span className="shrink-0 text-xs font-semibold text-[#65786E] dark:text-[#889E94]">截止日期</span>
@@ -792,17 +754,6 @@ export default function ApplyWarRoomPage() {
 
         <button
           type="button"
-          onClick={() => setOnlyNoTest((v) => !v)}
-          className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-            onlyNoTest
-              ? 'border-[#0F3D2E] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#26916D] dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
-              : 'border-[#E5E3DA] bg-white text-[#3D5248] hover:border-[#0F3D2E]/40 dark:border-[#20362F] dark:bg-[#121E1A] dark:text-[#C5D4CD]'
-          }`}
-        >
-          ✓ 只看免笔试 ({noTestCount})
-        </button>
-        <button
-          type="button"
           onClick={() => setOnlyUrgent7d((v) => !v)}
           className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
             onlyUrgent7d
@@ -856,21 +807,9 @@ export default function ApplyWarRoomPage() {
                     {app.city && <span>· {app.city}</span>}
                     {app.appliedAt && <span>· 投递于 {app.appliedAt.slice(5, 10)}</span>}
                   </div>
-                  {/* 免笔试 / 截止日期 / 内推码 标签区 */}
+                  {/* 截止日期 / 内推码 / 直投页 标签区 */}
+                  {(meta.deadline || meta.referralCode || meta.applyUrl) && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleNoWrittenTest(app)}
-                      title="点击切换「免笔试」标记"
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
-                        meta.noWrittenTest
-                          ? 'border-[#CBE0D5] bg-[#EBF4F0] text-[#0F3D2E] dark:border-[#1F7A5C]/40 dark:bg-[#1F7A5C]/25 dark:text-[#9DE0C3]'
-                          : 'border-dashed border-[#D0CEC2] bg-transparent text-[#889990] hover:border-[#0F3D2E]/50 hover:text-[#0F3D2E] dark:border-[#2D4A40]'
-                      }`}
-                    >
-                      {meta.noWrittenTest ? '✓ 免笔试' : '+ 标免笔试'}
-                    </button>
-
                     {meta.deadline && (
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -917,6 +856,7 @@ export default function ApplyWarRoomPage() {
                       </a>
                     )}
                   </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
