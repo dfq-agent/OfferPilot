@@ -1067,12 +1067,12 @@ export default function ResumeStudioPage() {
         </div>
       </div>
 
-      {/* 主分栏：左侧编辑/安检/JD定制，右侧 1:1 真实 A4 实时预览 */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* 左栏（6/12） */}
-        <div className="space-y-4 lg:col-span-6">
-          {/* 2 个核心模式标签（按 JD 定制已独立为第 2 步，本页更清爽专注写改与安检） */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E5E3DA] bg-[#EFECE3] p-1.5 dark:border-[#20362F] dark:bg-[#14221D]">
+      {/* 主分栏：桌面端左右完全独立上下滚动（悬停哪侧只滑哪侧，不联动外层页面） */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:h-[calc(100vh-164px)] lg:min-h-[540px] lg:grid-cols-12 lg:items-stretch">
+        {/* 左栏（6/12）：独立上下滚动编辑区 */}
+        <div className="split-pane-scroll space-y-4 lg:col-span-6 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:pb-6">
+          {/* 2 个核心模式标签（随左栏吸顶，随时可切防穿帮安检） */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#E5E3DA] bg-[#EFECE3] p-1.5 lg:sticky lg:top-0 lg:z-10 dark:border-[#20362F] dark:bg-[#14221D]">
             <button
               type="button"
               onClick={() => setLeftTab('edit')}
@@ -2102,8 +2102,8 @@ export default function ResumeStudioPage() {
           )}
         </div>
 
-        {/* 右栏（6/12）：1:1 真实 A4 纸张预览画布 */}
-        <div className="space-y-3 lg:sticky lg:top-20 lg:col-span-6">
+        {/* 右栏（6/12）：独立上下滚动的模板控制条 + 1:1 真实 A4 预览画布 */}
+        <div className="split-pane-scroll space-y-3 lg:col-span-6 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pr-2 lg:pb-6">
           {/* 模板切换 + 单页进度条 + 一键压回 1 页 */}
           <div className="minimal-card space-y-3 rounded-2xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">

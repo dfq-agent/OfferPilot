@@ -358,6 +358,7 @@ export function A4ResumeCanvas({
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.72);
   const [usagePct, setUsagePct] = useState(75);
+  const [measuredHeight, setMeasuredHeight] = useState(1123);
 
   const A4_WIDTH_PX = 794;
   const A4_HEIGHT_PX = 1123;
@@ -381,6 +382,7 @@ export function A4ResumeCanvas({
       const scrollH = contentRef.current.scrollHeight;
       const pct = Math.round((scrollH / A4_HEIGHT_PX) * 100);
       setUsagePct(pct);
+      setMeasuredHeight(Math.max(A4_HEIGHT_PX, scrollH));
       onPageUsageChange?.(pct);
     };
     measure();
@@ -429,7 +431,7 @@ export function A4ResumeCanvas({
     <div
       ref={containerRef}
       className="relative flex w-full justify-center overflow-hidden rounded-2xl border border-[#E5E3DA] bg-[#EDEBE2] py-4 dark:border-[#20362F] dark:bg-[#15221D]"
-      style={{ height: `${Math.max(540, Math.round(A4_HEIGHT_PX * scale) + 32)}px` }}
+      style={{ height: `${Math.max(540, Math.round(measuredHeight * scale) + 36)}px` }}
     >
       <div
         style={{
